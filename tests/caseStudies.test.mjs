@@ -409,11 +409,12 @@ test('horizontal touch swipes switch studies without hijacking vertical iPhone s
  const start={x:170,y:230};
  assert.equal(swipe(start,{x:50,y:234},270),1,'left gesture opens next case study');
  assert.equal(swipe(start,{x:275,y:210},180),-1,'right gesture opens previous case study');
+ assert.equal(swipe(start,{x:60,y:225},2509),1,
+  'deliberate slow horizontal swipes still work when the browser is busy');
  for(const [end,elapsed] of [
   [{x:168,y:70},200],
   [{x:230,y:80},200],
   [{x:221,y:232},200],
-  [{x:60,y:225},1400],
   [{x:70,y:240},-10],
  ]){
   assert.equal(swipe(start,end,elapsed),0,'vertical/short/slow gestures must not change story');
