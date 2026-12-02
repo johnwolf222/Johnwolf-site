@@ -420,13 +420,19 @@ test('horizontal touch swipes switch studies without hijacking vertical iPhone s
  }
  assert.equal(swipe(null,{x:100,y:100},200),0);
  assert.equal(swipe(start,{x:Infinity,y:220},50),0);
- assert.match(reader,/onTouchStartCapture=\{onSwipeStart\}/);
- assert.match(reader,/onTouchEndCapture=\{onSwipeEnd\}/);
- assert.match(reader,/onTouchCancelCapture=/);
+ assert.match(reader,/sheet\.addEventListener\('touchstart',onTouchStart,\{passive:true\}\)/);
+ assert.match(reader,/sheet\.addEventListener\('touchend',onTouchEnd,\{passive:true\}\)/);
+ assert.match(reader,/sheet\.addEventListener\('touchcancel',onTouchCancel,\{passive:true\}\)/);
+ assert.match(reader,/sheet\.addEventListener\('pointerdown',onPointerDown\)/,
+  'desktop horizontal mouse dragging is available');
+ assert.match(reader,/window\.addEventListener\('pointerup',onPointerUp\)/);
  assert.match(reader,/event\.touches\.length!==1/,'two-finger gestures are not claimed');
- assert.match(reader,/event\.target\.closest\('button,a,input,textarea,select,video,\[role="slider"\],\.jw-case-comparison'\)/,
+ assert.match(reader,/event\.target\.closest\(\s*'button,a,input,textarea,select,video,\[role="slider"\],\.jw-case-comparison'\)/,
   'comparison sliders, video controls and floating buttons retain their own gestures');
- assert.match(reader,/if\(delta\)change\(delta\)/);
+ assert.match(reader,/navigate\(caseStudySwipeDirection\(start,/,
+  'touch navigation is triggered only after checking swipe direction');
+ assert.match(reader,/setActive\(current=>\{/,
+  'navigation uses latest active study for rapid successive swipes');
  assert.match(viewerStyles,/touch-action:pan-y;[^\n]*-webkit-overflow-scrolling:touch/,
   'the reader preserves native vertical touch panning and iOS momentum');
  assert.match(reader,/if\(e\.pointerType!=='mouse'\|\|e\.button!==0\)return/,
