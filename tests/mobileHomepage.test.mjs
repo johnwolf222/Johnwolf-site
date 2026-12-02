@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rollingGlyphs } from '../src/rollingTitleGlyphs.js';
 import { galleryHeadPlacement, galleryCameraProgress, CAMERA_DESCENT, spiralGalleryPose } from '../src/SpiralGalleryMotion.js';
-import { sectionBoundaryDelta, rearmSectionBoundary, naturalSectionLandingDelta, naturalSectionTargets } from '../src/about/section-boundary-snap.js';
+import { sectionBoundaryDelta, rearmSectionBoundary, naturalSectionLandingDelta, naturalSectionTargets, rearmNaturalLanding } from '../src/about/section-boundary-snap.js';
 import { sharedGlowReveal } from '../src/visual-continuity-motion.js';
 import { isMobileHeadTap, centeredToolScrollLeft } from '../src/about/mobile-interactions.js';
 import { mobileStoryExclusion } from '../src/about/mobile-story-flow.js';
@@ -639,4 +639,24 @@ test('rest-based section landings are gentle, reversible and release scrolling',
   assert.match(source,/window\.removeEventListener\('scrollend',onScrollEnd\)/);
   assert.match(source,/root\.style\.scrollBehavior='auto'/);
   assert.match(source,/restoreBehavior\(\)/);
+});
+
+test('Contact re-arms before the bottom of the document on every viewport',()=>{
+  // A tall viewport can only scroll a few hundred pixels below Contact.
+  for(const [viewport,available] of [[844,720],[1180,430],[900,280],[568,90]]){
+    const distance=Math.max(36,Math.min(viewport*.42,available*.60));
+    assert.equal(rearmNaturalLanding('contact',-distance-1,viewport,available),true,
+      'Contact must be revisitable before the document ends');
+    assert.equal(rearmNaturalLanding('contact',-Math.max(4,distance-30),viewport,available),false,
+      'a short gesture while reading must not re-arm it');
+    assert.equal(rearmNaturalLanding('about',-distance-1,viewport,available),
+      rearmSectionBoundary(-distance-1,viewport),
+      'normal About re-arm remains unchanged');
+  }
+  assert.equal(rearmNaturalLanding('contact',-30,0,400),false);
+  assert.equal(rearmNaturalLanding('contact',NaN,844,400),false);
+  assert.equal(rearmNaturalLanding('contact',800,844,400),true);
+  const source=read('../src/about/section-boundary-snap.js');
+  assert.match(source,/rearmNaturalLanding\(id,rect\.top,viewport,/);
+  assert.match(source,/root\.scrollHeight-viewport-\(y\+rect\.top\)/);
 });
