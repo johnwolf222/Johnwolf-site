@@ -3,6 +3,7 @@ import {gsap} from 'gsap';
 import {createPortal} from 'react-dom';
 import content from './content/approved-case-studies.json';
 import {wrapCaseStudyScrollTop} from './caseStudyScrollLoop.mjs';
+import {caseStudyStory,caseStudySwipeDirection} from './caseStudyStory.mjs';
 import './CaseStudyReader.css';
 
 const entries=content.studies;
@@ -71,9 +72,9 @@ function LoopingFilm({section,cycle}){
  </figure>;
 }
 function StoryMedia({section,cycle}){
- if(section.type==='image')return <figure className="jw-case-image"><img src={section.src} alt={section.alt} loading="eager" decoding="async"/></figure>;
+ if(section.type==='image')return <figure className="jw-case-image"><img src={section.src} alt={section.alt} loading="eager" decoding="async"/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
  if(section.type==='grid')return <div className={'jw-case-grid jw-case-grid--'+section.columns+(section.variant?' jw-case-grid--'+section.variant:'')} aria-label="Editorial art direction">
-  {section.srcs.map((src,i)=><img key={src} src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async"/>)}
+  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async"/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
  </div>;
  if(section.type==='text')return <div className="jw-case-interlude"><p><Ink phrases={section.emphasis}>{section.body}</Ink></p></div>;
  if(section.type==='video')return <LoopingFilm section={section} cycle={cycle}/>;
@@ -81,16 +82,22 @@ function StoryMedia({section,cycle}){
  return null;
 }
 function OneCycle({study,cycle}){
+ const story=caseStudyStory(study);
  return <div className="jw-case-cycle">
   <div className="jw-case-narrative">
    <span className="jw-case-section-label">{study.eyebrow} · THE IDEA & THE EXECUTION</span>
    <h2 className="jw-case-study-heading">{study.name}</h2>
-   <p><Ink phrases={study.highlights}>{study.intro}</Ink></p>
+   <p><Ink phrases={study.highlights}>{story.opening}</Ink></p>
   </div>
-  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img src={study.cover} alt={study.name+' original brand artwork'} loading="eager" decoding="async"/></figure>}
-  {study.sections.map((section,i)=><StoryMedia key={i} section={section} cycle={cycle}/>)}
-  {study.beats?.length>0&&<div className="jw-case-beats">{study.beats.map((text,i)=>
-   <p key={i}><Ink phrases={study.highlights}>{text}</Ink></p>)}</div>}
+  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img src={study.cover} alt={study.name+' original brand artwork'} loading="eager" decoding="async"/><figcaption className="jw-case-media-caption">{study.eyebrow}</figcaption></figure>}
+  {study.sections.map((section,i)=><section className="jw-case-story-block" key={i}>
+   <StoryMedia section={section} cycle={cycle}/>
+   {story.afterMedia[i]&&<div className="jw-case-story-note"><p><Ink phrases={study.highlights}>{story.afterMedia[i]}</Ink></p></div>}
+  </section>)}
+  {story.closing.length>0&&<div className="jw-case-closing" aria-label="Closing reflection">
+   <span className="jw-case-section-label">CLOSING REFLECTION</span>
+   {story.closing.map((text,i)=><p key={i}><Ink phrases={study.highlights}>{text}</Ink></p>)}
+  </div>}
   <div className="jw-case-end"><span>DESIGN BY JOHN WOLF</span><b>{study.name}</b></div>
  </div>;
 }
@@ -100,6 +107,7 @@ export default function CaseStudyReader({selectedProject,onClose}){
  const closeRef=useRef(null);
  const sheetRef=useRef(null);
  const dragRef=useRef(null);
+ const swipeOriginRef=useRef(null);
  const loopReady=useRef(false);
  const progressRef=useRef(null);
  const [details,setDetails]=useState(false);
@@ -207,13 +215,30 @@ export default function CaseStudyReader({selectedProject,onClose}){
  const change=delta=>{
   if(!study){setActive(entries[0].id);return;}
   const index=entries.findIndex(item=>item.id===study.id);
+  setDetails(false);
   setActive(entries[(index+delta+entries.length)%entries.length].id);
  };
+ const onSwipeStart=event=>{
+  swipeOriginRef.current=null;
+  if(!study||event.touches.length!==1||
+     event.target.closest('button,a,input,textarea,select,video,[role="slider"],.jw-case-comparison'))return;
+  const touch=event.touches[0];
+  swipeOriginRef.current={x:touch.clientX,y:touch.clientY,time:Date.now()};
+ };
+ const onSwipeEnd=event=>{
+  const start=swipeOriginRef.current;
+  swipeOriginRef.current=null;
+  if(!study||!start||event.changedTouches.length!==1)return;
+  const touch=event.changedTouches[0];
+  const delta=caseStudySwipeDirection(start,
+    {x:touch.clientX,y:touch.clientY},Date.now()-start.time);
+  if(delta)change(delta);
+ };
  return createPortal(<div className="jw-case-reader" role="dialog" aria-modal="true" aria-label={study?study.name+' case study':'John Wolf case studies'}>
-  <div className="jw-case-sheet" ref={sheetRef}>
+  <div className="jw-case-sheet" ref={sheetRef} onTouchStartCapture={onSwipeStart} onTouchEndCapture={onSwipeEnd} onTouchCancelCapture={()=>{swipeOriginRef.current=null}}>
 
    <button type="button" className="jw-case-details-toggle" onClick={()=>setDetails(x=>!x)} aria-expanded={details}>{details?'Close details':'View details'}<span className="jw-case-details-icon" aria-hidden="true">{details?'−':'+'}</span></button>
-   {details&&<aside className="jw-case-details"><h3>{study?.name||'Case studies'}</h3><p>{study?.intro||'Eight case studies by John Wolf.'}</p><p>Scroll or drag vertically. The gallery repeats continuously.</p></aside>}
+   {details&&<aside className="jw-case-details"><h3>{study?.name||'Case studies'}</h3><p>{study?.intro||'Eight case studies by John Wolf.'}</p><p>{study?'Swipe left or right to switch studies. Scroll vertically to read; the story repeats continuously.':'Select a study to read its creative story and view the original artwork.'}</p></aside>}
    {!study?<div className="jw-case-library" aria-label="All case studies">
      <div className="jw-case-library__intro"><span>JOHN WOLF · CASE STUDIES</span><h2>All case studies</h2><p>Explore all {entries.length} case studies, each focused on the creative decisions and finished work.</p></div>
      <div className="jw-case-library__grid">{entries.map(item=><button type="button" className={'jw-case-tile'+(item.tileCover?' jw-case-tile--custom-cover':'')} key={item.id} onClick={()=>{setActive(item.id);setDetails(false);}} style={{'--jw-case-color':item.highlight}}>
@@ -223,7 +248,7 @@ export default function CaseStudyReader({selectedProject,onClose}){
         <img src={item.tileCover} alt={item.name+' cover artwork'} loading="lazy"/>
         <span>{item.name}<b>Coming soon</b></span>
       </div>)}</div>
-    </div>:<div ref={scrollRef} className="jw-case-scroll" style={{'--jw-case-color':study.highlight}} onScroll={cycleScroll} key={study.id} tabIndex={0} aria-label={study.name+' case study, scroll or drag vertically'}>
+    </div>:<div ref={scrollRef} className="jw-case-scroll" style={{'--jw-case-color':study.highlight}} onScroll={cycleScroll} key={study.id} tabIndex={0} aria-label={study.name+' case study, scroll vertically or swipe left or right to switch studies'}>
      {[0,1,2].map(cycle=><OneCycle key={cycle} study={study} cycle={cycle}/>)}
     </div>}
    {study&&<div className="jw-case-progress" aria-label="Reading progress"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="currentColor" opacity=".25"/><circle ref={progressRef} cx="20" cy="20" r="14" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="87.965" strokeDashoffset="87.965" transform="rotate(-90 20 20)"/></svg></div>}
