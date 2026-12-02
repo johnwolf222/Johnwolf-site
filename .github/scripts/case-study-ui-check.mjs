@@ -95,14 +95,34 @@ async function inspect(width,height){
    // Desktop visitors can drag the paper horizontally without losing
    // existing vertical click-and-drag reading.
    const x0=Math.round(width*.73),x1=Math.round(width*.27),y=Math.round(height*.57);
+   await page.evaluate(({x0,y})=>{
+    window.__caseMouseTrace=[];
+    const sheet=document.querySelector('.jw-case-sheet');
+    window.__caseMouseTarget=document.elementFromPoint(x0,y)?.outerHTML.slice(0,160);
+    for(const type of ['pointerdown','pointermove','pointerup','pointercancel','mousedown','mouseup']){
+     const record=event=>{
+      if(window.__caseMouseTrace.length<30)window.__caseMouseTrace.push({
+       type,target:event.target.tagName,
+       className:String(event.target.className||'').slice(0,80),
+       x:event.clientX,y:event.clientY,pointerType:event.pointerType,
+      });
+     };
+     sheet.addEventListener(type,record,{capture:true});
+     window.addEventListener(type,record,{capture:true});
+    }
+   },{x0,y});
    await page.mouse.move(x0,y);
    await page.mouse.down();
    await page.mouse.move(x1,y,{steps:8});
    await page.mouse.up();
    await page.waitForTimeout(190);
    const dragged=await page.locator('.jw-case-bottom-nav > span').textContent();
-   if(dragged?.trim()!=='Chick Muy Caliente')
-    throw Error('Desktop horizontal drag failed to advance story: '+dragged);
+   if(dragged?.trim()!=='Chick Muy Caliente'){
+    const diagnostic=await page.evaluate(()=>({trace:window.__caseMouseTrace,
+     target:window.__caseMouseTarget}));
+    throw Error('Desktop horizontal drag failed to advance story: '+dragged+
+     ' diagnostic='+JSON.stringify(diagnostic));
+   }
   }
   const footer=await page.evaluate(()=>{
    const nav=document.querySelector('.jw-case-bottom-nav').getBoundingClientRect();
