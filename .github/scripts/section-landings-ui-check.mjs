@@ -19,13 +19,14 @@ async function checkViewport(width,height){
   await page.goto(url,{waitUntil:'domcontentloaded',timeout:60000});
   await page.locator('#contact').waitFor({state:'attached',timeout:25000});
   await page.waitForTimeout(1000);
+  // Enter About via the website's REAL navigation. Jumping directly
+  // from Home into the pinned transition via window.scrollTo() can start
+  // the approved gallery landing, which is a separate gesture contract.
   await page.evaluate(()=>{
    document.documentElement.style.scrollBehavior='auto';
-   // A direct arrival at About skips the intentional Home-to-gallery launch.
-   const about=document.getElementById('about');
-   window.scrollTo(0,window.scrollY+about.getBoundingClientRect().top+50);
+   document.querySelector('.header a[href="#about"]').click();
   });
-  await page.waitForTimeout(350);
+  await page.waitForTimeout(1900);
   const measure=id=>page.evaluate(id=>{
    const element=document.getElementById(id);
    const rect=element.getBoundingClientRect();
