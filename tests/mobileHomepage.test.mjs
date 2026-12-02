@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { rollingGlyphs } from '../src/rollingTitleGlyphs.js';
 import { galleryHeadPlacement, galleryCameraProgress, CAMERA_DESCENT, spiralGalleryPose } from '../src/SpiralGalleryMotion.js';
-import { sectionBoundaryDelta, rearmSectionBoundary } from '../src/about/section-boundary-snap.js';
+import { sectionBoundaryDelta, rearmSectionBoundary, naturalSectionLandingDelta, naturalSectionTargets } from '../src/about/section-boundary-snap.js';
 import { sharedGlowReveal } from '../src/visual-continuity-motion.js';
 import { isMobileHeadTap, centeredToolScrollLeft } from '../src/about/mobile-interactions.js';
 import { mobileStoryExclusion } from '../src/about/mobile-story-flow.js';
@@ -116,29 +116,29 @@ test('homepage replaces arrow buttons with an accessible animated swipe-up cue',
   assert.match(homepage, /requestAdvance\(i, 'direct'\)/);
 });
 
-test('new boundaries settle About, capabilities and Contact only near their entrance', () => {
-  assert.equal(sectionBoundaryDelta(200, 800), 200);
-  assert.equal(sectionBoundaryDelta(-200, 800, false, -1), -200);
-  assert.equal(sectionBoundaryDelta(-200, 800, false, 1), null);
-  assert.equal(sectionBoundaryDelta(-200, 800), null);
-  assert.equal(sectionBoundaryDelta(200, 800, false, -1), null);
-  assert.equal(sectionBoundaryDelta(0, 800), null);
-  assert.equal(sectionBoundaryDelta(700, 800), null);
-  assert.equal(sectionBoundaryDelta(-500, 800), null);
-  assert.equal(sectionBoundaryDelta(200, 800, true), null);
-  assert.equal(rearmSectionBoundary(700, 800), true);
-  assert.equal(rearmSectionBoundary(-650, 800), true);
-  assert.equal(rearmSectionBoundary(-100, 800), false);
-  const source = read('../src/about/section-boundary-snap.js');
-  const app = read('../src/main.jsx');
-  assert.match(app, /installSectionBoundarySnap\(\)/);
-  assert.match(source, /'about', 'about-capabilities', 'contact'/);
-  assert.doesNotMatch(source, /ScrollTrigger|preventDefault|pin:/);
-  assert.match(source, /window\.addEventListener\('touchstart', onTouchStart, \{ passive: true \}\)/);
-  assert.match(source, /window\.removeEventListener\('touchend', onTouchEnd\)/);
-  assert.match(source, /scrollDirection = Math\.sign\(y - lastScrollY\)/);
-  assert.match(source, /scrollDirection\),/);
-  assert.match(source, /top < 0 && direction >= 0/);
+test('natural section boundaries preserve the existing direction-specific geometry', () => {
+  assert.equal(sectionBoundaryDelta(200,800),200);
+  assert.equal(sectionBoundaryDelta(-200,800,false,-1),-200);
+  assert.equal(sectionBoundaryDelta(-200,800,false,1),null);
+  assert.equal(sectionBoundaryDelta(-200,800),null);
+  assert.equal(sectionBoundaryDelta(200,800,false,-1),null);
+  assert.equal(sectionBoundaryDelta(0,800),null);
+  assert.equal(sectionBoundaryDelta(700,800),null);
+  assert.equal(sectionBoundaryDelta(-500,800),null);
+  assert.equal(sectionBoundaryDelta(200,800,true),null);
+  assert.equal(rearmSectionBoundary(700,800),true);
+  assert.equal(rearmSectionBoundary(-650,800),true);
+  assert.equal(rearmSectionBoundary(-100,800),false);
+  assert.deepEqual(naturalSectionTargets(),['about','about-capabilities','about-tools','contact']);
+  const source=read('../src/about/section-boundary-snap.js');
+  const app=read('../src/main.jsx');
+  assert.match(app,/installSectionBoundarySnap\(\)/);
+  assert.doesNotMatch(source,/ScrollTrigger|preventDefault|pin:/);
+  assert.match(source,/window\.addEventListener\('touchstart',onTouchStart,\{passive:true\}\)/);
+  assert.match(source,/window\.removeEventListener\('touchend',onTouchEnd\)/);
+  assert.match(source,/scrollDirection=Math\.sign\(y-lastScrollY\)/);
+  assert.match(source,/consumed\.has\(node\),scrollDirection/);
+  assert.match(source,/top < 0 && direction >= 0/);
 });
 test('a first mobile swipe starts the complete 21-card transition, reverse is preserved', () => {
   const seq = read('../src/ProjectsSequence.jsx');
@@ -348,18 +348,25 @@ test('bilateral geometry updates use one head projection and do not reposition o
  assert.doesNotMatch(source,/preventDefault|word\.style\.transform/);
  assert.match(about,/disposeMobileStory\(\)/);
 });
-test('mobile Tools crossing has a single native scroll owner and never bounces between controllers', () => {
-  const toolsSnap = read('../src/about/tools-soft-snap.js');
-  const boundaries = read('../src/about/section-boundary-snap.js');
-  const about = read('../src/AboutExperience.jsx');
-  assert.match(about, /installToolsSoftSnap\(section, toolsPanel\)/);
-  assert.match(toolsSnap, /const mobile=window\.matchMedia\('\(max-width: 800px\)'\)\.matches;/);
-  assert.match(toolsSnap, /mobileToolLandingDelta\(rect\.top,rect\.height,window\.innerHeight,/);
-  assert.match(boundaries, /mobile \? \['about'\] :\s*\['about', 'about-capabilities', 'contact'\]/);
-  // Desktop remains unchanged, including its native reverse/forward snap.
-  assert.match(toolsSnap, /window\.addEventListener\('scroll', onScroll, \{ passive: true \}\)/);
-  assert.match(boundaries, /window\.addEventListener\('scroll', onScroll, \{ passive: true \}\)/);
-  assert.match(boundaries, /sectionBoundaryDelta\(/);
+test('all post-Projects sections share one cancellable native scroll owner',()=>{
+  const toolsSnap=read('../src/about/tools-soft-snap.js');
+  const boundaries=read('../src/about/section-boundary-snap.js');
+  const about=read('../src/AboutExperience.jsx');
+  assert.doesNotMatch(about,/installToolsSoftSnap\(/,
+    'Tools must not run a second competing scroll aligner');
+  assert.match(boundaries,/mobileToolLandingDelta\(rect\.top,rect\.height,viewport,/,
+    'mobile Tools retains its navigation-header clearance');
+  assert.match(boundaries,/toolSnapDelta\(rect\.top,viewport,/,
+    'desktop Tools retains its approved full-screen alignment');
+  assert.deepEqual(naturalSectionTargets(),
+    ['about','about-capabilities','about-tools','contact']);
+  assert.match(boundaries,/window\.addEventListener\('scroll',onScroll,\{passive:true\}\)/);
+  assert.match(boundaries,/window\.addEventListener\('scrollend',onScrollEnd,\{passive:true\}\)/);
+  assert.match(boundaries,/window\.addEventListener\('wheel',userInput,\{passive:true,capture:true\}\)/);
+  assert.match(boundaries,/document\.querySelector\('\.jw-case-reader'\)/,
+    'the open case-study reader never triggers page-level landings');
+  assert.doesNotMatch(boundaries,/preventDefault\s*\(/);
+  assert.doesNotMatch(toolsSnap,/preventDefault\s*\(/);
 });
 
 test('paper GPU redraws stop in About and Tools but preserve Home/Projects and reversibility', async () => {
@@ -598,6 +605,38 @@ test('iPhone Tools lands after momentum, lets visitors continue and reverses fro
   assert.match(source,/if\(mobile\)queue\(\);/);
   assert.match(source,/cancelAnimationFrame\(frame\)/);
   assert.doesNotMatch(source,/preventDefault\s*\(/);
-  assert.match(read('../src/about/section-boundary-snap.js'),
-    /mobile \? \['about'\] :\s*\['about', 'about-capabilities', 'contact'\]/);
+  assert.deepEqual(naturalSectionTargets(),
+    ['about','about-capabilities','about-tools','contact']);
+});
+
+test('rest-based section landings are gentle, reversible and release scrolling',()=>{
+  assert.deepEqual(naturalSectionTargets(),
+    ['about','about-capabilities','about-tools','contact']);
+  for(const [width,height] of [[390,844],[430,932],[820,1180],[1440,900]]){
+    assert.equal(naturalSectionLandingDelta(230,height,false,1),230,
+      width+'x'+height+' approaching a section settles at its opening');
+    assert.equal(naturalSectionLandingDelta(-100,height,false,1),-100,
+      width+'x'+height+' modest downward overshoot gets corrected');
+    assert.equal(naturalSectionLandingDelta(-90,height,false,-1),-90,
+      width+'x'+height+' reverse scroll settles symmetrically');
+    assert.equal(naturalSectionLandingDelta(80,height,false,-1),80,
+      width+'x'+height+' brief reverse overshoot corrects');
+    assert.equal(naturalSectionLandingDelta(230,height,true,1),null,
+      'a completed section landing cannot hold the user hostage');
+    assert.equal(naturalSectionLandingDelta(600,height,false,1),null,
+      'distant sections must not pull the reader forward');
+    assert.equal(naturalSectionLandingDelta(-500,height,false,1),null,
+      'rapid scrolling far past a section never gets yanked backwards');
+  }
+  assert.equal(naturalSectionLandingDelta(0,844,false,1),null);
+  assert.equal(naturalSectionLandingDelta(30,0),null);
+  assert.equal(naturalSectionLandingDelta(NaN,844),null);
+  const source=read('../src/about/section-boundary-snap.js');
+  assert.match(source,/consumed\.add\(node\)/);
+  assert.match(source,/if\(timer\)clearTimeout\(timer\)/);
+  assert.match(source,/if\(frame\)cancelAnimationFrame\(frame\)/);
+  assert.match(source,/if\(!frame\)queue\(\)/);
+  assert.match(source,/window\.removeEventListener\('scrollend',onScrollEnd\)/);
+  assert.match(source,/root\.style\.scrollBehavior='auto'/);
+  assert.match(source,/restoreBehavior\(\)/);
 });
