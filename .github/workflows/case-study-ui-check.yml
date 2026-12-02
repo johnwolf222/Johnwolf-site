@@ -9,6 +9,7 @@ on:
       - 'src/CaseStudyReader.css'
       - 'src/caseStudyStory.mjs'
       - 'src/content/approved-case-studies.json'
+      - 'tests/caseStudies.test.mjs'
 permissions:
   contents: read
 jobs:
