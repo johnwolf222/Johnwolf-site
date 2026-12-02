@@ -4,7 +4,7 @@ import ChoiceOfTools from './ChoiceOfTools.jsx';
 import AboutCapabilities from './AboutCapabilities.jsx';
 import WordHighlight from './WordHighlight.jsx';
 import './WordHighlight.css';
-import {installToolsSoftSnap} from './about/tools-soft-snap.js';
+
 import {installMobileStoryFlow} from './about/mobile-story-flow.js';
 
 // The words and four chapters are preserved from the original Design Is Life
@@ -107,9 +107,6 @@ export default function AboutExperience() {
     document.fonts?.ready.then(() => {
       if (section.isConnected) fitFallbackStory();
     });
-    // Softly settle the final tools viewport on scroll rest. Never pin it:
-    // a new swipe/wheel/key immediately cancels, and Contact scrolls normally.
-    const disposeToolsSnap = installToolsSoftSnap(section, toolsPanel);
     let impactCleanup = 0;
     const clearImpact = () => {
       section.classList.remove('jw-about-impact');
@@ -162,7 +159,6 @@ export default function AboutExperience() {
       delete section.dataset.toolsInView;
       section.classList.remove('jw-about-mobile-reveal-ready');
       chapterObserver.disconnect();
-      disposeToolsSnap();
       window.removeEventListener('resize', fitFallbackStory);
       if (impactCleanup) window.clearTimeout(impactCleanup);
       window.removeEventListener('jw-about-impact', impact);
