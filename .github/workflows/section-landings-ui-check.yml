@@ -1,0 +1,47 @@
+name: Verify natural section landings in Chromium
+on:
+  push:
+    branches: [fix/natural-section-landings-dec02]
+    paths:
+      - '.github/workflows/section-landings-ui-check.yml'
+      - '.github/scripts/section-landings-ui-check.mjs'
+      - 'src/about/section-boundary-snap.js'
+      - 'src/AboutExperience.jsx'
+      - 'tests/mobileHomepage.test.mjs'
+      - 'tests/spiralGalleryMotion.test.mjs'
+permissions:
+  contents: read
+jobs:
+  natural-section-stops:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install Chromium
+        run: |
+          npm ci
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Build and test
+        run: npm run build
+      - name: Serve tested source locally
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/natural-landing-vite.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/natural-landing-vite.log
+          exit 1
+      - name: Check forward and reverse natural stops
+        run: node .github/scripts/section-landings-ui-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: natural-section-landing-screenshots
+          path: section-landing-artifacts/
+          retention-days: 3
