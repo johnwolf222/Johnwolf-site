@@ -1,0 +1,47 @@
+name: Verify case-study swipe and responsive glass controls
+on:
+  push:
+    branches: [feat/case-study-story-swipe-controls-dec02]
+    paths:
+      - '.github/workflows/case-study-ui-check.yml'
+      - '.github/scripts/case-study-ui-check.mjs'
+      - 'src/CaseStudyReader.jsx'
+      - 'src/CaseStudyReader.css'
+      - 'src/caseStudyStory.mjs'
+      - 'src/content/approved-case-studies.json'
+permissions:
+  contents: read
+jobs:
+  visual-case-reader:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install test browser
+        run: |
+          npm ci
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Build and run existing regression tests
+        run: npm run build
+      - name: Serve exact revision
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/case-reader-vite.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -sf http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/case-reader-vite.log
+          exit 1
+      - name: Exercise real Chromium touch and glass controls
+        run: node .github/scripts/case-study-ui-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: case-study-ui-visuals
+          path: case-study-ui-artifacts/
+          retention-days: 3
