@@ -72,7 +72,6 @@ export function installSectionBoundarySnap() {
   const root=document.documentElement;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const consumed=new Set();
-  window.__jwNaturalSnapDebug={event:'installed',targets:targets.map(x=>x.id)};
   let touching=false,timer=0,frame=0,lastInput=0;
   let lastScrollY=window.scrollY,scrollDirection=0;
   let previousBehavior=null,disposed=false;
@@ -83,7 +82,6 @@ export function installSectionBoundarySnap() {
     previousBehavior=null;
   }
   function cancel(){
-    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,cancels:(window.__jwNaturalSnapDebug?.cancels||0)+1,atCancel:window.scrollY,frameAtCancel:frame};
     if(timer)clearTimeout(timer);
     timer=0;
     if(frame)cancelAnimationFrame(frame);
@@ -91,7 +89,6 @@ export function installSectionBoundarySnap() {
     restoreBehavior();
   }
   function userInput(){
-    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,lastInputAt:window.scrollY,inputAt:performance.now()};
     lastInput=performance.now();
     cancel();
   }
@@ -108,7 +105,6 @@ export function installSectionBoundarySnap() {
   }
   function trySnap(){
     timer=0;
-    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,event:'trySnap',at:window.scrollY,elapsed:performance.now()-lastInput,touching,reduced:reduced.matches,frame};
     if(disposed||frame||touching||reduced.matches||
        document.querySelector('.jw-case-reader'))return;
     // Browser scrollend and the quiet timer both wait until native inertia
@@ -129,27 +125,21 @@ export function installSectionBoundarySnap() {
             consumed.has(node),scrollDirection);
       return {node,delta};
     }).filter(candidate=>candidate.delta!==null);
-    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,candidates:candidates.map(x=>({id:x.node.id,delta:x.delta})),targets:targets.map(({id,node})=>({id,top:node.getBoundingClientRect().top,consumed:consumed.has(node)})),direction:scrollDirection};
     candidates.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
     if(!candidates.length)return;
     const {node,delta}=candidates[0];
     consumed.add(node);
-    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,event:'land',id:node.id,delta};
     const start=window.scrollY;
     const duration=Math.min(480,Math.max(235,Math.abs(delta)*1.07));
     const began=performance.now();
     previousBehavior=root.style.scrollBehavior;
     root.style.scrollBehavior='auto';
     const ease=t=>t*t*(3-2*t);
-    let ticks=0;
     const tick=now=>{
       if(disposed)return;
       const t=Math.min(1,(now-began)/duration);
       const destination=start+delta*ease(t);
       window.scrollTo(0,destination);
-      ticks++;
-      window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,
-        ticks,requested:destination,actual:window.scrollY,t,scrollBehavior:root.style.scrollBehavior};
       if(t<1)frame=requestAnimationFrame(tick);
       else{frame=0;restoreBehavior();}
     };
@@ -170,7 +160,6 @@ export function installSectionBoundarySnap() {
             Math.max(0,root.scrollHeight-viewport-(y+rect.top)));
       if(rearm)consumed.delete(node);
     }
-    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,event:'scroll',at:y,direction:scrollDirection};
     if(!frame)queue();
   }
   const onScrollEnd=()=>{if(!frame&&!touching)queue(90);};
