@@ -60,6 +60,21 @@ async function inspect(width,height){
   if(mobile){
    const session=await page.context().newCDPSession(page);
    const x0=Math.round(width*.78),x1=Math.round(width*.22),y=Math.round(height*.55);
+   await page.evaluate(({x0,y})=>{
+    window.__caseTouchTrace=[];
+    const box=document.querySelector('.jw-case-sheet');
+    for(const type of ['touchstart','touchmove','touchend','touchcancel','pointerdown','pointermove','pointerup','pointercancel']){
+     box.addEventListener(type,event=>{
+      const point=event.changedTouches?.[0]||event;
+      if(window.__caseTouchTrace.length<28)window.__caseTouchTrace.push({
+       type,target:event.target.tagName,
+       className:String(event.target.className||'').slice(0,80),
+       x:point.clientX,y:point.clientY,passive:!event.cancelable,
+      });
+     },{capture:true,passive:true});
+    }
+    window.__caseTouchTarget=document.elementFromPoint(x0,y)?.outerHTML.slice(0,140);
+   },{x0,y});
    const touch=(x)=>({x,y});
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[touch(x0)]});
    for(let i=1;i<=6;i++){
@@ -70,8 +85,11 @@ async function inspect(width,height){
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    await page.waitForTimeout(420);
    const swiped=await page.locator('.jw-case-bottom-nav > span').textContent();
-   if(swiped?.trim()!=='Chick Muy Caliente')
-    throw Error('Horizontal swipe failed to advance study: '+swiped);
+   if(swiped?.trim()!=='Chick Muy Caliente'){
+    const diagnostic=await page.evaluate(()=>({trace:window.__caseTouchTrace,target:window.__caseTouchTarget}));
+    throw Error('Horizontal swipe failed to advance study: '+swiped+
+      ' diagnostic='+JSON.stringify(diagnostic));
+   }
   }
   const footer=await page.evaluate(()=>{
    const nav=document.querySelector('.jw-case-bottom-nav').getBoundingClientRect();
