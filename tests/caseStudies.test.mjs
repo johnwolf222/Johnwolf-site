@@ -366,3 +366,92 @@ test('reader artwork preloads for high-speed scrolling while the gallery index s
  assert.match(reader,/if\(e\.pointerType!=='mouse'\|\|e\.button!==0\)return/,
   'finger gestures must not be converted into scripted drag');
 });
+
+test('all eight stories follow the NURUSH editorial rhythm using approved information only',async()=>{
+ const {caseStudyStory}=await import('../src/caseStudyStory.mjs');
+ for(const study of data.studies){
+  const story=caseStudyStory(study);
+  assert.ok(story.opening.length>50,study.id+' begins with the approved creative brief');
+  assert.ok(story.closing.length>=1,study.id+' has a closing reflection');
+  const originalBeats=study.beats||[];
+  if(originalBeats.length){
+   assert.deepEqual([...story.afterMedia,...story.closing],originalBeats,
+    study.id+' retains every supplied narrative beat, in order, exactly once');
+   assert.equal(story.opening,study.intro,
+    study.id+' preserves the entire original first-person introduction');
+  }else{
+   assert.equal([story.opening,...story.closing].join(' '),study.intro,
+    study.id+' rearranges the original words without adding any new copy');
+  }
+ }
+ assert.deepEqual(caseStudyStory(byId.nurush).closing,byId.nurush.beats,
+  'NURUSH remains the approved story reference with its original closing');
+ assert.match(reader,/const story=caseStudyStory\(study\)/);
+ assert.match(reader,/className="jw-case-narrative"/);
+ assert.match(reader,/className="jw-case-story-block"/);
+ assert.match(reader,/className="jw-case-closing" aria-label="Closing reflection"/);
+ assert.match(reader,/story\.afterMedia\[i\]/,
+  'existing notes accompany corresponding approved artwork');
+ assert.match(reader,/className="jw-case-media-caption"[^\n]+section\.alt/,
+  'approved image descriptions appear immediately beneath single images');
+ assert.match(reader,/className="jw-case-grid__item"/,
+  'each gallery artwork receives its own description');
+ assert.match(reader,/section\.alts\[i\]/,
+  'grid captions use only existing approved alt text');
+ assert.match(viewerStyles,/\.jw-case-grid__item img\{[^}]*object-fit:contain\}/,
+  'editorial art stays full-frame and uncropped');
+ assert.match(reader,/src=\{study\.cover\}/,
+  'approved existing cover assets and coverInGrid rules remain');
+});
+
+test('horizontal touch swipes switch studies without hijacking vertical iPhone scrolling',async()=>{
+ const {caseStudySwipeDirection:swipe}=await import('../src/caseStudyStory.mjs');
+ const start={x:170,y:230};
+ assert.equal(swipe(start,{x:50,y:234},270),1,'left gesture opens next case study');
+ assert.equal(swipe(start,{x:275,y:210},180),-1,'right gesture opens previous case study');
+ for(const [end,elapsed] of [
+  [{x:168,y:70},200],
+  [{x:230,y:80},200],
+  [{x:221,y:232},200],
+  [{x:60,y:225},1400],
+  [{x:70,y:240},-10],
+ ]){
+  assert.equal(swipe(start,end,elapsed),0,'vertical/short/slow gestures must not change story');
+ }
+ assert.equal(swipe(null,{x:100,y:100},200),0);
+ assert.equal(swipe(start,{x:Infinity,y:220},50),0);
+ assert.match(reader,/onTouchStartCapture=\{onSwipeStart\}/);
+ assert.match(reader,/onTouchEndCapture=\{onSwipeEnd\}/);
+ assert.match(reader,/onTouchCancelCapture=/);
+ assert.match(reader,/event\.touches\.length!==1/,'two-finger gestures are not claimed');
+ assert.match(reader,/event\.target\.closest\('button,a,input,textarea,select,video,\[role="slider"\],\.jw-case-comparison'\)/,
+  'comparison sliders, video controls and floating buttons retain their own gestures');
+ assert.match(reader,/if\(delta\)change\(delta\)/);
+ assert.match(reader,/touch-action:pan-y/,
+  'the reader describes native vertical touch panning');
+ assert.match(reader,/if\(e\.pointerType!=='mouse'\|\|e\.button!==0\)return/,
+  'desktop mouse dragging remains separate from touch swipes');
+ assert.match(reader,/aria-label="Previous case study"/);
+ assert.match(reader,/aria-label="Next case study"/);
+});
+
+test('case-study glass controls move to accessible, nonoverlapping touch areas',()=>{
+ const placement=viewerStyles.slice(viewerStyles.indexOf('/* Position only:'));
+ assert.ok(placement.startsWith('/* Position only:'));
+ assert.match(placement,/\.jw-case-library-toggle\{[\s\S]*?left:var\(--jw-case-ui-edge\);[\s\S]*?transform:none;/,
+  'All case studies is reachable at the top left');
+ assert.match(placement,/\.jw-case-details-toggle\{[\s\S]*?right:50%;[\s\S]*?transform:translateX\(50%\);/,
+  'details occupy the top center rather than overlapping the close control');
+ assert.match(placement,/\.jw-case-exit\{[\s\S]*?right:var\(--jw-case-ui-edge\);[\s\S]*?bottom:auto;/,
+  'close moves to the conventional top-right position');
+ assert.match(placement,/\.jw-case-bottom-nav\{[\s\S]*?env\(safe-area-inset-bottom\)/,
+  'previous/next controls remain within the reachable lower safe area');
+ assert.match(placement,/@media\(max-width:720px\)/,
+  'phone controls have independent safe-area positioning');
+ assert.match(viewerStyles,/\.jw-case-details-toggle,\.jw-case-library-toggle,\.jw-case-bottom-nav button,\.jw-case-exit\{\s*background:rgba\(255,255,255,\.62\);/,
+  'original independent glass pill styling remains untouched');
+ assert.match(viewerStyles,/\.jw-case-bottom-nav\{background:transparent;border:0;box-shadow:none;backdrop-filter:none\}/,
+  'there is no new shared control toolbar');
+ assert.match(viewerStyles,/\.jw-case-bottom-nav button,\.jw-case-exit\{border-radius:50%\}/,
+  'round arrows and close button preserve their appearance');
+});
