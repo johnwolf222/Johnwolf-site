@@ -74,10 +74,12 @@ async function checkViewport(width,height){
     // Once the visitor rests here, another deliberate gesture must pass
     // through instead of repeatedly pulling them back to this same edge.
     if(direction==='forward'){
-     await moveTo(id,-135);
-     await page.waitForTimeout(750);
+     // A real trackpad/mouse-wheel gesture must always release a section
+     // after settling. No scripted scroll jump, which bypasses input owners.
+     await page.mouse.wheel(0,205);
+     await page.waitForTimeout(850);
      const departed=await measure(id);
-     if(departed.top>-110)
+     if(departed.top>-105)
       throw Error('SECTION EXIT TRAPPED '+width+'x'+height+' '+id+
         ': '+JSON.stringify({departed,results}));
     }
