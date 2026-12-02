@@ -56,6 +56,7 @@ async function inspect(width,height){
   const next=await page.locator('.jw-case-bottom-nav > span').textContent();
   if(next?.trim()!=='Suggested Solutions')
    throw Error('Next case-study arrow failed: '+next);
+  await page.waitForTimeout(100);
 
   if(mobile){
    const session=await page.context().newCDPSession(page);
@@ -90,6 +91,18 @@ async function inspect(width,height){
     throw Error('Horizontal swipe failed to advance study: '+swiped+
       ' diagnostic='+JSON.stringify(diagnostic));
    }
+  }else{
+   // Desktop visitors can drag the paper horizontally without losing
+   // existing vertical click-and-drag reading.
+   const x0=Math.round(width*.73),x1=Math.round(width*.27),y=Math.round(height*.57);
+   await page.mouse.move(x0,y);
+   await page.mouse.down();
+   await page.mouse.move(x1,y,{steps:8});
+   await page.mouse.up();
+   await page.waitForTimeout(190);
+   const dragged=await page.locator('.jw-case-bottom-nav > span').textContent();
+   if(dragged?.trim()!=='Chick Muy Caliente')
+    throw Error('Desktop horizontal drag failed to advance story: '+dragged);
   }
   const footer=await page.evaluate(()=>{
    const nav=document.querySelector('.jw-case-bottom-nav').getBoundingClientRect();
