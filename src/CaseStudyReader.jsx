@@ -218,24 +218,69 @@ export default function CaseStudyReader({selectedProject,onClose}){
   setDetails(false);
   setActive(entries[(index+delta+entries.length)%entries.length].id);
  };
- const onSwipeStart=event=>{
-  swipeOriginRef.current=null;
-  if(!study||event.touches.length!==1||
-     event.target.closest('button,a,input,textarea,select,video,[role="slider"],.jw-case-comparison'))return;
-  const touch=event.touches[0];
-  swipeOriginRef.current={x:touch.clientX,y:touch.clientY,time:Date.now()};
- };
- const onSwipeEnd=event=>{
-  const start=swipeOriginRef.current;
-  swipeOriginRef.current=null;
-  if(!study||!start||event.changedTouches.length!==1)return;
-  const touch=event.changedTouches[0];
-  const delta=caseStudySwipeDirection(start,
-    {x:touch.clientX,y:touch.clientY},Date.now()-start.time);
-  if(delta)change(delta);
- };
+ // Browser-native listeners handle mobile gestures even when React synthetic
+ // touch events are passive or interrupted by momentum scrolling. Never block
+ // the browser's normal vertical pan or interactive comparison controls.
+ useEffect(()=>{
+  const sheet=sheetRef.current;
+  if(!sheet||!study)return;
+  let mouseStart=null;
+  const blocked=event=>event.target.closest(
+   'button,a,input,textarea,select,video,[role="slider"],.jw-case-comparison');
+  const navigate=delta=>{
+   if(!delta)return;
+   setDetails(false);
+   setActive(current=>{
+    const index=entries.findIndex(item=>item.id===current);
+    if(index<0)return current;
+    return entries[(index+delta+entries.length)%entries.length].id;
+   });
+  };
+  const onTouchStart=event=>{
+   swipeOriginRef.current=null;
+   if(event.touches.length!==1||blocked(event))return;
+   const touch=event.touches[0];
+   swipeOriginRef.current={x:touch.clientX,y:touch.clientY,time:Date.now()};
+  };
+  const onTouchEnd=event=>{
+   const start=swipeOriginRef.current;
+   swipeOriginRef.current=null;
+   if(!start||event.changedTouches.length!==1)return;
+   const touch=event.changedTouches[0];
+   navigate(caseStudySwipeDirection(start,
+    {x:touch.clientX,y:touch.clientY},Date.now()-start.time));
+  };
+  const onTouchCancel=()=>{swipeOriginRef.current=null};
+  const onPointerDown=event=>{
+   mouseStart=null;
+   if(event.pointerType!=='mouse'||event.button!==0||blocked(event))return;
+   mouseStart={x:event.clientX,y:event.clientY,time:Date.now()};
+  };
+  const onPointerUp=event=>{
+   const start=mouseStart;
+   mouseStart=null;
+   if(!start||event.pointerType!=='mouse')return;
+   navigate(caseStudySwipeDirection(start,
+    {x:event.clientX,y:event.clientY},Date.now()-start.time));
+  };
+  const onPointerCancel=()=>{mouseStart=null};
+  sheet.addEventListener('touchstart',onTouchStart,{passive:true});
+  sheet.addEventListener('touchend',onTouchEnd,{passive:true});
+  sheet.addEventListener('touchcancel',onTouchCancel,{passive:true});
+  sheet.addEventListener('pointerdown',onPointerDown);
+  window.addEventListener('pointerup',onPointerUp);
+  window.addEventListener('pointercancel',onPointerCancel);
+  return()=>{
+   sheet.removeEventListener('touchstart',onTouchStart);
+   sheet.removeEventListener('touchend',onTouchEnd);
+   sheet.removeEventListener('touchcancel',onTouchCancel);
+   sheet.removeEventListener('pointerdown',onPointerDown);
+   window.removeEventListener('pointerup',onPointerUp);
+   window.removeEventListener('pointercancel',onPointerCancel);
+  };
+ },[active]);
  return createPortal(<div className="jw-case-reader" role="dialog" aria-modal="true" aria-label={study?study.name+' case study':'John Wolf case studies'}>
-  <div className="jw-case-sheet" ref={sheetRef} onTouchStartCapture={onSwipeStart} onTouchEndCapture={onSwipeEnd} onTouchCancelCapture={()=>{swipeOriginRef.current=null}}>
+  <div className="jw-case-sheet" ref={sheetRef}>
 
    <button type="button" className="jw-case-details-toggle" onClick={()=>setDetails(x=>!x)} aria-expanded={details}>{details?'Close details':'View details'}<span className="jw-case-details-icon" aria-hidden="true">{details?'−':'+'}</span></button>
    {details&&<aside className="jw-case-details"><h3>{study?.name||'Case studies'}</h3><p>{study?.intro||'Eight case studies by John Wolf.'}</p><p>{study?'Swipe left or right to switch studies. Scroll vertically to read; the story repeats continuously.':'Select a study to read its creative story and view the original artwork.'}</p></aside>}
