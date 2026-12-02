@@ -43,6 +43,20 @@ export function naturalSectionLandingDelta(top, viewportHeight, consumed=false,
   return top;
 }
 
+/**
+ * The last section cannot travel a full viewport past its own top: the
+ * document ends shortly after Contact. Rearm according to the available
+ * document distance, rather than a threshold users can never reach.
+ */
+export function rearmNaturalLanding(id,top,viewportHeight,availableAfterTop) {
+  if(!Number.isFinite(top)||!Number.isFinite(viewportHeight)||
+     viewportHeight<=0)return false;
+  if(id!=='contact')return rearmSectionBoundary(top,viewportHeight);
+  const remaining=Math.max(0,Number.isFinite(availableAfterTop)?availableAfterTop:0);
+  const past=Math.max(36,Math.min(viewportHeight*.42,remaining*.60));
+  return top>viewportHeight*.77||top<-past;
+}
+
 export function naturalSectionTargets() {
   return ['about','about-capabilities','about-tools','contact'];
 }
@@ -145,7 +159,8 @@ export function installSectionBoundarySnap() {
       const rearm=id==='about-tools'
         ? rect.top>viewport*.78||
           rect.top<-Math.min(viewport*.60,rect.height*.80)
-        : rearmSectionBoundary(rect.top,viewport);
+        : rearmNaturalLanding(id,rect.top,viewport,
+            Math.max(0,root.scrollHeight-viewport-(y+rect.top)));
       if(rearm)consumed.delete(node);
     }
     window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,event:'scroll',at:y,direction:scrollDirection};
