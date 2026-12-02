@@ -32,8 +32,8 @@ function Comparison({section}){
  return <figure className="jw-case-comparison">
   <div className="jw-case-comparison__head"><span>{section.title}</span><span>DRAG TO COMPARE</span></div>
   <div className="jw-case-comparison__stage" style={{'--jw-split':split+'%'}}>
-   <img src={section.before} alt={section.beforeLabel+' version'} loading="eager"/>
-   <img className="jw-case-comparison__overlay" src={section.after} alt={section.afterLabel+' version'} loading="eager"/>
+   <img src={section.before} alt={section.beforeLabel+' version'} loading="eager" draggable={false}/>
+   <img className="jw-case-comparison__overlay" src={section.after} alt={section.afterLabel+' version'} loading="eager" draggable={false}/>
    <div className="jw-case-comparison__line" aria-hidden="true"><span>↔</span></div>
    <input type="range" min="0" max="100" value={split} onChange={event=>setSplit(Number(event.target.value))}
      aria-label={'Compare '+section.title+' '+section.beforeLabel+' and '+section.afterLabel}/>
@@ -72,9 +72,9 @@ function LoopingFilm({section,cycle}){
  </figure>;
 }
 function StoryMedia({section,cycle}){
- if(section.type==='image')return <figure className="jw-case-image"><img src={section.src} alt={section.alt} loading="eager" decoding="async"/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
+ if(section.type==='image')return <figure className="jw-case-image"><img src={section.src} alt={section.alt} loading="eager" decoding="async" draggable={false}/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
  if(section.type==='grid')return <div className={'jw-case-grid jw-case-grid--'+section.columns+(section.variant?' jw-case-grid--'+section.variant:'')} aria-label="Editorial art direction">
-  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async"/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
+  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async" draggable={false}/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
  </div>;
  if(section.type==='text')return <div className="jw-case-interlude"><p><Ink phrases={section.emphasis}>{section.body}</Ink></p></div>;
  if(section.type==='video')return <LoopingFilm section={section} cycle={cycle}/>;
@@ -89,7 +89,7 @@ function OneCycle({study,cycle}){
    <h2 className="jw-case-study-heading">{study.name}</h2>
    <p><Ink phrases={study.highlights}>{story.opening}</Ink></p>
   </div>
-  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img src={study.cover} alt={study.name+' original brand artwork'} loading="eager" decoding="async"/><figcaption className="jw-case-media-caption">{study.eyebrow}</figcaption></figure>}
+  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img src={study.cover} alt={study.name+' original brand artwork'} loading="eager" decoding="async" draggable={false}/><figcaption className="jw-case-media-caption">{study.eyebrow}</figcaption></figure>}
   {study.sections.map((section,i)=><section className="jw-case-story-block" key={i}>
    <StoryMedia section={section} cycle={cycle}/>
    {story.afterMedia[i]&&<div className="jw-case-story-note"><p><Ink phrases={study.highlights}>{story.afterMedia[i]}</Ink></p></div>}
