@@ -293,7 +293,7 @@ export default function CaseStudyReader({selectedProject,onClose}){
         <img src={item.tileCover} alt={item.name+' cover artwork'} loading="lazy"/>
         <span>{item.name}<b>Coming soon</b></span>
       </div>)}</div>
-    </div>:<div ref={scrollRef} className="jw-case-scroll" style={{'--jw-case-color':study.highlight}} onScroll={cycleScroll} key={study.id} tabIndex={0} aria-label={study.name+' case study, scroll vertically or swipe left or right to switch studies'}>
+    </div>:<div ref={scrollRef} className="jw-case-scroll" style={{'--jw-case-color':study.highlight}} onScroll={cycleScroll} onDragStart={event=>event.preventDefault()} key={study.id} tabIndex={0} aria-label={study.name+' case study, scroll vertically or swipe left or right to switch studies'}>
      {[0,1,2].map(cycle=><OneCycle key={cycle} study={study} cycle={cycle}/>)}
     </div>}
    {study&&<div className="jw-case-progress" aria-label="Reading progress"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="14" fill="none" stroke="currentColor" opacity=".25"/><circle ref={progressRef} cx="20" cy="20" r="14" fill="none" stroke="currentColor" strokeWidth="2" strokeDasharray="87.965" strokeDashoffset="87.965" transform="rotate(-90 20 20)"/></svg></div>}
