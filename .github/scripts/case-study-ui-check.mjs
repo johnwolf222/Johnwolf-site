@@ -87,7 +87,7 @@ async function inspect(width,height){
    await page.waitForTimeout(420);
    const swiped=await page.locator('.jw-case-bottom-nav > span').textContent();
    if(swiped?.trim()!=='Chick Muy Caliente'){
-    const diagnostic=await page.evaluate(()=>({trace:window.__caseTouchTrace,target:window.__caseTouchTarget}));
+    const diagnostic=await page.evaluate(()=>({trace:window.__caseTouchTrace,target:window.__caseTouchTarget,handler:document.querySelector('.jw-case-sheet')?.dataset?.swipeDebug}));
     throw Error('Horizontal swipe failed to advance study: '+swiped+
       ' diagnostic='+JSON.stringify(diagnostic));
    }
