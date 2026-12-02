@@ -83,6 +83,7 @@ export function installSectionBoundarySnap() {
     previousBehavior=null;
   }
   function cancel(){
+    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,cancels:(window.__jwNaturalSnapDebug?.cancels||0)+1,atCancel:window.scrollY,frameAtCancel:frame};
     if(timer)clearTimeout(timer);
     timer=0;
     if(frame)cancelAnimationFrame(frame);
@@ -90,6 +91,7 @@ export function installSectionBoundarySnap() {
     restoreBehavior();
   }
   function userInput(){
+    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,lastInputAt:window.scrollY,inputAt:performance.now()};
     lastInput=performance.now();
     cancel();
   }
@@ -139,10 +141,15 @@ export function installSectionBoundarySnap() {
     previousBehavior=root.style.scrollBehavior;
     root.style.scrollBehavior='auto';
     const ease=t=>t*t*(3-2*t);
+    let ticks=0;
     const tick=now=>{
       if(disposed)return;
       const t=Math.min(1,(now-began)/duration);
-      window.scrollTo(0,start+delta*ease(t));
+      const destination=start+delta*ease(t);
+      window.scrollTo(0,destination);
+      ticks++;
+      window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,
+        ticks,requested:destination,actual:window.scrollY,t,scrollBehavior:root.style.scrollBehavior};
       if(t<1)frame=requestAnimationFrame(tick);
       else{frame=0;restoreBehavior();}
     };
