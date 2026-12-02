@@ -65,9 +65,11 @@ async function checkViewport(width,height){
     const error=Math.abs(at.top-target);
     results.push({direction,id,top:+at.top.toFixed(2),expected:target,
       error:+error.toFixed(2),scrollY:+at.scrollY.toFixed(2)});
-    if(error>tolerance)
+    if(error>tolerance){
+      const debug=await page.evaluate(()=>window.__jwNaturalSnapDebug||null);
       throw Error('SECTION LANDING '+width+'x'+height+' '+direction+' '+id+
-        ': '+JSON.stringify({at,target,results}));
+        ': '+JSON.stringify({at,target,results,debug}));
+    }
     // Once the visitor rests here, another deliberate gesture must pass
     // through instead of repeatedly pulling them back to this same edge.
     if(direction==='forward'){
