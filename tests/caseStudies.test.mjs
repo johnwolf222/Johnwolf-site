@@ -427,6 +427,12 @@ test('horizontal touch swipes switch studies without hijacking vertical iPhone s
  assert.match(reader,/sheet\.addEventListener\('pointerdown',onPointerDown\)/,
   'desktop horizontal mouse dragging is available');
  assert.match(reader,/window\.addEventListener\('pointerup',onPointerUp\)/);
+ assert.match(reader,/onDragStart=\{event=>event\.preventDefault\(\)\}/,
+  'browser-native image dragging cannot cancel horizontal mouse gestures');
+ assert.match(reader,/loading="eager" decoding="async" draggable=\{false\}/,
+  'approved reader artwork cannot initiate native HTML drag');
+ assert.match(viewerStyles,/\.jw-case-scroll img\{-webkit-user-drag:none;/,
+  'non-draggable reader imagery preserves desktop horizontal navigation');
  assert.match(reader,/event\.touches\.length!==1/,'two-finger gestures are not claimed');
  assert.match(reader,/event\.target\.closest\(\s*'button,a,input,textarea,select,video,\[role="slider"\],\.jw-case-comparison'\)/,
   'comparison sliders, video controls and floating buttons retain their own gestures');
