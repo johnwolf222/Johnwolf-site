@@ -288,6 +288,33 @@ test('every junction is position-continuous and reverse-scroll deterministic', (
   }
 });
 
+test('tablet and desktop gallery protect the footer below tall artwork', () => {
+  const viewportSizes = [
+    [768, 1024], [820, 1180], [1024, 768], [1180, 820],
+    [1280, 800], [1366, 1024], [1440, 900], [1920, 1080],
+    [1350, 722],
+  ];
+  for (const [width, height] of viewportSizes) {
+    const paperWidth = width <= 800 ?
+      Math.min(width * .55, 285) : Math.min(width * .26, 370);
+    const fallbackHeight = width <= 800 ?
+      Math.min(height * .43, 390) : Math.min(height * .55, 495);
+    const maxVisualHeight = Math.max(paperWidth, fallbackHeight);
+    const footerReserve = Math.max(125, Math.min(height * .15, 160));
+    const lowerEdge = height / 2 + galleryRowOffset(width, height) +
+      maxVisualHeight / 2;
+    assert.ok(lowerEdge <= height - footerReserve + 0.001,
+      `${width}x${height}: tall cover overlaps navigation footer`);
+  }
+  for (const [width, height] of [[375, 812], [390, 844], [430, 932]]) {
+    const paperWidth = Math.min(width * .55, 285);
+    const previous = Math.min(height * .235,
+      height * .5 - paperWidth * .5 - 110);
+    assert.equal(galleryRowOffset(width, height), previous,
+      `${width}x${height}: preserve approved phone placement`);
+  }
+});
+
 test('gallery footer stays clear; compositing does not punch out paper', () => {
   const renderer = readFileSync(new URL('../src/LivePaperRenderer.jsx',
     import.meta.url), 'utf8');
