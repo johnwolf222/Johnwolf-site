@@ -427,8 +427,8 @@ test('horizontal touch swipes switch studies without hijacking vertical iPhone s
  assert.match(reader,/event\.target\.closest\('button,a,input,textarea,select,video,\[role="slider"\],\.jw-case-comparison'\)/,
   'comparison sliders, video controls and floating buttons retain their own gestures');
  assert.match(reader,/if\(delta\)change\(delta\)/);
- assert.match(reader,/touch-action:pan-y/,
-  'the reader describes native vertical touch panning');
+ assert.match(viewerStyles,/touch-action:pan-y;[^\n]*-webkit-overflow-scrolling:touch/,
+  'the reader preserves native vertical touch panning and iOS momentum');
  assert.match(reader,/if\(e\.pointerType!=='mouse'\|\|e\.button!==0\)return/,
   'desktop mouse dragging remains separate from touch swipes');
  assert.match(reader,/aria-label="Previous case study"/);
