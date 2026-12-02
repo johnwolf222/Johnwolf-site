@@ -224,7 +224,6 @@ export default function CaseStudyReader({selectedProject,onClose}){
  useEffect(()=>{
   const sheet=sheetRef.current;
   if(!sheet||!study)return;
-  sheet.dataset.swipeDebug='bound:'+study.id;
   let mouseStart=null;
   const blocked=event=>event.target.closest(
    'button,a,input,textarea,select,video,[role="slider"],.jw-case-comparison');
@@ -239,24 +238,17 @@ export default function CaseStudyReader({selectedProject,onClose}){
   };
   const onTouchStart=event=>{
    swipeOriginRef.current=null;
-   const isBlocked=Boolean(blocked(event));
-   sheet.dataset.swipeDebug='start touches:'+event.touches.length+',blocked:'+isBlocked;
-   if(event.touches.length!==1||isBlocked)return;
+   if(event.touches.length!==1||blocked(event))return;
    const touch=event.touches[0];
    swipeOriginRef.current={x:touch.clientX,y:touch.clientY,time:Date.now()};
-   sheet.dataset.swipeDebug='start accepted:'+touch.clientX;
   };
   const onTouchEnd=event=>{
    const start=swipeOriginRef.current;
    swipeOriginRef.current=null;
-   sheet.dataset.swipeDebug='end origin:'+Boolean(start)+',changed:'+event.changedTouches.length;
    if(!start||event.changedTouches.length!==1)return;
    const touch=event.changedTouches[0];
-   const elapsed=Date.now()-start.time;
-   const step=caseStudySwipeDirection(start,
-    {x:touch.clientX,y:touch.clientY},elapsed);
-   sheet.dataset.swipeDebug='end direction:'+step+',elapsed:'+elapsed;
-   navigate(step);
+   navigate(caseStudySwipeDirection(start,
+    {x:touch.clientX,y:touch.clientY},Date.now()-start.time));
   };
   const onTouchCancel=()=>{swipeOriginRef.current=null};
   const onPointerDown=event=>{
