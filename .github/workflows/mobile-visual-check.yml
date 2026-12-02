@@ -1,7 +1,7 @@
 name: Verify mobile head/card centering in Chromium
 on:
   push:
-    branches: [feature/mobile-experience-nov22]
+    branches: [feature/mobile-experience-nov22, fix/responsive-gallery-clearance-dec02]
     paths: [.github/workflows/mobile-visual-check.yml, .github/scripts/mobile-visual-check.mjs, src/LivePaperRenderer.jsx, src/LivePaperRenderer.css, src/SpiralGalleryMotion.js, src/HomepageHead.jsx, src/ProjectsSequence.jsx, src/ProjectsSequence.css, src/AboutHandoffMotion.js, src/NewHomepage.css]
   workflow_dispatch:
 permissions:
