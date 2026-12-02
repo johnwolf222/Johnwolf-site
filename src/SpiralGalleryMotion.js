@@ -145,12 +145,21 @@ export function clockwiseTrack(phase, slot, width, height) {
 }
 
 export function galleryRowOffset(width, height) {
-  // Leave a full-height, unobstructed footer for the gallery arrows/dots.
-  // The artwork is placed by its actual maximum rendered paper width.
+  // Preserve the approved phone layout and gallery trajectory.
   const paperWidth = width <= 800 ?
     Math.min(width * .55, 285) : Math.min(width * .26, 370);
-  return Math.min(height * .235,
+  const original = Math.min(height * .235,
     height * .5 - paperWidth * .5 - 110);
+  if (width <= 700) return original;
+
+  // The DOM fallback can be much taller than its width for portrait covers.
+  // Protect the navigation lane using the real CSS card dimensions.
+  const fallbackHeight = width <= 800 ?
+    Math.min(height * .43, 390) : Math.min(height * .55, 495);
+  const maxVisibleHeight = Math.max(paperWidth, fallbackHeight);
+  const footerReserve = Math.max(125, Math.min(height * .15, 160));
+  const largestSafeOffset = height * .5 - maxVisibleHeight * .5 - footerReserve;
+  return Math.min(original, largestSafeOffset);
 }
 
 export function galleryCameraProgress(phase) {
