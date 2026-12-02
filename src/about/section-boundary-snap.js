@@ -58,6 +58,7 @@ export function installSectionBoundarySnap() {
   const root=document.documentElement;
   const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
   const consumed=new Set();
+  window.__jwNaturalSnapDebug={event:'installed',targets:targets.map(x=>x.id)};
   let touching=false,timer=0,frame=0,lastInput=0;
   let lastScrollY=window.scrollY,scrollDirection=0;
   let previousBehavior=null,disposed=false;
@@ -91,6 +92,7 @@ export function installSectionBoundarySnap() {
   }
   function trySnap(){
     timer=0;
+    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,event:'trySnap',at:window.scrollY,elapsed:performance.now()-lastInput,touching,reduced:reduced.matches,frame};
     if(disposed||frame||touching||reduced.matches||
        document.querySelector('.jw-case-reader'))return;
     // Browser scrollend and the quiet timer both wait until native inertia
@@ -111,10 +113,12 @@ export function installSectionBoundarySnap() {
             consumed.has(node),scrollDirection);
       return {node,delta};
     }).filter(candidate=>candidate.delta!==null);
+    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,candidates:candidates.map(x=>({id:x.node.id,delta:x.delta})),targets:targets.map(({id,node})=>({id,top:node.getBoundingClientRect().top,consumed:consumed.has(node)})),direction:scrollDirection};
     candidates.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
     if(!candidates.length)return;
     const {node,delta}=candidates[0];
     consumed.add(node);
+    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,event:'land',id:node.id,delta};
     const start=window.scrollY;
     const duration=Math.min(480,Math.max(235,Math.abs(delta)*1.07));
     const began=performance.now();
@@ -144,6 +148,7 @@ export function installSectionBoundarySnap() {
         : rearmSectionBoundary(rect.top,viewport);
       if(rearm)consumed.delete(node);
     }
+    window.__jwNaturalSnapDebug={...window.__jwNaturalSnapDebug,event:'scroll',at:y,direction:scrollDirection};
     if(!frame)queue();
   }
   const onScrollEnd=()=>{if(!frame&&!touching)queue(90);};
