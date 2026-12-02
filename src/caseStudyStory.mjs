@@ -22,10 +22,10 @@ export function caseStudyStory(study) {
   return { opening: intro, afterMedia: [], closing: [] };
 }
 
-/** Touch swipes change stories; vertical reading and slow drags stay native. */
+/** Swipe intent is directional, not timed: slow deliberate swipes work too. */
 export function caseStudySwipeDirection(start, end, elapsedMs) {
   if (!start || !end || !Number.isFinite(elapsedMs) ||
-      elapsedMs < 0 || elapsedMs > 1000) return 0;
+      elapsedMs < 0) return 0;
   const dx = end.x - start.x;
   const dy = end.y - start.y;
   if (!Number.isFinite(dx) || !Number.isFinite(dy) ||
