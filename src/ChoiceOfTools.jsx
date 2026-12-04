@@ -136,6 +136,7 @@ export default function ChoiceOfTools() {
               '--jw-side-x': pose.sideX, '--jw-side-y': pose.sideY,
               '--jw-bottom-x': pose.bottomX, '--jw-bottom-y': pose.bottomY,
               '--jw-arc-scale': pose.scale, '--jw-arc-opacity': pose.opacity,
+              '--jw-arc-rotation': pose.rotation,
               '--jw-arc-z': pose.z,
               pointerEvents: pose.visible ? 'auto' : 'none',
             }}
