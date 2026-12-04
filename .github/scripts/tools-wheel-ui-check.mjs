@@ -1,0 +1,130 @@
+import {chromium} from 'playwright';
+import {mkdir} from 'node:fs/promises';
+
+const OUTPUT='tools-wheel-ui-artifacts';
+await mkdir(OUTPUT,{recursive:true});
+const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+const viewports=[[375,812],[390,844],[430,932],[820,1180],[1440,900]];
+
+async function check(width,height) {
+ const mobile=width<=600;
+ const page=await browser.newPage({viewport:{width,height},
+  deviceScaleFactor:1,isMobile:mobile,hasTouch:mobile,reducedMotion:'no-preference'});
+ const errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const active=()=>page.locator('#about-tools').getAttribute('data-active-tool');
+ try {
+  await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded',timeout:45000});
+  await page.locator('#about-tools .jw-about-tools__item').first().waitFor({state:'attached',timeout:40000});
+  await page.evaluate(()=>{
+   document.documentElement.style.scrollBehavior='auto';
+   document.querySelector('.header a[href="#about"]')?.click();
+  });
+  await page.waitForTimeout(1200);
+  await page.evaluate(()=>{
+   const el=document.getElementById('about-tools');
+   window.scrollTo(0,window.scrollY+el.getBoundingClientRect().top);
+  });
+  await page.waitForTimeout(900);
+  const measurement=()=>page.evaluate(()=>{
+   const rect=sel=>{
+    const r=document.querySelector(sel).getBoundingClientRect();
+    return {x:r.x,y:r.y,width:r.width,height:r.height,
+      cx:r.x+r.width/2,cy:r.y+r.height/2,left:r.left,
+      right:r.right,top:r.top,bottom:r.bottom};
+   };
+   const pane=rect('#about-tools');
+   const icon=rect('#about-tools .jw-about-tools__item.is-selected');
+   const info=rect('#about-tools .jw-about-tools__detail');
+   const title=rect('#about-tools .jw-about-tools__heading');
+   const wheel=rect('#about-tools .jw-about-tools__wheel');
+   return {pane,icon,info,title,wheel,scrollY,viewport:innerWidth,
+    touchAction:getComputedStyle(document.querySelector('.jw-about-tools__item.is-selected')).touchAction,
+    tool:document.getElementById('about-tools').dataset.activeTool};
+  });
+  const m=await measurement();
+  if(await active()!=='illustrator')
+   throw Error('Initial centered tool and description are missing');
+  if(m.icon.top<m.pane.top-4||m.icon.bottom>m.pane.bottom+4)
+   throw Error('Focused icon outside Tools panel: '+JSON.stringify(m));
+  if(m.info.bottom>m.icon.top-8)
+   throw Error('Tool description overlaps focused icon: '+JSON.stringify(m));
+  if(m.touchAction!=='none')
+   throw Error('Wheel icons no longer own their direct touch gestures: '+JSON.stringify(m));
+  if(mobile){
+   if(Math.abs(m.icon.cx-width/2)>28)
+    throw Error('Mobile wheel is not centered beneath information: '+JSON.stringify(m));
+   if(m.icon.cy<m.pane.top+m.pane.height*.66)
+    throw Error('Mobile selected icon is not at top of bottom wheel: '+JSON.stringify(m));
+   if(m.info.cx<width*.36||m.info.cx>width*.64)
+    throw Error('Mobile detail text not centered: '+JSON.stringify(m));
+  }else{
+   if(m.icon.cx<width*.67)
+    throw Error('Desktop/tablet icon wheel not entering from the right: '+JSON.stringify(m));
+   if(m.info.right>m.icon.left-10)
+    throw Error('Desktop/tool information overlaps right wheel: '+JSON.stringify(m));
+  }
+  await page.screenshot({path:`${OUTPUT}/wheel-${width}x${height}.png`,fullPage:false});
+
+  if(mobile){
+   const selected=await page.locator('#about-tools .jw-about-tools__item.is-selected').boundingBox();
+   const x=Math.round(selected.x+selected.width/2);
+   const y=Math.round(selected.y+selected.height/2);
+   const session=await page.context().newCDPSession(page);
+   await session.send('Input.dispatchTouchEvent',{type:'touchStart',
+    touchPoints:[{x,y}]});
+   for(let i=1;i<=8;i++){
+    await session.send('Input.dispatchTouchEvent',{type:'touchMove',
+     touchPoints:[{x,y:y-Math.round(151*i/8)}]});
+    await page.waitForTimeout(35);
+   }
+   await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+   await page.waitForTimeout(570);
+   if(await active()!=='procreate')
+    throw Error('Vertical touch swipe should turn wheel to Procreate; got '+await active());
+  }else{
+   const selected=await page.locator('#about-tools .jw-about-tools__item.is-selected').boundingBox();
+   const x=Math.round(selected.x+selected.width/2),y=Math.round(selected.y+selected.height/2);
+   await page.mouse.move(x,y);await page.mouse.down();
+   await page.mouse.move(x,y-145,{steps:12});await page.mouse.up();
+   await page.waitForTimeout(530);
+   if(await active()!=='procreate')
+    throw Error('Desktop vertical drag should rotate wheel to Procreate; got '+await active());
+  }
+  const focused=await measurement();
+  const name=await page.locator('.jw-about-tools__name').textContent();
+  if(name!=='Procreate')throw Error('Active description did not follow the magnified icon');
+  if(focused.icon.top<focused.pane.top-4||focused.icon.bottom>focused.pane.bottom+4)
+   throw Error('Rotated icon left viewport: '+JSON.stringify(focused));
+  await page.screenshot({path:`${OUTPUT}/selected-${width}x${height}.png`,fullPage:false});
+
+  // Button activation and keyboard are also supported without a gesture.
+  await page.locator('button[aria-label="Select Canva"]').evaluate(el=>el.click());
+  await page.waitForTimeout(530);
+  if(await active()!=='canva')throw Error('Click did not center Canva');
+  await page.locator('button[aria-label="Select Canva"]').focus();
+  await page.keyboard.press('ArrowDown');
+  await page.waitForTimeout(330);
+  if(await active()!=='figma')throw Error('Keyboard ArrowDown did not center Figma');
+
+  // Off-wheel gestures must still scroll the page naturally.
+  await page.mouse.move(width*.07,height*.77);
+  const before=await page.evaluate(()=>scrollY);
+  await page.mouse.wheel(0,170);
+  await page.waitForTimeout(500);
+  const after=await page.evaluate(()=>scrollY);
+  if(Math.abs(after-before)<25)
+   throw Error('Tools wheel trapped normal document scrolling: '+JSON.stringify({before,after}));
+  if(errors.length)throw Error('JavaScript errors: '+JSON.stringify(errors));
+
+  console.log('TOOLS WHEEL PASS',JSON.stringify({width,height,initial:m,
+   selectedAfterSwipe:focused.tool,afterKeyboard:await active(),
+   pageMoved:after-before,errors}));
+ }catch(error){
+  console.error('TOOLS WHEEL FAIL '+width+'x'+height, error.message);
+  await page.screenshot({path:`${OUTPUT}/failure-${width}x${height}.png`,fullPage:false}).catch(()=>{});
+  throw error;
+ }finally{await page.close();}
+}
+try {
+ for(const [width,height] of viewports)await check(width,height);
+}finally{await browser.close();}
