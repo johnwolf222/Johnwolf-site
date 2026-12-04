@@ -1,5 +1,5 @@
-/* The final viewport of About, matched to the supplied two-frame reference.
-   Reuses the ONE live head in ProjectsSequence: never embed a portrait/canvas. */
+/* One existing floating 3D head is still supplied by ProjectsSequence.
+   This responsive tool wheel only moves the original nine icon assets. */
 #root .about.jw-about-experience .jw-about-tools {
   position: absolute;
   bottom: 0;
@@ -15,7 +15,7 @@
   z-index: 6;
 }
 .jw-about-tools__glow {
-  /* Decorative layer stays mounted; the About parent now owns the glow. */
+  /* Retain the continuous About signature glow; do not paint a second one. */
   display: none;
 }
 #root .about.jw-about-experience .jw-about-tools__heading {
@@ -25,7 +25,7 @@
   right: 4%;
   margin: 0;
   padding: 0;
-  z-index: 2;
+  z-index: 7;
   max-width: none;
   text-align: left;
   font: 750 clamp(26px, 4.2vw, 55px)/1.05 'DM Sans', Arial, sans-serif;
@@ -34,166 +34,173 @@
   color: #0b0b0c;
 }
 .jw-about-tools__heading > span:last-child { color: #8750f1; }
+
+/* The details occupy the calm area between the existing head at left and
+   the wheel's selected leftmost icon on the right. */
 .jw-about-tools__detail {
   position: absolute;
-  top: 46%;
-  left: 56%;
-  right: 6%;
-  z-index: 3;
-  text-align: left;
-  transform: translateY(-3%);
-  transition: top .32s cubic-bezier(.22,.78,.2,1);
-}
-.jw-about-tools__detail--active { top: 27%; }
-#root .about.jw-about-experience .jw-about-tools__prompt {
-  max-width: none;
-  margin: 0;
-  font: 700 clamp(25px, 3.4vw, 37px)/1.18 'DM Sans', Arial, sans-serif;
-  letter-spacing: -.025em;
-  color: #8750f1;
+  top: 52%;
+  left: 34%;
+  right: 31%;
+  z-index: 8;
+  text-align: center;
+  transform: translateY(-50%);
+  pointer-events: none;
 }
 #root .about.jw-about-experience .jw-about-tools__name {
   max-width: none;
   margin: 0 0 .14em;
-  font: 700 clamp(35px, 5.8vw, 64px)/1.10 'DM Sans', Arial, sans-serif;
+  font: 700 clamp(27px, 3.8vw, 53px)/1.10 'DM Sans', Arial, sans-serif;
   letter-spacing: -.038em;
   color: #8750f1;
+  overflow-wrap: anywhere;
   animation: jw-tool-text-in .24s ease-out both;
 }
 #root .about.jw-about-experience .jw-about-tools__description {
-  margin: .4em 0 0;
-  max-width: 315px;
-  font: 400 clamp(15px, 1.8vw, 19px)/1.48 'DM Sans', Arial, sans-serif;
+  margin: .42em auto 0;
+  max-width: 350px;
+  font: 400 clamp(15px, 1.65vw, 19px)/1.48 'DM Sans', Arial, sans-serif;
   letter-spacing: -.01em;
   color: #19171c;
   animation: jw-tool-text-in .32s ease-out both;
+}
+#root .about.jw-about-experience .jw-about-tools__hint {
+  margin: 20px 0 0;
+  color: #6a577e;
+  font: 650 10px/1.4 'DM Sans', Arial, sans-serif;
+  letter-spacing: .145em;
 }
 @keyframes jw-tool-text-in {
   from { opacity: .25; transform: translateY(8px); }
   to { opacity: 1; transform: translateY(0); }
 }
-.jw-about-tools__row {
+
+/* Desktop/tablet: a half-wheel entering from the RIGHT. The selected
+   card is at the leftmost point of its arc, directly next to the details. */
+.jw-about-tools__wheel {
   position: absolute;
-  left: 2.2%;
-  right: 2.2%;
-  bottom: clamp(35px, 9svh, 90px);
-  z-index: 5;
-  display: grid;
-  grid-template-columns: repeat(9, minmax(0, 1fr));
-  gap: clamp(4px, 1.2vw, 20px);
-  align-items: center;
-  justify-items: center;
-  overflow: visible;
+  width: clamp(440px, 64vw, 780px);
+  aspect-ratio: 1 / 1;
+  right: max(-520px, -40vw);
+  top: 56%;
+  transform: translateY(-50%);
+  z-index: 9;
+  pointer-events: none;
+  touch-action: auto;
 }
 .jw-about-tools__item {
+  position: absolute;
+  left: var(--jw-side-x);
+  top: var(--jw-side-y);
+  width: clamp(57px, 6.15vw, 88px);
+  aspect-ratio: 1 / 1;
   display: grid;
   place-items: center;
-  width: 100%;
-  max-width: 80px;
-  aspect-ratio: 1;
   margin: 0;
-  padding: 3px;
-  cursor: pointer;
+  padding: 4px;
   border: 0;
-  border-radius: 14px;
+  border-radius: 17px;
   background: transparent;
-  transform-origin: center 75%;
-  transition: transform .30s cubic-bezier(.18,.76,.20,1), filter .30s ease;
-  touch-action: manipulation;
+  cursor: grab;
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  z-index: var(--jw-arc-z);
+  opacity: var(--jw-arc-opacity);
+  transform: translate(-50%, -50%) scale(var(--jw-arc-scale));
+  transition:
+    left .46s cubic-bezier(.19,.78,.22,1),
+    top .46s cubic-bezier(.19,.78,.22,1),
+    transform .46s cubic-bezier(.19,.78,.22,1),
+    opacity .24s ease,
+    filter .24s ease;
+}
+.jw-about-tools__item:active { cursor: grabbing; }
+.jw-about-tools__item.is-selected {
+  filter: drop-shadow(0 12px 13px rgba(106,43,155,.21));
 }
 .jw-about-tools__item:hover,
-.jw-about-tools__item:focus-visible,
-.jw-about-tools__item.is-selected {
-  transform: translateY(-9px) scale(1.38);
-  z-index: 7;
-  filter: drop-shadow(0 12px 9px rgba(106, 43, 155, .14));
+.jw-about-tools__item:focus-visible {
+  filter: drop-shadow(0 10px 12px rgba(106,43,155,.24));
 }
 .jw-about-tools__item:focus-visible {
   outline: 2px solid #8750f1;
-  outline-offset: 7px;
+  outline-offset: 6px;
 }
 .jw-about-tools__logo {
-  width: min(6.7vw, 66px);
-  height: min(6.7vw, 66px);
-  min-width: 38px;
-  min-height: 38px;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   pointer-events: none;
   user-select: none;
+  -webkit-user-select: none;
   -webkit-user-drag: none;
 }
+@media (max-width: 900px) and (min-width: 601px) {
+  .jw-about-tools__detail {
+    left: 28%;
+    right: 30%;
+  }
+  #root .about.jw-about-experience .jw-about-tools__name {
+    font-size: clamp(25px, 4.2vw, 39px);
+  }
+}
+
+/* Phone: the SAME rotating wheel rises from the BOTTOM. Its selected
+   enlarged icon sits at top-center; descriptions occupy the center ABOVE. */
 @media (max-width: 600px) {
   #root .about.jw-about-experience .jw-about-tools {
-    /* Compact mobile-only Tools frame: keep head, title and icons together. */
     height: clamp(510px, 83svh, 710px);
     min-height: 510px;
   }
   #root .about.jw-about-experience .jw-about-tools__heading {
     top: clamp(52px, 8.5svh, 75px);
     left: 5.2%;
+    right: 5%;
     font-size: clamp(22px, 5.3vw, 29px);
     white-space: normal;
     line-height: 1.14;
   }
   .jw-about-tools__detail {
-    top: 45%;
-    left: 54%;
-    right: 5%;
-  }
-  .jw-about-tools__detail--active { top: 33%; }
-  #root .about.jw-about-experience .jw-about-tools__prompt {
-    font-size: clamp(21px, 5vw, 28px);
+    top: 32%;
+    left: 13%;
+    right: 13%;
+    transform: translateY(-50%);
+    text-align: center;
   }
   #root .about.jw-about-experience .jw-about-tools__name {
-    font-size: clamp(26px, 7vw, 36px);
-    overflow-wrap: anywhere;
+    font-size: clamp(25px, 6.3vw, 36px);
   }
   #root .about.jw-about-experience .jw-about-tools__description {
     font-size: clamp(13px, 3.45vw, 16px);
-    line-height: 1.4;
+    line-height: 1.42;
+    max-width: 300px;
   }
-  .jw-about-tools__row {
-    bottom: max(28px, env(safe-area-inset-bottom));
-    left: 0;
-    right: 0;
-    height: 104px;
-    display: grid;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(61px, 19vw);
-    grid-template-columns: none;
-    gap: 8px;
-    justify-content: start;
-    justify-items: center;
-    align-items: center;
-    padding: 14px 14px;
-    overflow-x: auto;
-    overflow-y: hidden;
-    overscroll-behavior-x: contain;
-    scroll-snap-type: x proximity;
-    scrollbar-width: none;
-    -webkit-overflow-scrolling: touch;
+  #root .about.jw-about-experience .jw-about-tools__hint {
+    margin-top: 12px;
+    font-size: 9px;
   }
-  .jw-about-tools__row::-webkit-scrollbar { display: none; }
+  .jw-about-tools__wheel {
+    width: min(106vw, 560px);
+    left: 50%;
+    right: auto;
+    top: auto;
+    bottom: -71vw;
+    transform: translateX(-50%);
+  }
   .jw-about-tools__item {
-    width: 62px;
-    max-width: 62px;
-    scroll-snap-align: center;
-    transform-origin: center;
-  }
-  .jw-about-tools__item:hover,
-  .jw-about-tools__item:focus-visible,
-  .jw-about-tools__item.is-selected {
-    transform: translateY(-6px) scale(1.2);
-  }
-  .jw-about-tools__logo {
-    width: 48px;
-    height: 48px;
-    min-width: 0;
-    min-height: 0;
+    left: var(--jw-bottom-x);
+    top: var(--jw-bottom-y);
+    width: clamp(58px, 16vw, 76px);
+    border-radius: 14px;
   }
 }
+@media (max-height: 590px) and (min-width: 601px) {
+  .jw-about-tools__detail { top: 59%; }
+  #root .about.jw-about-experience .jw-about-tools__heading { top: 48px; }
+}
 @media (prefers-reduced-motion: reduce) {
-  .jw-about-tools__detail,
   .jw-about-tools__item,
   .jw-about-tools__description,
   .jw-about-tools__name {
