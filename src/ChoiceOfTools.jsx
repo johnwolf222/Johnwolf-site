@@ -1,9 +1,9 @@
-import React, { useRef, useState } from 'react';
-import { centeredToolScrollLeft } from './about/mobile-interactions.js';
+import React, {useEffect, useRef, useState} from 'react';
+import {wrapToolIndex, toolWheelPose, toolStepsFromDrag} from './about/tool-wheel-geometry.js';
 import './ChoiceOfTools.css';
 
-// Reference artwork order is preserved. Existing PNG/WebP artwork is reused;
-// Claude and JavaScript marks are local SVGs, never remote image requests.
+// Reference artwork and approved descriptions are kept in their original order.
+// Claude and JavaScript marks remain local SVG assets, not network downloads.
 export const CHOICE_OF_TOOLS = [
   { id: 'illustrator', name: 'Adobe Illustrator', src: '/tools/illustrator.webp',
     detail: 'Vector artwork, logos, icons, and complete brand identity systems.' },
@@ -26,78 +26,134 @@ export const CHOICE_OF_TOOLS = [
 ];
 
 export default function ChoiceOfTools() {
-  const rowRef = useRef(null);
-  const [hovered, setHovered] = useState(null);
-  const [picked, setPicked] = useState(null);
-  const selectedId = hovered ?? picked;
-  const activeTool = CHOICE_OF_TOOLS.find(tool => tool.id === selectedId);
-  const onEnter = (event, id) => {
-    if (event.pointerType === 'mouse') setHovered(id);
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const wheelRef = useRef(null);
+  const buttonsRef = useRef([]);
+  const dragRef = useRef(null);
+  const suppressClickUntil = useRef(0);
+  const activeTool = CHOICE_OF_TOOLS[selectedIndex];
+
+  const rotate = delta => setSelectedIndex(current =>
+    wrapToolIndex(current + delta, CHOICE_OF_TOOLS.length));
+
+  // Wheel and trackpad scrolling rotates only when actually over an icon.
+  // Elsewhere, the page keeps its approved natural scrolling and snap.
+  useEffect(() => {
+    const wheel = wheelRef.current;
+    if (!wheel) return undefined;
+    let accumulated = 0;
+    let latest = 0;
+    const onWheel = event => {
+      if (!event.target.closest('.jw-about-tools__item')) return;
+      event.preventDefault();
+      const now = performance.now();
+      if (now - latest > 320) accumulated = 0;
+      latest = now;
+      accumulated += event.deltaY;
+      const steps = Math.trunc(accumulated / 65);
+      if (steps) {
+        rotate(Math.max(-3, Math.min(3, steps)));
+        accumulated -= steps * 65;
+      }
+    };
+    wheel.addEventListener('wheel', onWheel, {passive: false});
+    return () => wheel.removeEventListener('wheel', onWheel);
+  }, []);
+
+  const onPointerDown = event => {
+    if (!event.target.closest('.jw-about-tools__item') ||
+        (event.pointerType === 'mouse' && event.button !== 0)) return;
+    dragRef.current = {id: event.pointerId, y: event.clientY,
+      index: selectedIndex, moving: false};
   };
-  const onLeave = (event, id) => {
-    if (event.pointerType === 'mouse')
-      setHovered(previous => previous === id ? null : previous);
+  const onPointerMove = event => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    const traveled = drag.y - event.clientY;
+    if (Math.abs(traveled) < 12) return;
+    if (!drag.moving) {
+      drag.moving = true;
+      try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
+    }
+    const steps = toolStepsFromDrag(traveled);
+    if (steps) setSelectedIndex(wrapToolIndex(drag.index + steps, CHOICE_OF_TOOLS.length));
   };
-  const centerMobileTool = element => {
-    const row = rowRef.current;
-    if (!row || !window.matchMedia('(max-width: 600px)').matches) return;
-    const left = centeredToolScrollLeft(
-      element.offsetLeft, element.offsetWidth, row.clientWidth,
-      row.scrollWidth - row.clientWidth);
-    row.scrollTo({
-      left,
-      behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
-        ? 'auto' : 'smooth',
-    });
+  const onPointerUp = event => {
+    const drag = dragRef.current;
+    if (!drag || drag.id !== event.pointerId) return;
+    dragRef.current = null;
+    const distance = drag.y - event.clientY;
+    if (drag.moving || Math.abs(distance) > 12) {
+      const steps = toolStepsFromDrag(distance) ||
+        (Math.abs(distance) >= 28 ? Math.sign(distance) : 0);
+      setSelectedIndex(wrapToolIndex(drag.index + steps, CHOICE_OF_TOOLS.length));
+      suppressClickUntil.current = performance.now() + 350;
+    }
+    if (event.currentTarget.hasPointerCapture?.(event.pointerId))
+      event.currentTarget.releasePointerCapture(event.pointerId);
   };
-  const onPick = (event, id) => {
-    setPicked(previous => previous === id ? null : id);
-    centerMobileTool(event.currentTarget);
+  const onPointerCancel = () => { dragRef.current = null; };
+  const onKeyDown = event => {
+    const delta = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 :
+      event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : 0;
+    if (!delta && event.key !== 'Home' && event.key !== 'End') return;
+    event.preventDefault();
+    const next = event.key === 'Home' ? 0 :
+      event.key === 'End' ? CHOICE_OF_TOOLS.length - 1 :
+      wrapToolIndex(selectedIndex + delta, CHOICE_OF_TOOLS.length);
+    setSelectedIndex(next);
+    buttonsRef.current[next]?.focus();
   };
 
   return (
     <section id="about-tools" className="jw-about-tools"
-      aria-labelledby="jw-about-tools-heading" data-active-tool={selectedId ?? 'none'}>
-      <div className="jw-about-tools__glow" aria-hidden="true" />
+      aria-labelledby="jw-about-tools-heading" data-active-tool={activeTool.id}>
+      <div className="jw-about-tools__glow" aria-hidden="true"/>
       <h3 id="jw-about-tools-heading" className="jw-about-tools__heading">
         <span>MY </span><span>CHOICE OF TOOLS</span>
       </h3>
-      <div className={'jw-about-tools__detail' +
-        (activeTool ? ' jw-about-tools__detail--active' : '')}
+      <div className="jw-about-tools__detail"
         role="status" aria-live="polite" aria-atomic="true">
-        {activeTool ? (
-          <>
-            <h4 key={activeTool.id} className="jw-about-tools__name">{activeTool.name}</h4>
-            <p key={activeTool.id + '-detail'} className="jw-about-tools__description">
-              {activeTool.detail}
-            </p>
-          </>
-        ) : (
-          <p className="jw-about-tools__prompt">Choose a tool</p>
-        )}
+        <h4 key={activeTool.id} className="jw-about-tools__name">
+          {activeTool.name}
+        </h4>
+        <p key={activeTool.id + '-detail'} className="jw-about-tools__description">
+          {activeTool.detail}
+        </p>
+        <p className="jw-about-tools__hint" aria-hidden="true">SWIPE UP OR DOWN TO ROTATE</p>
       </div>
-      <div className="jw-about-tools__row" ref={rowRef}
-        role="group" aria-label="Explore my design and development tools">
-        {CHOICE_OF_TOOLS.map(tool => (
-          <button key={tool.id} type="button"
+      <div className="jw-about-tools__wheel" ref={wheelRef}
+        role="group" aria-label="Tools wheel: swipe vertically, click an icon, or use arrow keys"
+        onPointerDown={onPointerDown} onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
+        {CHOICE_OF_TOOLS.map((tool, index) => {
+          const pose = toolWheelPose(index, selectedIndex, CHOICE_OF_TOOLS.length);
+          return <button key={tool.id} type="button"
+            ref={el => { buttonsRef.current[index] = el; }}
             className={'jw-about-tools__item' +
-              (tool.id === selectedId ? ' is-selected' : '')}
-            aria-label={'Show what I use ' + tool.name + ' for'}
-            aria-pressed={tool.id === picked}
-            onPointerEnter={event => onEnter(event, tool.id)}
-            onPointerLeave={event => onLeave(event, tool.id)}
-            onFocus={event => {
-              // Safari focuses tapped buttons. Only keyboard focus should
-              // preview a tool; touch taps must be able to toggle it off.
-              if (event.currentTarget.matches(':focus-visible'))
-                setHovered(tool.id);
+              (index === selectedIndex ? ' is-selected' : '')}
+            style={{
+              '--jw-side-x': pose.sideX, '--jw-side-y': pose.sideY,
+              '--jw-bottom-x': pose.bottomX, '--jw-bottom-y': pose.bottomY,
+              '--jw-arc-scale': pose.scale, '--jw-arc-opacity': pose.opacity,
+              '--jw-arc-z': pose.z,
             }}
-            onBlur={() => setHovered(null)}
-            onClick={event => onPick(event, tool.id)}>
+            aria-label={'Select ' + tool.name}
+            aria-pressed={index === selectedIndex}
+            tabIndex={pose.visible ? 0 : -1}
+            onKeyDown={onKeyDown}
+            onFocus={event => {
+              if (event.currentTarget.matches(':focus-visible'))
+                setSelectedIndex(index);
+            }}
+            onClick={() => {
+              if (performance.now() < suppressClickUntil.current) return;
+              setSelectedIndex(index);
+            }}>
             <img className="jw-about-tools__logo" src={tool.src} alt=""
-              loading="lazy" decoding="async" draggable="false" />
-          </button>
-        ))}
+              loading="eager" decoding="async" draggable={false}/>
+          </button>;
+        })}
       </div>
     </section>
   );
