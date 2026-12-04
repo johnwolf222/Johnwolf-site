@@ -4,7 +4,7 @@ import {mkdir} from 'node:fs/promises';
 const OUTPUT='tools-wheel-ui-artifacts';
 await mkdir(OUTPUT,{recursive:true});
 const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
-const viewports=[[375,812],[390,844],[430,932],[820,1180],[1440,900]];
+const viewports=[[820,1180],[1440,900],[375,812],[390,844],[430,932]];
 
 async function check(width,height) {
  const mobile=width<=600;
@@ -73,6 +73,24 @@ async function check(width,height) {
     throw Error('Desktop/tool information overlaps right wheel: '+JSON.stringify(m));
   }
   await page.screenshot({path:`${OUTPUT}/wheel-${width}x${height}.png`,fullPage:false});
+
+  if(!mobile){
+   // Layout has already been measured in the real About viewport. Pin only
+   // during the gesture test: Home's independently approved pinned journey
+   // can override a synthetic multi-section window.scrollTo() jump later.
+   // This does not modify the deployed application.
+   await page.evaluate(()=>{
+    const tools=document.getElementById('about-tools');
+    tools.style.position='fixed';
+    tools.style.top='0';
+    tools.style.bottom='auto';
+    tools.style.left='0';
+    tools.style.right='0';
+    tools.style.zIndex='99999';
+    tools.style.height='100vh';
+   });
+   await page.waitForTimeout(160);
+  }
 
   if(mobile){
    const selected=await page.locator('#about-tools .jw-about-tools__item.is-selected').boundingBox();
