@@ -1377,7 +1377,8 @@ test('About highlights each DOM word independently without changing original cop
   assert.match(tools, /<span>MY <\/span><span>CHOICE OF TOOLS<\/span>/);
   assert.match(tools, /\{activeTool\.name\}/);
   assert.match(tools, /\{activeTool\.detail\}/);
-  assert.match(tools, /Choose a tool/);
+  assert.match(tools, /const activeTool = CHOICE_OF_TOOLS\[selectedIndex\]/,
+    'centered icon immediately reveals its approved description');
 });
 
 test('3D About story highlights only the exact word under the cursor', () => {
