@@ -230,7 +230,9 @@
        Only the story inset changes: head-driven CSS Shapes still use the
        article's real measured width and keep wrapping sentences naturally. */
     padding: max(0px, calc(100svh - 110px)) clamp(46px, 12vw, 62px) 0;
-    gap: clamp(48px, 7svh, 80px);
+    /* Keep the editorial breathing room without leaving empty screens
+       between chapters as the persistent head follows the story. */
+    gap: clamp(24px, 3.4svh, 36px);
   }
   .jw-about-footer {
     bottom: calc(clamp(510px, 83svh, 710px) + 100svh + 7px);
