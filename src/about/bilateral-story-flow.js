@@ -109,6 +109,10 @@ export function installMobileStoryFlow(section){
   wasEnabled=enabled();
   if(!wasEnabled)return;
   for(const article of articles){
+   // Measure the actual transparent, full-width chapter seen by readers.
+   // The default mobile fallback card has padding that disappears when
+   // flow-active: measuring it first created phantom height after removal.
+   article.classList.add('jw-about-flow-active');
    const natural=Math.max(article.getBoundingClientRect().height,article.scrollHeight);
    const reserve=mobileStoryReserve(natural,innerHeight);
    const layer=document.createElement('div');
@@ -160,7 +164,6 @@ export function installMobileStoryFlow(section){
     paragraphs.push(tokens);
    }
    article.appendChild(layer);
-   article.classList.add('jw-about-flow-active');
    article.style.minHeight=reserve+'px';
    entries.push({article,layer,paragraphs,lineHeight,
      paragraphGap:size*.85,lastHeight:reserve,active:false});
