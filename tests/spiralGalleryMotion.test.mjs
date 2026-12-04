@@ -1051,7 +1051,7 @@ test('3D drive is completely absent from both About pages and no unused renderer
     'second chapter must remain coherent without a model');
 });
 
-test('the exact nine-reference tool row lives at the END of About with responsive hover and tap', () => {
+test('the exact nine-reference tool wheel lives at the END of About with responsive swipe and tap', () => {
   const about = readFileSync(new URL('../src/AboutExperience.jsx', import.meta.url), 'utf8');
   const aboutCss = readFileSync(new URL('../src/AboutExperience.css', import.meta.url), 'utf8');
   const tools = readFileSync(new URL('../src/ChoiceOfTools.jsx', import.meta.url), 'utf8');
@@ -1069,13 +1069,16 @@ test('the exact nine-reference tool row lives at the END of About with responsiv
   assert.match(css, /\.jw-about-tools__glow \{/);
   assert.match(tools, /CHOICE OF TOOLS/);
   assert.match(tools, /MY /);
-  assert.match(tools, /Choose a tool/);
-  assert.match(tools, /onPointerEnter/);
-  assert.match(tools, /onPointerLeave/);
+  assert.match(tools, /toolWheelPose\(index, selectedIndex, CHOICE_OF_TOOLS\.length\)/);
+  assert.match(tools, /onPointerDown/);
+  assert.match(tools, /onPointerMove/);
+  assert.match(tools, /onPointerCancel/);
   assert.match(tools, /onFocus/);
   assert.match(tools, /onClick/);
-  assert.match(css, /scale\(1\.38\)/);
-  assert.match(css, /overflow-x: auto/);
+  assert.match(tools, /aria-pressed=\{index === selectedIndex\}/);
+  assert.match(css, /scale\(var\(--jw-arc-scale\)\)/);
+  assert.match(css, /right: max\(-520px, -40vw\)/);
+  assert.match(css, /bottom: -71vw/);
   assert.match(css, /#8750f1/);
   assert.match(aboutCss, /min-height: 100svh/);
   assert.doesNotMatch(aboutCss, /min-height: (545|650)svh/);
