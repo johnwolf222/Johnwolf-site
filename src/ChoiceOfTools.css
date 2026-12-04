@@ -108,7 +108,7 @@
   -webkit-user-select: none;
   z-index: var(--jw-arc-z);
   opacity: var(--jw-arc-opacity);
-  transform: translate(-50%, -50%) scale(var(--jw-arc-scale));
+  transform: translate(-50%, -50%) rotate(var(--jw-arc-rotation)) scale(var(--jw-arc-scale));
   transition:
     left .46s cubic-bezier(.19,.78,.22,1),
     top .46s cubic-bezier(.19,.78,.22,1),
