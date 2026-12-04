@@ -110,11 +110,28 @@ async function check(width,height) {
   }else{
    const selected=await page.locator('#about-tools .jw-about-tools__item.is-selected').boundingBox();
    const x=Math.round(selected.x+selected.width/2),y=Math.round(selected.y+selected.height/2);
+   await page.evaluate(({x,y})=>{
+    window.__wheelMouseTrace=[];
+    window.__wheelMouseHit=document.elementFromPoint(x,y)?.outerHTML.slice(0,230);
+    for(const type of ['pointerdown','pointermove','pointerup','pointercancel',
+       'mousedown','mousemove','mouseup','dragstart','dragend']){
+      document.addEventListener(type,e=>{
+       if(window.__wheelMouseTrace.length<44)window.__wheelMouseTrace.push({
+        type,x:e.clientX,y:e.clientY,target:e.target.tagName,
+        className:String(e.target.className||'').slice(0,100),
+        pointerType:e.pointerType,defaultPrevented:e.defaultPrevented
+       });
+      },{capture:true});
+    }
+   },{x,y});
    await page.mouse.move(x,y);await page.mouse.down();
    await page.mouse.move(x,y-145,{steps:12});await page.mouse.up();
    await page.waitForTimeout(530);
-   if(await active()!=='procreate')
-    throw Error('Desktop vertical drag should rotate wheel to Procreate; got '+await active());
+   if(await active()!=='procreate'){
+    const trace=await page.evaluate(()=>({hit:window.__wheelMouseHit,events:window.__wheelMouseTrace}));
+    throw Error('Desktop vertical drag should rotate wheel to Procreate; got '+
+     await active()+' trace='+JSON.stringify(trace));
+   }
   }
   const focused=await measurement();
   const name=await page.locator('.jw-about-tools__name').textContent();
