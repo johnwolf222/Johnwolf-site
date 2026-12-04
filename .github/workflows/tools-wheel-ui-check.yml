@@ -1,0 +1,48 @@
+name: Verify responsive Tools wheel and touch rotation
+on:
+  push:
+    branches: [feat/tools-responsive-wheel-dec04]
+    paths:
+      - '.github/workflows/tools-wheel-ui-check.yml'
+      - '.github/scripts/tools-wheel-ui-check.mjs'
+      - 'src/ChoiceOfTools.jsx'
+      - 'src/ChoiceOfTools.css'
+      - 'src/about/tool-wheel-geometry.js'
+      - 'tests/mobileHomepage.test.mjs'
+      - 'tests/spiralGalleryMotion.test.mjs'
+permissions:
+  contents: read
+jobs:
+  tools-wheel:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install Chromium
+        run: |
+          npm ci
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Build and run regression suite
+        run: npm run build
+      - name: Serve branch under test
+        run: |
+          npm run dev -- --host 127.0.0.1 > /tmp/tools-wheel-vite.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/tools-wheel-vite.log
+          exit 1
+      - name: Test right-side and bottom-center wheels with real pointer inputs
+        run: node .github/scripts/tools-wheel-ui-check.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tools-wheel-responsive-screenshots
+          path: tools-wheel-ui-artifacts/
+          retention-days: 3
