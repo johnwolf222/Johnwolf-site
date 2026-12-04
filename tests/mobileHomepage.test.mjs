@@ -173,13 +173,18 @@ test('mobile About chapters use content-driven flow rather than fixed viewport p
   assert.doesNotMatch(about, /<HomepageHead|head-interactive\.glb/);
 });
 
-test('mobile tool selection can toggle off after touch focus without losing keyboard preview', () => {
-  const source = read('../src/ChoiceOfTools.jsx');
-  assert.match(source, /setPicked\(previous => previous === id \? null : id\)/);
-  assert.match(source, /onClick=\{event => onPick\(event, tool\.id\)\}/);
-  assert.match(source, /event\.currentTarget\.matches\(':focus-visible'\)/);
-  assert.match(source, /setHovered\(tool\.id\)/);
-  assert.match(source, /onPointerEnter=\{event => onEnter\(event, tool\.id\)\}/);
+test('mobile Tools wheel selects a centered icon with touch and keyboard access', () => {
+ const source=read('../src/ChoiceOfTools.jsx');
+ assert.match(source,/const \[selectedIndex, setSelectedIndex\] = useState\(0\)/);
+ assert.match(source,/toolWheelPose\(index, selectedIndex, CHOICE_OF_TOOLS\.length\)/);
+ assert.match(source,/onPointerDown=\{onPointerDown\} onPointerMove=\{onPointerMove\}/);
+ assert.match(source,/onPointerUp=\{onPointerUp\} onPointerCancel=\{onPointerCancel\}/);
+ assert.match(source,/pointerType|toolStepsFromDrag/);
+ assert.match(source,/onKeyDown=\{onKeyDown\}/);
+ assert.match(source,/aria-pressed=\{index === selectedIndex\}/);
+ assert.match(source,/setSelectedIndex\(index\)/);
+ assert.doesNotMatch(source,/centeredToolScrollLeft|row\.scrollTo\(/,
+  'old horizontal strip no longer controls tool selection');
 });
 
 test('mobile head reacts to a deliberate tap and follows touch without blocking scrolling', () => {
@@ -222,19 +227,33 @@ test('mobile About story reveals each chapter and a tapped word highlights indep
   assert.doesNotMatch(page, /<canvas|<HomepageHead/);
 });
 
-test('mobile tool chooser centers selected icons without moving the page or losing its native swipe row', () => {
-  assert.equal(centeredToolScrollLeft(350, 62, 390, 800), 186);
-  assert.equal(centeredToolScrollLeft(15, 62, 390, 800), 0);
-  assert.equal(centeredToolScrollLeft(700, 62, 390, 400), 400);
-  assert.equal(centeredToolScrollLeft(NaN, 62, 390, 400), 0);
-  const tool = read('../src/ChoiceOfTools.jsx');
-  const css = read('../src/ChoiceOfTools.css');
-  assert.match(tool, /const rowRef = useRef\(null\)/);
-  assert.match(tool, /centeredToolScrollLeft\(/);
-  assert.match(tool, /row\.scrollTo\(\{/);
-  assert.match(tool, /aria-pressed=\{tool\.id === picked\}/);
-  assert.match(css, /overflow-x: auto;/);
-  assert.match(css, /-webkit-overflow-scrolling: touch;/);
+test('mobile tool wheel emerges from bottom with enlarged icon at top center',async()=>{
+ const {wrapToolIndex,relativeToolOffset,toolWheelPose,toolStepsFromDrag} =
+  await import('../src/about/tool-wheel-geometry.js');
+ assert.equal(wrapToolIndex(-1,9),8);
+ assert.equal(wrapToolIndex(9,9),0);
+ assert.equal(relativeToolOffset(8,0,9),-1);
+ assert.equal(relativeToolOffset(1,0,9),1);
+ assert.equal(toolWheelPose(0,0,9).sideX,'0.000%');
+ assert.equal(toolWheelPose(0,0,9).sideY,'50.000%');
+ assert.equal(toolWheelPose(0,0,9).bottomX,'50.000%');
+ assert.equal(toolWheelPose(0,0,9).bottomY,'0.000%');
+ assert.ok(toolWheelPose(0,0,9).scale>toolWheelPose(1,0,9).scale);
+ assert.equal(toolWheelPose(4,0,9).visible,false);
+ assert.equal(toolStepsFromDrag(138),2);
+ assert.equal(toolStepsFromDrag(-130),-2);
+ assert.equal(toolStepsFromDrag(10),0);
+ const css=read('../src/ChoiceOfTools.css');
+ assert.match(css,/right: max\(-520px, -40vw\);/,
+  'desktop wheel approaches from the right');
+ assert.match(css,/@media \(max-width: 600px\)/);
+ assert.match(css,/\.jw-about-tools__wheel \{\s*width: min\(106vw, 560px\);\s*left: 50%;\s*right: auto;\s*top: auto;\s*bottom: -71vw;/,
+  'mobile wheel rises from bottom with the enlarged icon at top-center');
+ assert.match(css,/left: var\(--jw-bottom-x\);\s*top: var\(--jw-bottom-y\);/);
+ assert.match(css,/touch-action: none;/,
+  'only direct touch on wheel icons claims vertical rotation');
+ assert.match(css,/pointer-events: none;/,
+  'the wheel background cannot trap normal page scrolling');
 });
 
 test('capability rows preserve reversible scroll motion while avoiding offscreen repaints', () => {
@@ -579,8 +598,8 @@ test('Tools mobile scene is shorter and all adjacent sections remain flush',()=>
   assert.match(capabilities,/bottom: clamp\(510px, 83svh, 710px\);/);
   assert.match(about,/bottom: calc\(clamp\(510px, 83svh, 710px\) \+ 100svh \+ 7px\);/);
   assert.match(tools,/top: clamp\(52px, 8\.5svh, 75px\);/);
-  assert.match(tools,/\.jw-about-tools__detail \{\s*top: 45%;/);
-  assert.match(tools,/\.jw-about-tools__row \{\s*bottom: max\(28px, env\(safe-area-inset-bottom\)\);/);
+  assert.match(tools,/\.jw-about-tools__detail \{\s*top: 32%;/);
+  assert.match(tools,/\.jw-about-tools__wheel \{\s*width: min\(106vw, 560px\);/);
   assert.match(tools,/height: 100svh;/,
     'the original desktop Tools height is unchanged');
 });
