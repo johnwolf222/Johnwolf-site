@@ -660,3 +660,35 @@ test('Contact re-arms before the bottom of the document on every viewport',()=>{
   assert.match(source,/rearmNaturalLanding\(id,rect\.top,viewport,/);
   assert.match(source,/root\.scrollHeight-viewport-\(y\+rect\.top\)/);
 });
+
+test('mobile About chapters use a compact reserve without crowding the floating head',async()=>{
+ const {mobileStoryReserve}=await import('../src/about/bilateral-story-flow.js');
+ for(const [width,height] of [[320,700],[375,812],[390,844],[430,932],[800,1024]]){
+  const natural=280;
+  const original=natural+Math.max(220,Math.min(290,height*.32));
+  const compact=mobileStoryReserve(natural,height);
+  assert.ok(compact>=natural+80,
+   width+'x'+height+' preserves space for live head-aware line wrapping');
+  assert.ok(compact<=natural+116,
+   width+'x'+height+' no longer reserves a large empty block per paragraph');
+  assert.ok(original-compact>=100,
+   width+'x'+height+' significantly reduces the old paragraph gaps');
+ }
+ assert.equal(mobileStoryReserve(300,844),410);
+ assert.equal(mobileStoryReserve(-15,844),110);
+ assert.equal(mobileStoryReserve(NaN,844),110);
+ const aboutCSS=read('../src/AboutExperience.css');
+ const mobile=aboutCSS.split('@media (max-width: 800px) {').at(-1);
+ assert.match(mobile,/gap: clamp\(24px, 3\.4svh, 36px\)/,
+  'mobile story articles get a shorter responsive gap');
+ const storyFlow=read('../src/about/bilateral-story-flow.js');
+ assert.match(storyFlow,/const reserve=mobileStoryReserve\(natural,innerHeight\);/);
+ assert.match(storyFlow,/const required=Math\.ceil\(laid\.height\+18\);/,
+  'expanded head-split text can still grow its chapter when genuinely necessary');
+ assert.match(storyFlow,/if\(required>e\.lastHeight\)\{/);
+ const desktop=aboutCSS.split('@media (max-width: 800px) {')[0];
+ assert.match(desktop,/\.jw-about-message\[data-story="4"\] \{ top: 375svh; \}/,
+  'approved desktop 3D choreography offsets remain intact');
+ assert.match(aboutCSS,/\.jw-about-story-messages \{\s*position: relative;/,
+  'mobile story still follows native document flow');
+});
