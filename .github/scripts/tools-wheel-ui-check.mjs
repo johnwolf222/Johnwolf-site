@@ -69,6 +69,20 @@ async function check(width,height) {
    const selected=await page.locator('#about-tools .jw-about-tools__item.is-selected').boundingBox();
    const x=Math.round(selected.x+selected.width/2);
    const y=Math.round(selected.y+selected.height/2);
+   await page.evaluate(({x,y})=>{
+    window.__wheelTrace=[];
+    window.__wheelHit=document.elementFromPoint(x,y)?.outerHTML.slice(0,260);
+    const events=['pointerdown','pointermove','pointerup','pointercancel',
+      'touchstart','touchmove','touchend','touchcancel'];
+    for(const type of events)document.addEventListener(type,e=>{
+      const t=e.changedTouches?.[0]||e;
+      if(window.__wheelTrace.length<42)window.__wheelTrace.push({
+       type,x:t.clientX,y:t.clientY,target:e.target.tagName,
+       className:String(e.target.className||'').slice(0,100),
+       pointerType:e.pointerType,defaultPrevented:e.defaultPrevented
+      });
+    },{capture:true,passive:true});
+   },{x,y});
    const session=await page.context().newCDPSession(page);
    await session.send('Input.dispatchTouchEvent',{type:'touchStart',
     touchPoints:[{x,y}]});
@@ -79,8 +93,11 @@ async function check(width,height) {
    }
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    await page.waitForTimeout(570);
-   if(await active()!=='procreate')
-    throw Error('Vertical touch swipe should turn wheel to Procreate; got '+await active());
+   if(await active()!=='procreate'){
+    const trace=await page.evaluate(()=>({hit:window.__wheelHit,events:window.__wheelTrace}));
+    throw Error('Vertical touch swipe should turn wheel to Procreate; got '+
+      await active()+' trace='+JSON.stringify(trace));
+   }
   }else{
    const selected=await page.locator('#about-tools .jw-about-tools__item.is-selected').boundingBox();
    const x=Math.round(selected.x+selected.width/2),y=Math.round(selected.y+selected.height/2);
