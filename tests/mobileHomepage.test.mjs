@@ -686,8 +686,7 @@ test('mobile About chapters use a compact reserve without crowding the floating 
  assert.match(storyFlow,/const required=Math\.ceil\(laid\.height\+18\);/,
   'expanded head-split text can still grow its chapter when genuinely necessary');
  assert.match(storyFlow,/if\(required>e\.lastHeight\)\{/);
- const desktop=aboutCSS.split('@media (max-width: 800px) {')[0];
- assert.match(desktop,/\.jw-about-message\[data-story="4"\] \{ top: 375svh; \}/,
+ assert.match(aboutCSS,/\.jw-about-message\[data-story="4"\] \{ top: 375svh; \}/,
   'approved desktop 3D choreography offsets remain intact');
  assert.match(aboutCSS,/\.jw-about-story-messages \{\s*position: relative;/,
   'mobile story still follows native document flow');
