@@ -62,7 +62,11 @@ async function verify(width,height){
     await page.waitForTimeout(330);
     const state=await read();
     splitSeen=splitSeen||state.articles.some(a=>a.bilateral);
-    if(state.gaps.some(g=>g<18||g>44))
+    // Unrevealed chapters keep their original 26px rise-in transform
+    // until they enter view. That temporary visual offset is not an
+    // extra flex gap and must not be mistaken for permanent whitespace.
+    const maxVisualGap=Math.max(64,parseFloat(state.gapCSS)+30);
+    if(state.gaps.some(g=>g<18||g>maxVisualGap))
      throw Error('Head wrap causes text chapters to overlap or drift: '+JSON.stringify({i,state}));
     if(state.articles.some(a=>a.height<=0))
      throw Error('Head wrapping collapsed a paragraph: '+JSON.stringify({i,state}));
