@@ -89,7 +89,7 @@ export function aboutToolsHeadBlend(scrollY, toolsTop, viewportHeight) {
 export function aboutToolsHeadOffset(progress, viewportWidth) {
   const slide = viewportWidth <= 600 ? 0 : .31;
   const t = clamp(progress);
-  return t === 0 ? 0 : -viewportWidth * slide * t;
+  return t === 0 || slide === 0 ? 0 : -viewportWidth * slide * t;
 }
 
 /**
