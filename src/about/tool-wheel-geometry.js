@@ -23,6 +23,7 @@ export function toolWheelPose(index, active, count) {
     bottomX: (50 * (1 + Math.sin(angle))).toFixed(3) + '%',
     bottomY: (50 * (1 - Math.cos(angle))).toFixed(3) + '%',
     scale: depth === 0 ? 1.32 : depth === 1 ? .96 : depth === 2 ? .82 : .71,
+    rotation: (-offset * 12) + 'deg',
     opacity: depth > 3 ? 0 : depth === 3 ? .38 : depth === 2 ? .72 : 1,
     visible: depth <= 3,
     z: 10 - depth,
