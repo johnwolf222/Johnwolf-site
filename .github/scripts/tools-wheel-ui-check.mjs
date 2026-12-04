@@ -133,7 +133,12 @@ async function check(width,height) {
   if(await active()!=='figma')throw Error('Keyboard ArrowDown did not center Figma');
 
   // Off-wheel gestures must still scroll the page naturally.
-  await page.mouse.move(width*.07,height*.77);
+  const freePoint={x:Math.round(width*.07),y:Math.round(height*.52)};
+  const blocked=await page.evaluate(({x,y})=>
+    Boolean(document.elementFromPoint(x,y)?.closest('.jw-about-tools__item')),
+    freePoint);
+  if(blocked)throw Error('The test chose a wheel icon instead of free page space');
+  await page.mouse.move(freePoint.x,freePoint.y);
   const before=await page.evaluate(()=>scrollY);
   await page.mouse.wheel(0,170);
   await page.waitForTimeout(500);
