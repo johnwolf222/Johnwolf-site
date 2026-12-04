@@ -80,6 +80,16 @@ const finite=n=>Number.isFinite(n);
 const px=n=>Math.round(n*10)/10+'px';
 
 /** One accessible original copy, one aria-hidden visual layout per chapter. */
+/** One bounded layout reserve for head-aware reflow on mobile.
+ * Larger text expands to its actual measured height in render(), but
+ * idle chapters do not carry a quarter-screen phantom spacer.
+ */
+export function mobileStoryReserve(naturalHeight, viewportHeight) {
+ const natural=Number.isFinite(naturalHeight)?Math.max(0,naturalHeight):0;
+ const viewport=Number.isFinite(viewportHeight)?Math.max(0,viewportHeight):0;
+ return Math.ceil(natural+Math.max(80,Math.min(116,viewport*.13)));
+}
+
 export function installMobileStoryFlow(section){
  if(typeof window==='undefined'||!section)return()=>{};
  const articles=[...section.querySelectorAll('.jw-about-message')];
@@ -100,7 +110,7 @@ export function installMobileStoryFlow(section){
   if(!wasEnabled)return;
   for(const article of articles){
    const natural=Math.max(article.getBoundingClientRect().height,article.scrollHeight);
-   const reserve=Math.ceil(natural+Math.max(220,Math.min(290,innerHeight*.32)));
+   const reserve=mobileStoryReserve(natural,innerHeight);
    const layer=document.createElement('div');
    layer.className='jw-about-bilateral-layer';
    layer.setAttribute('aria-hidden','true');
