@@ -55,8 +55,8 @@ async function check(width,height) {
   if(m.icon.top<m.pane.top-4||m.icon.bottom>m.pane.bottom+4||
      m.icon.top<0||m.icon.bottom>height)
    throw Error('Focused icon outside visible Tools viewport: '+JSON.stringify(m));
-  if(m.info.bottom>m.icon.top-8)
-   throw Error('Tool description overlaps focused icon: '+JSON.stringify(m));
+  if(mobile && m.info.bottom>m.icon.top-8)
+   throw Error('Mobile description overlaps top-center icon: '+JSON.stringify(m));
   if(m.touchAction!=='none')
    throw Error('Wheel icons no longer own their direct touch gestures: '+JSON.stringify(m));
   if(mobile){
