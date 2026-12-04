@@ -683,6 +683,10 @@ test('mobile About chapters use a compact reserve without crowding the floating 
   'mobile story articles get a shorter responsive gap');
  const storyFlow=read('../src/about/bilateral-story-flow.js');
  assert.match(storyFlow,/const reserve=mobileStoryReserve\(natural,innerHeight\);/);
+ const measured=storyFlow.indexOf("const natural=Math.max(article.getBoundingClientRect().height,article.scrollHeight)");
+ const flowClass=storyFlow.indexOf("article.classList.add('jw-about-flow-active')");
+ assert.ok(flowClass>=0&&flowClass<measured,
+  'measure true unpadded mobile text size before reserving head-wrap height');
  assert.match(storyFlow,/const required=Math\.ceil\(laid\.height\+18\);/,
   'expanded head-split text can still grow its chapter when genuinely necessary');
  assert.match(storyFlow,/if\(required>e\.lastHeight\)\{/);
