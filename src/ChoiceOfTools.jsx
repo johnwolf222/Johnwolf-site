@@ -137,6 +137,7 @@ export default function ChoiceOfTools() {
               '--jw-bottom-x': pose.bottomX, '--jw-bottom-y': pose.bottomY,
               '--jw-arc-scale': pose.scale, '--jw-arc-opacity': pose.opacity,
               '--jw-arc-z': pose.z,
+              pointerEvents: pose.visible ? 'auto' : 'none',
             }}
             aria-label={'Select ' + tool.name}
             aria-pressed={index === selectedIndex}
