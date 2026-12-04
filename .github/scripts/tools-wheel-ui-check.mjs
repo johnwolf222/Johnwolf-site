@@ -19,12 +19,20 @@ async function check(width,height) {
    document.documentElement.style.scrollBehavior='auto';
    document.querySelector('.header a[href="#about"]')?.click();
   });
-  await page.waitForTimeout(1200);
-  await page.evaluate(()=>{
-   const el=document.getElementById('about-tools');
-   window.scrollTo(0,window.scrollY+el.getBoundingClientRect().top);
-  });
-  await page.waitForTimeout(900);
+  await page.waitForTimeout(2300);
+  // The opening Home/Projects animation owns its earlier landing. Navigate
+  // inside About first, then seek Tools only after that choreography ends.
+  for(let attempt=0;attempt<7;attempt++){
+   await page.evaluate(()=>{
+    const el=document.getElementById('about-tools');
+    const top=window.scrollY+el.getBoundingClientRect().top;
+    document.documentElement.style.scrollBehavior='auto';
+    window.scrollTo({top,behavior:'instant'});
+   });
+   await page.waitForTimeout(490);
+   const top=await page.locator('#about-tools').evaluate(el=>el.getBoundingClientRect().top);
+   if(Math.abs(top)<Math.max(65,height*.11))break;
+  }
   const measurement=()=>page.evaluate(()=>{
    const rect=sel=>{
     const r=document.querySelector(sel).getBoundingClientRect();
@@ -44,8 +52,9 @@ async function check(width,height) {
   const m=await measurement();
   if(await active()!=='illustrator')
    throw Error('Initial centered tool and description are missing');
-  if(m.icon.top<m.pane.top-4||m.icon.bottom>m.pane.bottom+4)
-   throw Error('Focused icon outside Tools panel: '+JSON.stringify(m));
+  if(m.icon.top<m.pane.top-4||m.icon.bottom>m.pane.bottom+4||
+     m.icon.top<0||m.icon.bottom>height)
+   throw Error('Focused icon outside visible Tools viewport: '+JSON.stringify(m));
   if(m.info.bottom>m.icon.top-8)
    throw Error('Tool description overlaps focused icon: '+JSON.stringify(m));
   if(m.touchAction!=='none')
