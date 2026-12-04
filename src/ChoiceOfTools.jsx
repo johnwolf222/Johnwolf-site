@@ -27,6 +27,14 @@ export const CHOICE_OF_TOOLS = [
 
 export default function ChoiceOfTools() {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 600px)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(max-width: 600px)');
+    const sync = () => setMobile(query.matches);
+    query.addEventListener('change', sync);
+    sync();
+    return () => query.removeEventListener('change', sync);
+  }, []);
   const wheelRef = useRef(null);
   const buttonsRef = useRef([]);
   const dragRef = useRef(null);
@@ -61,29 +69,31 @@ export default function ChoiceOfTools() {
   }, []);
 
   const onPointerDown = event => {
-    if (!event.target.closest('.jw-about-tools__item') ||
-        (event.pointerType === 'mouse' && event.button !== 0)) return;
-    dragRef.current = {id: event.pointerId, y: event.clientY,
-      index: selectedIndex, moving: false};
+    if ((!mobile && !event.target.closest('.jw-about-tools__item')) ||
+        (event.pointerType === 'mouse' && event.button !== 0) || !event.isPrimary) return;
+    dragRef.current = {id: event.pointerId, x: event.clientX, y: event.clientY,
+      horizontal: mobile, index: selectedIndex, moving: false};
   };
   const onPointerMove = event => {
     const drag = dragRef.current;
     if (!drag || drag.id !== event.pointerId) return;
-    const traveled = drag.y - event.clientY;
-    if (Math.abs(traveled) < 12) return;
+    const traveled = drag.horizontal ? drag.x - event.clientX : drag.y - event.clientY;
+    const cross = drag.horizontal ? drag.y - event.clientY : drag.x - event.clientX;
+    if (!drag.moving && (Math.abs(traveled) < 12 || Math.abs(traveled) <= Math.abs(cross))) return;
     if (!drag.moving) {
       drag.moving = true;
       try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
     }
     const steps = toolStepsFromDrag(traveled);
-    if (steps) setSelectedIndex(wrapToolIndex(drag.index + steps, CHOICE_OF_TOOLS.length));
+    setSelectedIndex(wrapToolIndex(drag.index + steps, CHOICE_OF_TOOLS.length));
   };
   const onPointerUp = event => {
     const drag = dragRef.current;
     if (!drag || drag.id !== event.pointerId) return;
     dragRef.current = null;
-    const distance = drag.y - event.clientY;
-    if (drag.moving || Math.abs(distance) > 12) {
+    const distance = drag.horizontal ? drag.x - event.clientX : drag.y - event.clientY;
+    const cross = drag.horizontal ? drag.y - event.clientY : drag.x - event.clientX;
+    if (drag.moving || (Math.abs(distance) > 12 && Math.abs(distance) > Math.abs(cross))) {
       const steps = toolStepsFromDrag(distance) ||
         (Math.abs(distance) >= 28 ? Math.sign(distance) : 0);
       setSelectedIndex(wrapToolIndex(drag.index + steps, CHOICE_OF_TOOLS.length));
@@ -112,6 +122,7 @@ export default function ChoiceOfTools() {
       <h3 id="jw-about-tools-heading" className="jw-about-tools__heading">
         <span>MY </span><span>CHOICE OF TOOLS</span>
       </h3>
+      <div className="jw-about-tools__head-anchor" aria-hidden="true"/>
       <div className="jw-about-tools__detail"
         role="status" aria-live="polite" aria-atomic="true">
         <h4 key={activeTool.id} className="jw-about-tools__name">
@@ -120,10 +131,10 @@ export default function ChoiceOfTools() {
         <p key={activeTool.id + '-detail'} className="jw-about-tools__description">
           {activeTool.detail}
         </p>
-        <p className="jw-about-tools__hint" aria-hidden="true">SWIPE UP OR DOWN TO ROTATE</p>
+        <p className="jw-about-tools__hint" aria-hidden="true">{mobile ? 'SWIPE LEFT OR RIGHT TO ROTATE' : 'SWIPE UP OR DOWN TO ROTATE'}</p>
       </div>
       <div className="jw-about-tools__wheel" ref={wheelRef}
-        role="group" aria-label="Tools wheel: swipe vertically, click an icon, or use arrow keys"
+        role="group" aria-label={mobile ? 'Tools wheel: swipe left or right, tap an icon, or use arrow keys' : 'Tools wheel: swipe vertically, click an icon, or use arrow keys'}
         onPointerDown={onPointerDown} onPointerMove={onPointerMove}
         onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
         {CHOICE_OF_TOOLS.map((tool, index) => {
@@ -135,14 +146,15 @@ export default function ChoiceOfTools() {
             style={{
               '--jw-side-x': pose.sideX, '--jw-side-y': pose.sideY,
               '--jw-bottom-x': pose.bottomX, '--jw-bottom-y': pose.bottomY,
-              '--jw-arc-scale': pose.scale, '--jw-arc-opacity': pose.opacity,
-              '--jw-arc-rotation': pose.rotation,
+              '--jw-mobile-x': pose.mobileX, '--jw-mobile-y': pose.mobileY,
+              '--jw-arc-scale': mobile ? pose.mobileScale : pose.scale, '--jw-arc-opacity': mobile ? 1 : pose.opacity,
+              '--jw-arc-rotation': mobile ? '0deg' : pose.rotation,
               '--jw-arc-z': pose.z,
-              pointerEvents: pose.visible ? 'auto' : 'none',
+              pointerEvents: mobile || pose.visible ? 'auto' : 'none',
             }}
             aria-label={'Select ' + tool.name}
             aria-pressed={index === selectedIndex}
-            tabIndex={pose.visible ? 0 : -1}
+            tabIndex={mobile || pose.visible ? 0 : -1}
             onKeyDown={onKeyDown}
             onFocus={event => {
               if (event.currentTarget.matches(':focus-visible'))

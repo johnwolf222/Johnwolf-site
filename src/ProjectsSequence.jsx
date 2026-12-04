@@ -384,10 +384,17 @@ export default function ProjectsSequence() {
         headPlacement.scale = 1 - .23 * mobileProjectsWeight;
       }
       const headOpacity = aboutHeadOpacity(scrollY, aboutBottom, height);
-      // Move the existing Candidate F head from the original About center
-      // toward the reference's LEFT portrait slot as tools enter view.
+      // Reuse the same GLB: desktop keeps its left slot; phones follow
+      // the live centered anchor beneath the Tools heading, reversibly.
       const toolsBlend = aboutToolsHeadBlend(scrollY, toolsTop, height);
       const toolHeadX = aboutToolsHeadOffset(toolsBlend, width);
+      const mobileToolsAnchor = width <= 600 && toolsPanel
+        ? toolsPanel.querySelector('.jw-about-tools__head-anchor') : null;
+      if (mobileToolsAnchor && toolsBlend > 0) {
+        const target = mobileToolsAnchor.getBoundingClientRect().top - Math.max(height * .5, 260);
+        headPlacement.shift += (target - headPlacement.shift) * toolsBlend;
+        headPlacement.scale += (.82 - headPlacement.scale) * toolsBlend;
+      }
       const intro = reduced.matches
         ? { opacity: 1, lift: 0 }
         : aboutIntroPose(handoff, height);

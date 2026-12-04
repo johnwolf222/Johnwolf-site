@@ -14,6 +14,7 @@
   isolation: isolate;
   z-index: 6;
 }
+.jw-about-tools__head-anchor { display: none; }
 .jw-about-tools__glow {
   /* Retain the continuous About signature glow; do not paint a second one. */
   display: none;
@@ -147,8 +148,8 @@
   }
 }
 
-/* Phone: the SAME rotating wheel rises from the BOTTOM. Its selected
-   enlarged icon sits at top-center; descriptions occupy the center ABOVE. */
+/* Phone: centered heading, shared 3D head, full circular wheel, then details.
+   Keep the same panel height so adjacent About sections remain flush. */
 @media (max-width: 600px) {
   #root .about.jw-about-experience .jw-about-tools {
     height: clamp(510px, 83svh, 710px);
@@ -157,43 +158,59 @@
   #root .about.jw-about-experience .jw-about-tools__heading {
     top: clamp(52px, 8.5svh, 75px);
     left: 5.2%;
-    right: 5%;
+    right: 5.2%;
+    text-align: center;
     font-size: clamp(22px, 5.3vw, 29px);
     white-space: normal;
     line-height: 1.14;
   }
+  .jw-about-tools__head-anchor {
+    display: block;
+    position: absolute;
+    top: 27%;
+    left: 50%;
+    width: 0;
+    height: 0;
+    pointer-events: none;
+  }
   .jw-about-tools__detail {
-    top: 32%;
-    left: 13%;
-    right: 13%;
-    transform: translateY(-50%);
+    top: auto;
+    bottom: clamp(12px, 2.5svh, 24px);
+    left: 7%;
+    right: 7%;
+    min-height: 95px;
+    transform: none;
     text-align: center;
   }
   #root .about.jw-about-experience .jw-about-tools__name {
-    font-size: clamp(25px, 6.3vw, 36px);
+    font-size: clamp(22px, 5.8vw, 32px);
   }
   #root .about.jw-about-experience .jw-about-tools__description {
     font-size: clamp(13px, 3.45vw, 16px);
-    line-height: 1.42;
+    line-height: 1.36;
     max-width: 300px;
   }
   #root .about.jw-about-experience .jw-about-tools__hint {
-    margin-top: 12px;
+    margin-top: 8px;
     font-size: 9px;
   }
   .jw-about-tools__wheel {
-    width: min(106vw, 560px);
+    width: min(65vw, 30svh, 228px);
     left: 50%;
     right: auto;
-    top: auto;
-    bottom: -71vw;
+    top: 40%;
+    bottom: auto;
     transform: translateX(-50%);
+    pointer-events: auto;
+    touch-action: pan-y;
   }
   .jw-about-tools__item {
-    left: var(--jw-bottom-x);
-    top: var(--jw-bottom-y);
-    width: clamp(58px, 16vw, 76px);
-    border-radius: 14px;
+    left: var(--jw-mobile-x);
+    top: var(--jw-mobile-y);
+    width: clamp(30px, 10.5vw, 46px);
+    border-radius: 12px;
+    padding: 2px;
+    touch-action: pan-y;
   }
 }
 @media (max-height: 590px) and (min-width: 601px) {

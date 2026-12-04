@@ -1078,7 +1078,7 @@ test('the exact nine-reference tool wheel lives at the END of About with respons
   assert.match(tools, /aria-pressed=\{index === selectedIndex\}/);
   assert.match(css, /scale\(var\(--jw-arc-scale\)\)/);
   assert.match(css, /right: max\(-520px, -40vw\)/);
-  assert.match(css, /bottom: -71vw/);
+  assert.match(css, /top: 40%/);
   assert.match(css, /#8750f1/);
   assert.match(aboutCss, /min-height: 100svh/);
   assert.doesNotMatch(aboutCss, /min-height: (545|650)svh/);
@@ -1119,7 +1119,7 @@ test('the single approved GLB moves left into tool preview and reverse-seeks ide
     assert.equal(aboutToolsHeadBlend(top, top, height), 1);
     assert.equal(aboutToolsHeadOffset(0, width), 0);
     assert.equal(aboutToolsHeadOffset(1, width),
-      -width * (width <= 600 ? .27 : .31));
+      width <= 600 ? 0 : -width * .31);
     let previous = 0;
     for (let i = 0; i <= 100; i++) {
       const y = start + (end - start) * i / 100;

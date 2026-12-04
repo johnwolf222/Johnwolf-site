@@ -55,15 +55,17 @@ async function check(width,height) {
   if(m.icon.top<m.pane.top-4||m.icon.bottom>m.pane.bottom+4||
      m.icon.top<0||m.icon.bottom>height)
    throw Error('Focused icon outside visible Tools viewport: '+JSON.stringify(m));
-  if(mobile && m.info.bottom>m.icon.top-8)
-   throw Error('Mobile description overlaps top-center icon: '+JSON.stringify(m));
-  if(m.touchAction!=='none')
+  if(mobile && m.info.top<m.wheel.bottom+4)
+   throw Error('Mobile description overlaps wheel: '+JSON.stringify(m));
+  if(m.touchAction!==(mobile?'pan-y':'none'))
    throw Error('Wheel icons no longer own their direct touch gestures: '+JSON.stringify(m));
   if(mobile){
    if(Math.abs(m.icon.cx-width/2)>28)
     throw Error('Mobile wheel is not centered beneath information: '+JSON.stringify(m));
-   if(m.icon.cy<m.pane.top+m.pane.height*.66)
-    throw Error('Mobile selected icon is not at top of bottom wheel: '+JSON.stringify(m));
+   if(Math.abs(m.icon.cy-(m.wheel.top+m.wheel.height*.15))>4)
+    throw Error('Mobile selected icon is not at top of wheel: '+JSON.stringify(m));
+   if(Math.abs(m.title.cx-width/2)>4)
+    throw Error('Mobile heading is not centered: '+JSON.stringify(m));
    if(m.info.cx<width*.36||m.info.cx>width*.64)
     throw Error('Mobile detail text not centered: '+JSON.stringify(m));
   }else{
@@ -115,14 +117,14 @@ async function check(width,height) {
     touchPoints:[{x,y}]});
    for(let i=1;i<=8;i++){
     await session.send('Input.dispatchTouchEvent',{type:'touchMove',
-     touchPoints:[{x,y:y-Math.round(151*i/8)}]});
+     touchPoints:[{x:x-Math.round(151*i/8),y}]});
     await page.waitForTimeout(35);
    }
    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
    await page.waitForTimeout(570);
    if(await active()!=='procreate'){
     const trace=await page.evaluate(()=>({hit:window.__wheelHit,events:window.__wheelTrace}));
-    throw Error('Vertical touch swipe should turn wheel to Procreate; got '+
+    throw Error('Horizontal touch swipe should turn wheel to Procreate; got '+
       await active()+' trace='+JSON.stringify(trace));
    }
   }else{
@@ -150,6 +152,29 @@ async function check(width,height) {
     throw Error('Desktop vertical drag should rotate wheel to Procreate; got '+
      await active()+' trace='+JSON.stringify(trace));
    }
+  }
+  if(mobile){
+   // Cross the first/last boundary in both directions with real touch.
+   await page.locator('button[aria-label="Select Adobe Illustrator"]').evaluate(el=>el.click());
+   await page.waitForTimeout(540);
+   const swipe=async(delta)=>{
+    const box=await page.locator('#about-tools .is-selected').boundingBox();
+    const x=Math.round(box.x+box.width/2),y=Math.round(box.y+box.height/2);
+    const session=await page.context().newCDPSession(page);
+    await session.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+    for(let i=1;i<=5;i++){
+     await session.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x+Math.round(delta*i/5),y}]});
+     await page.waitForTimeout(35);
+    }
+    await session.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+    await session.detach();await page.waitForTimeout(570);
+   };
+   await swipe(76);
+   if(await active()!=='photoshop')throw Error('Reverse wrap did not reach Photoshop');
+   await swipe(-76);
+   if(await active()!=='illustrator')throw Error('Forward wrap did not reach Illustrator');
+   await swipe(-151);
+   if(await active()!=='procreate')throw Error('Wheel did not continue after wrap');
   }
   const focused=await measurement();
   const name=await page.locator('.jw-about-tools__name').textContent();

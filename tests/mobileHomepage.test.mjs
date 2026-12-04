@@ -247,9 +247,16 @@ test('mobile tool wheel emerges from bottom with enlarged icon at top center',as
  assert.match(css,/right: max\(-520px, -40vw\);/,
   'desktop wheel approaches from the right');
  assert.match(css,/@media \(max-width: 600px\)/);
- assert.match(css,/\.jw-about-tools__wheel \{\s*width: min\(106vw, 560px\);\s*left: 50%;\s*right: auto;\s*top: auto;\s*bottom: -71vw;/,
-  'mobile wheel rises from bottom with the enlarged icon at top-center');
- assert.match(css,/left: var\(--jw-bottom-x\);\s*top: var\(--jw-bottom-y\);/);
+ assert.match(css,/\.jw-about-tools__wheel \{\s*width: min\(65vw, 30svh, 228px\);\s*left: 50%;\s*right: auto;\s*top: 40%;/,
+  'the full phone wheel is centered between head and details');
+ assert.match(css,/left: var\(--jw-mobile-x\);\s*top: var\(--jw-mobile-y\);/);
+ assert.match(css,/touch-action: pan-y;/);
+ assert.equal(toolWheelPose(0,0,9).mobileX,'50.000%');
+ assert.equal(toolWheelPose(0,0,9).mobileY,'15.000%');
+ for(let i=0;i<9;i++){
+   assert.deepEqual(toolWheelPose(i,0,9),toolWheelPose(i,9,9));
+   assert.deepEqual(toolWheelPose(i,8,9),toolWheelPose(i,-1,9));
+ }
  assert.match(css,/touch-action: none;/,
   'only direct touch on wheel icons claims vertical rotation');
  assert.match(css,/pointer-events: none;/,
@@ -598,8 +605,8 @@ test('Tools mobile scene is shorter and all adjacent sections remain flush',()=>
   assert.match(capabilities,/bottom: clamp\(510px, 83svh, 710px\);/);
   assert.match(about,/bottom: calc\(clamp\(510px, 83svh, 710px\) \+ 100svh \+ 7px\);/);
   assert.match(tools,/top: clamp\(52px, 8\.5svh, 75px\);/);
-  assert.match(tools,/\.jw-about-tools__detail \{\s*top: 32%;/);
-  assert.match(tools,/\.jw-about-tools__wheel \{\s*width: min\(106vw, 560px\);/);
+  assert.match(tools,/\.jw-about-tools__detail \{\s*top: auto;\s*bottom: clamp/);
+  assert.match(tools,/\.jw-about-tools__wheel \{\s*width: min\(65vw, 30svh, 228px\);/);
   assert.match(tools,/height: 100svh;/,
     'the original desktop Tools height is unchanged');
 });

@@ -16,12 +16,16 @@ export function toolWheelPose(index, active, count) {
   const offset = relativeToolOffset(index, active, count);
   const angle = offset * 0.48;
   const depth = Math.abs(offset);
+  const mobileAngle = offset * Math.PI * 2 / count;
   return {
     offset,
     sideX: (50 * (1 - Math.cos(angle))).toFixed(3) + '%',
     sideY: (50 * (1 + Math.sin(angle))).toFixed(3) + '%',
     bottomX: (50 * (1 + Math.sin(angle))).toFixed(3) + '%',
     bottomY: (50 * (1 - Math.cos(angle))).toFixed(3) + '%',
+    mobileX: (50 + 35 * Math.sin(mobileAngle)).toFixed(3) + '%',
+    mobileY: (50 - 35 * Math.cos(mobileAngle)).toFixed(3) + '%',
+    mobileScale: depth === 0 ? 1.32 : depth === 1 ? .93 : .74,
     scale: depth === 0 ? 1.32 : depth === 1 ? .96 : depth === 2 ? .82 : .71,
     rotation: (-offset * 12) + 'deg',
     opacity: depth > 3 ? 0 : depth === 3 ? .38 : depth === 2 ? .72 : 1,
@@ -29,7 +33,7 @@ export function toolWheelPose(index, active, count) {
     z: 10 - depth,
   };
 }
-/** Positive distance means swiping upward toward the next tool. */
+/** Positive distance means swiping left on phones or upward on desktop toward the next tool. */
 export function toolStepsFromDrag(distance, stepPixels = 62) {
   if (!Number.isFinite(distance) || !Number.isFinite(stepPixels) ||
       stepPixels <= 0) return 0;
