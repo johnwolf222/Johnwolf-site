@@ -100,7 +100,8 @@ function Contact(){
   if(!dialog||dialog.open)return;
   dialog.showModal();
   setDrawerOpen(true);setDrawerClosing(false);
-  dialog.scrollTop=0;
+  dialog.querySelector('.contact-form__body')?.scrollTo(0,0);
+  dialog.querySelector('#contact-form-heading')?.focus({preventScroll:true});
  };
  const finishClose=()=>{
   clearTimeout(closeTimer.current);
@@ -191,11 +192,12 @@ function Contact(){
    aria-labelledby="contact-form-heading" onCancel={event=>{event.preventDefault();closeDrawer();}}>
    <div className="contact-drawer__top">
     <span className="contact-drawer__grip" aria-hidden="true"/>
-    <button type="button" autoFocus className="contact-drawer__close" aria-label="Close project form" onClick={closeDrawer}>×</button>
+    <button type="button" className="contact-drawer__close" aria-label="Close project form" onClick={closeDrawer}>×</button>
    </div>
   <form className="contact-form" onSubmit={submit} aria-busy={sending} aria-labelledby="contact-form-heading">
+   <div className="contact-form__body">
    <div className="contact-form__intro">
-    <h3 id="contact-form-heading">Start a Project</h3>
+    <h3 id="contact-form-heading" tabIndex={-1}>Start a Project</h3>
     <p>Tell me about your vision. I’ll be in touch to explore the details.</p>
    </div>
    <div className="contact-field-pair">
@@ -213,7 +215,7 @@ function Contact(){
      <option value="Something else">Something else</option>
     </select>
    </label>
-   <label className="contact-field contact-field--message"><span className="contact-field__title"><ContactIcon kind="message"/>Project Details</span><textarea name="message" rows={4} required maxLength={6000} placeholder="Share your goals, ideas, timeline, or anything else you’d like me to know…"/></label>
+   <label className="contact-field contact-field--message"><span className="contact-field__title"><ContactIcon kind="message"/>Project Details</span><textarea name="message" rows={3} required maxLength={6000} placeholder="Share your goals, ideas, timeline, or anything else you’d like me to know…"/></label>
    <div className="contact-files" aria-label="Project attachments">
     <div className="contact-files__header">
      <span className="contact-files__label">Project files <span>(optional)</span></span>
@@ -246,8 +248,11 @@ function Contact(){
       : 'Up to three files can be included with your submission.')}
     </p>
    </div>
+   </div>
+   <div className="contact-form__action">
    <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Submit Project'}</button>
    <p className="contact-status" role="status">{canContact ? (status || (!endpoint ? 'Opens your email app to complete sending.' : '')) : 'Project inquiries will open once a contact address is available.'}</p>
+   </div>
   </form>
   </dialog>
  </section>;

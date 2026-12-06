@@ -47,9 +47,10 @@ try{
     const r=node=>{const b=node.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height}};
     const form=el.querySelector('form'),submit=form.querySelector('.contact-submit');
     const controls=[...form.querySelectorAll('input:not([type=file]),select,textarea,button')].map(n=>({tag:n.tagName,...r(n),fontSize:parseFloat(getComputedStyle(n).fontSize)}));
-    return {sheet:r(el),form:r(form),controls,bg:getComputedStyle(el).backgroundImage,submitBg:getComputedStyle(submit).backgroundColor,headingColor:getComputedStyle(form.querySelector('h3')).color,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight};
+    return {sheet:r(el),form:r(form),controls,bg:getComputedStyle(el).backgroundImage,submitBg:getComputedStyle(submit).backgroundColor,headingColor:getComputedStyle(form.querySelector('h3')).color,scrollHeight:el.scrollHeight,clientHeight:el.clientHeight,body: r(el.querySelector('.contact-form__body')),action:r(el.querySelector('.contact-form__action')),initialSubmit:r(submit),topBackground:getComputedStyle(el.querySelector('.contact-drawer__top')).backgroundColor,focused:document.activeElement.id};
    });
    if(m.sheet.left<-.5||m.sheet.right>width+.5||m.sheet.top<0||m.sheet.bottom>height+1)throw Error('Drawer escapes viewport '+JSON.stringify(m));
+   if(m.initialSubmit.bottom>height+1||m.initialSubmit.top<m.sheet.top||m.body.bottom>m.action.top+1||m.topBackground!=='rgba(0, 0, 0, 0)'||m.focused!=='contact-form-heading')throw Error('Editorial sheet action or initial focus is incorrect '+JSON.stringify(m));
    if(!m.bg.includes('gradient')||m.submitBg!=='rgb(255, 255, 255)'||m.headingColor!=='rgb(255, 255, 255)')throw Error('Purple sheet theme missing');
    if(await form.locator('.contact-field__icon').count()!==5)throw Error('Reference field icons missing');
    if(!await form.getByRole('button',{name:/Add Attachments/}).isVisible())throw Error('Attachment action missing');
@@ -62,7 +63,7 @@ try{
    if(await form.locator('.contact-files__selected li').count()!==3)throw Error('File picker count failed');
    await form.locator('.contact-files__selected button').first().click();
    if(await form.locator('.contact-files__selected li').count()!==2)throw Error('Removal failed');
-   const submit=form.getByRole('button',{name:'Submit Project',exact:true});await submit.scrollIntoViewIfNeeded();
+   const submit=form.getByRole('button',{name:'Submit Project',exact:true});
    const sb=await submit.boundingBox();if(!sb||sb.y+sb.height>height+1)throw Error('Submit is not reachable');
    await page.screenshot({path:OUTPUT+'/contact-submit-'+width+'x'+height+'.png'});
    const close=dialog.getByRole('button',{name:'Close project form'});await close.click();
