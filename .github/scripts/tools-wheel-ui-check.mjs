@@ -48,10 +48,27 @@ async function check(width,height) {
    const wheel=rect('#about-tools .jw-about-tools__wheel');
    const wheelEl=document.querySelector('#about-tools .jw-about-tools__wheel');
    const items=Array.from(wheelEl.querySelectorAll('button')).map(el=>{const r=el.getBoundingClientRect();const style=getComputedStyle(el);return {cx:r.x+r.width/2,cy:r.y+r.height/2,width:r.width,opacity:Number(style.opacity),hidden:el.getAttribute('aria-hidden')==='true'};});
-   return {pane,icon,info,title,wheel,headAnchor,items,overflow:getComputedStyle(wheelEl).overflow,scrollY,viewport:innerWidth,
+   const selectedBaseWidth=parseFloat(getComputedStyle(wheelEl.querySelector('.is-selected')).width);
+   return {pane,icon,info,title,wheel,headAnchor,items,selectedBaseWidth,overflow:getComputedStyle(wheelEl).overflow,scrollY,viewport:innerWidth,
     touchAction:getComputedStyle(document.querySelector('.jw-about-tools__item.is-selected')).touchAction,
     tool:document.getElementById('about-tools').dataset.activeTool};
   });
+  const checkCrestPadding=m=>{
+   // The visible mesh boundary is estimated from the approved phone capture.
+   // Measure the actual transformed (magnified) icon rectangle, not its CSS base size.
+   const estimatedHeadBottom=m.headAnchor.cy+Math.max(36,Math.min(50,width*.11));
+   const above=m.icon.top-estimatedHeadBottom;
+   const below=m.info.top-m.icon.bottom;
+   if(Math.abs(m.icon.width/m.selectedBaseWidth-1.32)>.04)
+    throw Error('Selected crest lost its 132% magnification: '+JSON.stringify(m));
+   if(m.icon.top<m.wheel.top+4||m.icon.bottom>m.wheel.bottom-4)
+    throw Error('Magnified crest is clipped: '+JSON.stringify(m));
+   if(above<20||below<20||Math.abs(above-below)>32)
+    throw Error('Magnified crest edge padding is not balanced: '+JSON.stringify({above,below,estimatedHeadBottom,...m}));
+   if(m.info.top<m.wheel.bottom+10)
+    throw Error('Information crowds the returning arc: '+JSON.stringify(m));
+   return {above,below,crestHeight:m.icon.height};
+  };
   const m=await measurement();
   if(await active()!=='illustrator')
    throw Error('Initial centered tool and description are missing');
@@ -67,14 +84,7 @@ async function check(width,height) {
     throw Error('Mobile wheel is not centered beneath information: '+JSON.stringify(m));
    if(Math.abs(m.icon.cy-(m.wheel.top+36))>4)
     throw Error('Mobile selected icon is not at top of wheel: '+JSON.stringify(m));
-   // Stable layout envelope: anchor is the shared head center. Its estimated
-   // lower edge uses the phone-scale silhouette seen in the physical review.
-   const estimatedHeadBottom=m.headAnchor.cy+Math.max(36,Math.min(50,width*.11));
-   const target=(estimatedHeadBottom+m.info.top)/2;
-   if(Math.abs(m.icon.cy-target)>16)
-    throw Error('Crest is not centered between head envelope and information: '+JSON.stringify({target,estimatedHeadBottom,...m}));
-   if(m.icon.top-estimatedHeadBottom<20)
-    throw Error('Crest is too close to head envelope: '+JSON.stringify(m));
+   console.log('MAGNIFIED CREST PADDING',JSON.stringify({width,height,tool:m.tool,...checkCrestPadding(m)}));
    const visible=m.items.filter(item=>!item.hidden);
    const hidden=m.items.filter(item=>item.hidden);
    if(m.overflow!=='hidden'||Math.abs(m.wheel.width-width)>2||visible.length!==5||hidden.length!==4||hidden.some(item=>item.opacity>.01))
@@ -199,6 +209,7 @@ async function check(width,height) {
   if(name!=='Procreate')throw Error('Active description did not follow the magnified icon');
   if(focused.icon.top<focused.pane.top-4||focused.icon.bottom>focused.pane.bottom+4)
    throw Error('Rotated icon left viewport: '+JSON.stringify(focused));
+  if(mobile) console.log('MAGNIFIED CREST PADDING',JSON.stringify({width,height,tool:focused.tool,...checkCrestPadding(focused)}));
   await page.screenshot({path:`${OUTPUT}/selected-${width}x${height}.png`,fullPage:false});
 
   // Button activation and keyboard are also supported without a gesture.

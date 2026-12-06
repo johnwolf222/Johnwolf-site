@@ -198,9 +198,10 @@
     width: 100%;
     left: 50%;
     right: auto;
-    /* Center the 36px crest between the stable head's lower edge and
-       the information block, with a 12px minimum clearance below the arc.
-       The second bound prevents overlap on shorter phone viewports. */
+    /* The selected icon is magnified 1.32x (up to 60.72px tall).
+       Its center is 36px inside the clip, leaving at least 5.64px above
+       its enlarged box. Center that complete box between the stable head
+       envelope and information, with at least 12px below the entire arc. */
     top: min(calc(63.5% - 72px), calc(100% - clamp(12px, 2.5svh, 24px) - 107px - clamp(112px, 31vw, 168px)));
     bottom: auto;
     height: clamp(112px, 31vw, 168px);

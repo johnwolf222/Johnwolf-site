@@ -1078,7 +1078,7 @@ test('the exact nine-reference tool wheel lives at the END of About with respons
   assert.match(tools, /aria-pressed=\{index === selectedIndex\}/);
   assert.match(css, /scale\(var\(--jw-arc-scale\)\)/);
   assert.match(css, /right: max\(-520px, -40vw\)/);
-  assert.match(css, /top: 40%/);
+  assert.match(css, /top: min\(calc\(63\.5% - 72px\),/);
   assert.match(css, /#8750f1/);
   assert.match(aboutCss, /min-height: 100svh/);
   assert.doesNotMatch(aboutCss, /min-height: (545|650)svh/);
