@@ -147,14 +147,15 @@ export default function ChoiceOfTools() {
               '--jw-side-x': pose.sideX, '--jw-side-y': pose.sideY,
               '--jw-bottom-x': pose.bottomX, '--jw-bottom-y': pose.bottomY,
               '--jw-mobile-x': pose.mobileX, '--jw-mobile-y': pose.mobileY,
-              '--jw-arc-scale': mobile ? pose.mobileScale : pose.scale, '--jw-arc-opacity': mobile ? 1 : pose.opacity,
+              '--jw-arc-scale': mobile ? pose.mobileScale : pose.scale, '--jw-arc-opacity': mobile ? pose.mobileOpacity : pose.opacity,
               '--jw-arc-rotation': mobile ? '0deg' : pose.rotation,
               '--jw-arc-z': pose.z,
-              pointerEvents: mobile || pose.visible ? 'auto' : 'none',
+              pointerEvents: (mobile ? pose.mobileVisible : pose.visible) ? 'auto' : 'none',
             }}
             aria-label={'Select ' + tool.name}
             aria-pressed={index === selectedIndex}
-            tabIndex={mobile || pose.visible ? 0 : -1}
+            tabIndex={(mobile ? pose.mobileVisible : pose.visible) ? 0 : -1}
+            aria-hidden={mobile ? !pose.mobileVisible : undefined}
             onKeyDown={onKeyDown}
             onFocus={event => {
               if (event.currentTarget.matches(':focus-visible'))

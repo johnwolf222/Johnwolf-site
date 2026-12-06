@@ -45,7 +45,9 @@ async function check(width,height) {
    const info=rect('#about-tools .jw-about-tools__detail');
    const title=rect('#about-tools .jw-about-tools__heading');
    const wheel=rect('#about-tools .jw-about-tools__wheel');
-   return {pane,icon,info,title,wheel,scrollY,viewport:innerWidth,
+   const wheelEl=document.querySelector('#about-tools .jw-about-tools__wheel');
+   const items=Array.from(wheelEl.querySelectorAll('button')).map(el=>{const r=el.getBoundingClientRect();const style=getComputedStyle(el);return {cx:r.x+r.width/2,cy:r.y+r.height/2,width:r.width,opacity:Number(style.opacity),hidden:el.getAttribute('aria-hidden')==='true'};});
+   return {pane,icon,info,title,wheel,items,overflow:getComputedStyle(wheelEl).overflow,scrollY,viewport:innerWidth,
     touchAction:getComputedStyle(document.querySelector('.jw-about-tools__item.is-selected')).touchAction,
     tool:document.getElementById('about-tools').dataset.activeTool};
   });
@@ -62,8 +64,15 @@ async function check(width,height) {
   if(mobile){
    if(Math.abs(m.icon.cx-width/2)>28)
     throw Error('Mobile wheel is not centered beneath information: '+JSON.stringify(m));
-   if(Math.abs(m.icon.cy-(m.wheel.top+m.wheel.height*.15))>4)
+   if(Math.abs(m.icon.cy-(m.wheel.top+36))>4)
     throw Error('Mobile selected icon is not at top of wheel: '+JSON.stringify(m));
+   const visible=m.items.filter(item=>!item.hidden);
+   const hidden=m.items.filter(item=>item.hidden);
+   if(m.overflow!=='hidden'||Math.abs(m.wheel.width-width)>2||visible.length!==5||hidden.length!==4||hidden.some(item=>item.opacity>.01))
+    throw Error('Returning arc must be clipped and hidden: '+JSON.stringify(m));
+   const sorted=visible.sort((a,b)=>a.cx-b.cx);
+   if(sorted[0].cx>width*.10||sorted[4].cx<width*.90||sorted[2].cy>=sorted[1].cy||sorted[2].cy>=sorted[3].cy||sorted[1].cy>=sorted[0].cy||sorted[3].cy>=sorted[4].cy||sorted.some(item=>item.cy<m.wheel.top||item.cy>m.wheel.bottom))
+    throw Error('Mobile horizon is not a wide, rising arc: '+JSON.stringify(m));
    if(Math.abs(m.title.cx-width/2)>4)
     throw Error('Mobile heading is not centered: '+JSON.stringify(m));
    if(m.info.cx<width*.36||m.info.cx>width*.64)
@@ -193,7 +202,7 @@ async function check(width,height) {
   if(await active()!=='figma')throw Error('Keyboard ArrowDown did not center Figma');
 
   // Off-wheel gestures must still scroll the page naturally.
-  const freePoint={x:Math.round(width*.07),y:Math.round(height*.52)};
+  const freePoint={x:Math.round(width*.07),y:Math.round(mobile?Math.min(height-30,m.wheel.bottom+20):height*.52)};
   const blocked=await page.evaluate(({x,y})=>
     Boolean(document.elementFromPoint(x,y)?.closest('.jw-about-tools__item')),
     freePoint);

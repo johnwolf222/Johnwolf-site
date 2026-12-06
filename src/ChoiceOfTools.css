@@ -148,8 +148,8 @@
   }
 }
 
-/* Phone: centered heading, shared 3D head, full circular wheel, then details.
-   Keep the same panel height so adjacent About sections remain flush. */
+/* Phone: the crest of a large, mostly offscreen circular track.
+   Clip the returning arc; keep the head, heading and details in their approved positions. */
 @media (max-width: 600px) {
   #root .about.jw-about-experience .jw-about-tools {
     height: clamp(510px, 83svh, 710px);
@@ -195,18 +195,21 @@
     font-size: 9px;
   }
   .jw-about-tools__wheel {
-    width: min(65vw, 30svh, 228px);
+    width: 100%;
     left: 50%;
     right: auto;
     top: 40%;
     bottom: auto;
+    height: clamp(112px, 31vw, 168px);
+    aspect-ratio: auto;
+    overflow: hidden;
     transform: translateX(-50%);
     pointer-events: auto;
     touch-action: pan-y;
   }
   .jw-about-tools__item {
     left: var(--jw-mobile-x);
-    top: var(--jw-mobile-y);
+    top: calc(36px + var(--jw-mobile-y));
     width: clamp(30px, 10.5vw, 46px);
     border-radius: 12px;
     padding: 2px;

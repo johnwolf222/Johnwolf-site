@@ -16,15 +16,19 @@ export function toolWheelPose(index, active, count) {
   const offset = relativeToolOffset(index, active, count);
   const angle = offset * 0.48;
   const depth = Math.abs(offset);
-  const mobileAngle = offset * Math.PI * 2 / count;
+  // A large circular horizon (radius 69% of the phone width). Only the
+  // five front positions are exposed; the remaining tools wrap behind the clip.
+  const mobileAngle = offset * 0.36;
   return {
     offset,
     sideX: (50 * (1 - Math.cos(angle))).toFixed(3) + '%',
     sideY: (50 * (1 + Math.sin(angle))).toFixed(3) + '%',
     bottomX: (50 * (1 + Math.sin(angle))).toFixed(3) + '%',
     bottomY: (50 * (1 - Math.cos(angle))).toFixed(3) + '%',
-    mobileX: (50 + 35 * Math.sin(mobileAngle)).toFixed(3) + '%',
-    mobileY: (50 - 35 * Math.cos(mobileAngle)).toFixed(3) + '%',
+    mobileX: (50 + 69 * Math.sin(mobileAngle)).toFixed(3) + '%',
+    mobileY: (69 * (1 - Math.cos(mobileAngle))).toFixed(3) + 'vw',
+    mobileVisible: depth <= 2,
+    mobileOpacity: depth > 2 ? 0 : depth === 2 ? .78 : 1,
     mobileScale: depth === 0 ? 1.32 : depth === 1 ? .93 : .74,
     scale: depth === 0 ? 1.32 : depth === 1 ? .96 : depth === 2 ? .82 : .71,
     rotation: (-offset * 12) + 'deg',
