@@ -308,27 +308,27 @@
   color: #8750f1;
   font-size: 11px;
   line-height: 1.45;
-  font-weight: 750;
-  letter-spacing: .16em;
+  font-weight: 700;
+  letter-spacing: .18em;
 }
 #root .contact-copy h2 {
-  font: 650 clamp(46px, 5.25vw, 80px)/1.06 'DM Sans', Arial, sans-serif;
-  letter-spacing: -.065em;
-  margin: 22px 0 22px;
+  font: 500 clamp(48px, 5.9vw, 90px)/.98 'DM Sans', Arial, sans-serif;
+  letter-spacing: -.078em;
+  margin: 22px 0 28px;
   text-wrap: balance;
 }
 #root .contact-copy h2 i {
   color: #8750f1;
   font-family: inherit;
-  font-weight: inherit;
+  font-weight: 700;
   font-style: normal;
 }
 #root .contact-copy > p {
   max-width: 440px;
   margin: 0;
-  color: #41394a;
-  font-size: clamp(15px, 1.3vw, 18px);
-  line-height: 1.65;
+  color: #333;
+  font: 400 clamp(16px, 1.48vw, 22px)/1.48 'DM Sans', Arial, sans-serif;
+  letter-spacing: -.018em;
   text-wrap: pretty;
 }
 #root .contact-explore {
@@ -345,8 +345,9 @@
   padding: 9px 0;
   gap: 16px;
   color: #221b29;
-  font-size: 16px;
-  font-weight: 600;
+  font-size: clamp(17px, 1.65vw, 23px);
+  font-weight: 500;
+  letter-spacing: -.035em;
   cursor: pointer;
 }
 #root .contact-explore-option summary span {
@@ -357,7 +358,8 @@
   height: 36px;
   border: 1px solid rgba(135,80,241,.22);
   border-radius: 50%;
-  background: rgba(255,255,255,.64);
+  background: rgba(255,255,255,.62);
+  box-shadow: 0 5px 20px rgba(28,18,37,.075), inset 0 1px 0 rgba(255,255,255,.74);
   color: #8750f1;
   font-size: 22px;
   line-height: 1;
@@ -372,9 +374,59 @@
   line-height: 1.6;
   padding-bottom: 20px;
 }
-#root .contact-form { box-shadow: 0 24px 72px rgba(69,33,114,.08), 0 5px 15px rgba(69,33,114,.035); }
-#root .contact-form__intro { gap: 8px; padding-bottom: 10px; }
-#root .contact-form__intro h3 { text-wrap: balance; }
+#root .contact-form {
+  background: rgba(255,255,255,.48);
+  border: 1px solid rgba(57,39,73,.13);
+  box-shadow: 0 12px 46px rgba(28,18,37,.065), inset 0 1px 0 rgba(255,255,255,.74);
+  -webkit-backdrop-filter: blur(16px) saturate(130%);
+  backdrop-filter: blur(16px) saturate(130%);
+}
+#root .contact-form::before { display: none; }
+#root .contact-form__intro { gap: 9px; padding-bottom: 14px; }
+#root .contact-form__eyebrow { font-weight: 700; letter-spacing: .18em; }
+#root .contact-form__pulse { box-shadow: none; }
+#root .contact-form__intro h3 {
+  font: 700 clamp(27px, 3.05vw, 46px)/1.12 'DM Sans', Arial, sans-serif;
+  letter-spacing: -.035em;
+  color: #333;
+  text-wrap: balance;
+}
+#root .contact-form__intro p { color: #55505c; font-size: 15px; }
+#root .contact-form input:not([type="file"]),
+#root .contact-form select,
+#root .contact-form textarea {
+  border: 1px solid rgba(57,39,73,.16);
+  border-radius: 12px;
+  background: rgba(255,255,255,.66);
+  box-shadow: none;
+}
+#root .contact-submit {
+  justify-self: start;
+  justify-content: center;
+  min-width: min(100%, 232px);
+  min-height: 56px;
+  padding: 10px 17px 10px 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(135,80,241,.42);
+  color: #6032bd;
+  background: rgba(255,255,255,.70);
+  box-shadow: 0 5px 20px rgba(28,18,37,.075), inset 0 1px 0 rgba(255,255,255,.74);
+  font: 600 15px/1.15 'DM Sans', Arial, sans-serif;
+}
+#root .contact-submit span[aria-hidden="true"] {
+  border-radius: 50%;
+  background: rgba(135,80,241,.10);
+}
+#root .contact-submit:hover:not(:disabled) {
+  background: rgba(255,255,255,.94);
+  color: #6032bd;
+  border-color: #8750f1;
+}
+#root .contact-files__dropzone {
+  background: rgba(255,255,255,.24);
+  border-radius: 14px;
+}
+#root .contact-files__browse { border-radius: 999px; }
 #root .contact-form label { min-width: 0; font-size: 13px; }
 #root .contact-field-pair { grid-template-columns: repeat(2, minmax(0,1fr)); }
 #root .contact-form input:not([type="file"]),
@@ -394,7 +446,7 @@
   #root .contact-copy,
   #root .contact-form { width: 100%; max-width: 680px; margin-inline: auto; }
   #root .contact-copy { padding-top: 0; }
-  #root .contact-copy h2 { font-size: clamp(42px, 6.9vw, 65px); }
+  #root .contact-copy h2 { font-size: clamp(44px, 7.4vw, 74px); }
   #root .contact-copy > p, #root .contact-explore { max-width: none; }
 }
 @media (max-width: 720px) {
@@ -402,7 +454,7 @@
     padding: 94px clamp(18px, 5vw, 32px) 54px;
     row-gap: 30px;
   }
-  #root .contact-copy h2 { font-size: clamp(36px, 9.4vw, 55px); margin: 16px 0; }
+  #root .contact-copy h2 { font-size: clamp(38px, 10.5vw, 58px); margin: 18px 0 20px; }
   #root .contact-copy > p { font-size: 15px; }
   #root .contact-explore { margin-top: 24px; }
   #root .contact-explore-option summary { min-height: 56px; }
@@ -413,5 +465,5 @@
   #root .contact-field-pair { grid-template-columns: minmax(0,1fr); gap: 19px; }
   #root .contact-files__dropzone { min-height: 0; padding: 13px; }
   #root .contact-files__prompt span { overflow-wrap: anywhere; }
-  #root .contact-submit { min-height: 56px; padding-left: 15px; }
+  #root .contact-submit { min-height: 56px; width: 100%; justify-content: space-between; padding-left: 19px; }
 }

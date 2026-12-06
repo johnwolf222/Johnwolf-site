@@ -17,8 +17,10 @@ try{
     const rect=node=>{const r=node.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
     const copy=el.querySelector('.contact-copy'),form=el.querySelector('form');
     const controls=[...form.querySelectorAll('input:not([type=file]),select,textarea,button')].map(n=>({tag:n.tagName,...rect(n),fontSize:parseFloat(getComputedStyle(n).fontSize)}));
-    return {section:rect(el),copy:rect(copy),form:rect(form),controls,columns:getComputedStyle(el).gridTemplateColumns,fieldColumns:getComputedStyle(form.querySelector('.contact-field-pair')).gridTemplateColumns};
+    const headline=copy.querySelector('h2'),accent=headline.querySelector('i'),submit=form.querySelector('.contact-submit');
+    return {headline:{font:getComputedStyle(headline).fontFamily,weight:getComputedStyle(headline).fontWeight,color:getComputedStyle(accent).color,style:getComputedStyle(accent).fontStyle,accentWeight:getComputedStyle(accent).fontWeight},submit:{radius:parseFloat(getComputedStyle(submit).borderRadius),color:getComputedStyle(submit).color},section:rect(el),copy:rect(copy),form:rect(form),controls,columns:getComputedStyle(el).gridTemplateColumns,fieldColumns:getComputedStyle(form.querySelector('.contact-field-pair')).gridTemplateColumns};
    });
+   if(!m.headline.font.includes('DM Sans')||m.headline.weight!=='500'||m.headline.accentWeight!=='700'||m.headline.style!=='normal'||m.headline.color!=='rgb(135, 80, 241)'||m.submit.radius<100)throw Error('Contact typography or glass action diverges from approved visual system '+JSON.stringify(m));
    if(m.section.left<-.5||m.section.right>width+.5||m.form.left<0||m.form.right>width+.5||m.copy.left<0||m.copy.right>width+.5)throw Error('Contact exceeds viewport '+JSON.stringify(m));
    if(width>960){if(m.copy.right>m.form.left-20)throw Error('Desktop columns overlap');}
    else if(m.copy.bottom>m.form.top-20||Math.abs(m.copy.left-m.form.left)>2||Math.abs(m.copy.width-m.form.width)>2)throw Error('Stacked layout is not aligned '+JSON.stringify(m));
