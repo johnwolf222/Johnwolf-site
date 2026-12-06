@@ -78,6 +78,17 @@ const contactServices = [
  ['Websites', 'A responsive website that presents your work or business clearly and makes it easy for visitors to take the next step.'],
 ];
 
+function ContactIcon({kind}){
+ const paths={
+  name:<><circle cx="12" cy="7" r="4"/><path d="M3 21v-2a7 7 0 0 1 7-7h4a7 7 0 0 1 7 7v2"/></>,
+  email:<><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></>,
+  type:<><path d="m12 3 10 5-10 5L2 8zM2 12l10 5 10-5M2 16l10 5 10-5"/></>,
+  message:<><path d="m4 15 12-12 5 5L9 20l-6 1zM13 6l5 5"/></>,
+  attach:<path d="M20 11 11 20a6 6 0 0 1-8-8l10-10a4 4 0 0 1 6 6L9 18a2 2 0 0 1-3-3l9-9"/>,
+ };
+ return <svg className="contact-field__icon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">{paths[kind]}</svg>;
+}
+
 function Contact(){
  const [status,setStatus]=useState(''),[sending,setSending]=useState(false);
  const [projectFiles,setProjectFiles]=useState([]),[fileNotice,setFileNotice]=useState('');
@@ -184,15 +195,14 @@ function Contact(){
    </div>
   <form className="contact-form" onSubmit={submit} aria-busy={sending} aria-labelledby="contact-form-heading">
    <div className="contact-form__intro">
-    <div className="contact-form__eyebrow"><span className="contact-form__pulse" aria-hidden="true" /> PROJECT INQUIRY</div>
     <h3 id="contact-form-heading">Start a Project</h3>
-    <p>Share a little about your idea to get the conversation started.</p>
+    <p>Tell me about your vision. I’ll be in touch to explore the details.</p>
    </div>
    <div className="contact-field-pair">
-    <label>Name<input name="name" autoComplete="name" required maxLength={120} placeholder="Your name"/></label>
-    <label>Email<input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="you@example.com"/></label>
+    <label className="contact-field"><span className="contact-field__sr">Name</span><ContactIcon kind="name"/><input name="name" autoComplete="name" required maxLength={120} placeholder="Name"/></label>
+    <label className="contact-field"><span className="contact-field__sr">Email</span><ContactIcon kind="email"/><input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="Email"/></label>
    </div>
-   <label>What do you have in mind?
+   <label className="contact-field"><span className="contact-field__sr">Project Type</span><ContactIcon kind="type"/>
     <select name="projectType" defaultValue="" required>
      <option value="" disabled>Select a project type</option>
      {contactProjectGroups.map(([group, options]) =>
@@ -203,7 +213,7 @@ function Contact(){
      <option value="Something else">Something else</option>
     </select>
    </label>
-   <label>Project details<textarea name="message" rows={5} required maxLength={6000} placeholder="A little about your project, goals, and timing."/></label>
+   <label className="contact-field contact-field--message"><span className="contact-field__title"><ContactIcon kind="message"/>Project Details</span><textarea name="message" rows={4} required maxLength={6000} placeholder="Share your goals, ideas, timeline, or anything else you’d like me to know…"/></label>
    <div className="contact-files" aria-label="Project attachments">
     <div className="contact-files__header">
      <span className="contact-files__label">Project files <span>(optional)</span></span>
@@ -215,15 +225,12 @@ function Contact(){
      <input ref={filePickerRef} className="contact-files__input" type="file" multiple tabIndex={-1}
        aria-label="Select up to three project files"
        onChange={event=>{addProjectFiles(event.target.files);event.target.value='';}}/>
-     <span className="contact-files__symbol" aria-hidden="true">↑</span>
-     <div className="contact-files__prompt">
-      <strong>Add your project files</strong>
-      <span>Drag files here, or browse your device</span>
-      <span>Images, PDFs, design files or ZIP archives</span>
-     </div>
      <button type="button" className="contact-files__browse"
       disabled={sending||projectFiles.length===MAX_PROJECT_FILES}
-      onClick={()=>filePickerRef.current?.click()}>Choose files</button>
+      onClick={()=>filePickerRef.current?.click()}>
+      <ContactIcon kind="attach"/>
+      <span className="contact-files__prompt"><strong>Add Attachments (Optional)</strong><span>Drag &amp; drop files here or click to browse</span></span>
+     </button>
     </div>
     {projectFiles.length>0&&<ul className="contact-files__selected" aria-label="Selected project files">
      {projectFiles.map((file,index)=><li key={file.name+'-'+file.size+'-'+file.lastModified}>
@@ -239,7 +246,7 @@ function Contact(){
       : 'Up to three files can be included with your submission.')}
     </p>
    </div>
-   <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Submit Project'} <span aria-hidden="true">↗</span></button>
+   <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Submit Project'}</button>
    <p className="contact-status" role="status">{canContact ? (status || (!endpoint ? 'Opens your email app to complete sending.' : '')) : 'Project inquiries will open once a contact address is available.'}</p>
   </form>
   </dialog>

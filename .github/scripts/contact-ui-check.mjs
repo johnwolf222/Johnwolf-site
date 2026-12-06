@@ -37,6 +37,8 @@ try{
    });
    if(m.sheet.left<-.5||m.sheet.right>width+.5||m.sheet.top<0||m.sheet.bottom>height+1)throw Error('Drawer escapes viewport '+JSON.stringify(m));
    if(!m.bg.includes('gradient')||m.submitBg!=='rgb(255, 255, 255)'||m.headingColor!=='rgb(255, 255, 255)')throw Error('Purple sheet theme missing');
+   if(await form.locator('.contact-field__icon').count()!==5)throw Error('Reference field icons missing');
+   if(!await form.getByRole('button',{name:/Add Attachments/}).isVisible())throw Error('Attachment action missing');
    for(const c of m.controls){if(c.width<1||c.left<m.form.left-1||c.right>m.form.right+1)throw Error('Control outside form');if(c.tag!=='TEXTAREA'&&c.height<44)throw Error('Touch target too short');if(width<=720&&c.tag!=='BUTTON'&&c.fontSize<16)throw Error('iOS font below 16px');}
    await form.locator('[name=name]').fill('Layout test');
    await form.locator('[name=email]').fill('layout@example.invalid');
@@ -47,7 +49,7 @@ try{
    await form.locator('.contact-files__selected button').first().click();
    if(await form.locator('.contact-files__selected li').count()!==2)throw Error('Removal failed');
    const submit=form.getByRole('button',{name:'Submit Project',exact:true});await submit.scrollIntoViewIfNeeded();
-   const sb=await submit.boundingBox();if(!sb||sb.bottom>height+1||sb.y+sb.height>height+1)throw Error('Submit is not reachable');
+   const sb=await submit.boundingBox();if(!sb||sb.y+sb.height>height+1)throw Error('Submit is not reachable');
    await page.screenshot({path:OUTPUT+'/contact-submit-'+width+'x'+height+'.png'});
    const close=dialog.getByRole('button',{name:'Close project form'});await close.click();
    await dialog.waitFor({state:'hidden',timeout:3000});
