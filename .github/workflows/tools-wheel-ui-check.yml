@@ -1,7 +1,7 @@
 name: Verify responsive Tools wheel and touch rotation
 on:
   push:
-    branches: [feat/tools-responsive-wheel-dec04, feat/tools-mobile-centered-loop-dec04, feat/tools-mobile-horizon-dec06]
+    branches: [feat/tools-responsive-wheel-dec04, feat/tools-mobile-centered-loop-dec04, feat/tools-mobile-horizon-dec06, feat/tools-horizon-balanced-spacing-dec06]
     paths:
       - '.github/workflows/tools-wheel-ui-check.yml'
       - '.github/scripts/tools-wheel-ui-check.mjs'

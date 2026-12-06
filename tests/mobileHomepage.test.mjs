@@ -247,7 +247,7 @@ test('mobile tool wheel emerges from bottom with enlarged icon at top center',as
  assert.match(css,/right: max\(-520px, -40vw\);/,
   'desktop wheel approaches from the right');
  assert.match(css,/@media \(max-width: 600px\)/);
- assert.match(css,/\.jw-about-tools__wheel \{\s*width: 100%;\s*left: 50%;\s*right: auto;\s*top: 40%;/,
+ assert.match(css,/\.jw-about-tools__wheel \{\s*width: 100%;\s*left: 50%;\s*right: auto;[\s\S]*?top: min\(calc\(63\.5% - 72px\), calc\(100% - clamp\(12px, 2\.5svh, 24px\) - 107px - clamp\(112px, 31vw, 168px\)\)\);/,
   'the clipped horizon spans the phone between head and details');
  assert.match(css,/left: var\(--jw-mobile-x\);\s*top: calc\(36px \+ var\(--jw-mobile-y\)\);/);
  assert.match(css,/touch-action: pan-y;/);
