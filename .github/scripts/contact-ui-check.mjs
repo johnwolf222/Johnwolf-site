@@ -29,6 +29,7 @@ try{
    if(!await section.locator('details').first().evaluate(el=>el.open))throw Error('Service accordion did not open');
    await section.locator('summary').first().click();
    const form=section.locator('form');
+   if(!await form.getByRole('button',{name:'Start a Project',exact:true}).isVisible())throw Error('Approved Start a Project CTA missing');
    await form.locator('[name=name]').fill('Layout test');
    await form.locator('[name=email]').fill('layout@example.invalid');
    await form.locator('[name=projectType]').selectOption('Logo design');

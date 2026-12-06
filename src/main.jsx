@@ -192,7 +192,7 @@ function Contact(){
       : 'Up to three files can be included with your submission.')}
     </p>
    </div>
-   <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Send for Evaluation'} <span aria-hidden="true">↗</span></button>
+   <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Start a Project'} <span aria-hidden="true">↗</span></button>
    <p className="contact-status" role="status">{canContact ? (status || (!endpoint ? 'Opens your email app to complete sending.' : '')) : 'Project inquiries will open once a contact address is available.'}</p>
   </form>
  </section>;

@@ -1626,7 +1626,7 @@ test('Contact inquiry is a responsive purple card without changing form delivery
   assert.match(page,/fetch\(endpoint,\{method:'POST'/);
   assert.match(page,/window\.location\.href=\x60mailto:/);
   assert.match(page,/role="status"/);
-  assert.match(page,/'Send for Evaluation'/);
+  assert.match(page,/'Start a Project'/);
   assert.match(page,/Opens your email app to complete sending\./,
     'fallback mode must explain that email sending is completed in the visitor’s app');
   assert.doesNotMatch(page,/'Continue to Email'|'Open email draft'/,
