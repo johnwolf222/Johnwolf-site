@@ -82,6 +82,39 @@ function Contact(){
  const [status,setStatus]=useState(''),[sending,setSending]=useState(false);
  const [projectFiles,setProjectFiles]=useState([]),[fileNotice,setFileNotice]=useState('');
  const filePickerRef=useRef(null);
+ const drawerRef=useRef(null),tabRef=useRef(null),dragRef=useRef(null),closeTimer=useRef(null);
+ const [drawerOpen,setDrawerOpen]=useState(false),[drawerClosing,setDrawerClosing]=useState(false);
+ const openDrawer=()=>{
+  const dialog=drawerRef.current;
+  if(!dialog||dialog.open)return;
+  dialog.showModal();
+  setDrawerOpen(true);setDrawerClosing(false);
+  dialog.scrollTop=0;
+ };
+ const finishClose=()=>{
+  clearTimeout(closeTimer.current);
+  drawerRef.current?.close();
+  setDrawerOpen(false);setDrawerClosing(false);
+  tabRef.current?.focus({preventScroll:true});
+ };
+ const closeDrawer=()=>{
+  if(!drawerRef.current?.open||drawerClosing)return;
+  if(window.matchMedia('(prefers-reduced-motion: reduce)').matches){finishClose();return;}
+  setDrawerClosing(true);
+  closeTimer.current=window.setTimeout(finishClose,320);
+ };
+ useEffect(()=>()=>clearTimeout(closeTimer.current),[]);
+ const onTabDown=event=>{
+  if(!event.isPrimary||event.button!==0)return;
+  dragRef.current={id:event.pointerId,x:event.clientX,y:event.clientY};
+  event.currentTarget.setPointerCapture(event.pointerId);
+ };
+ const onTabUp=event=>{
+  const start=dragRef.current;dragRef.current=null;
+  if(!start||start.id!==event.pointerId)return;
+  const rise=start.y-event.clientY;
+  if(rise>=32&&rise>Math.abs(start.x-event.clientX))openDrawer();
+ };
  const addProjectFiles=incoming=>{
   const result=mergeProjectFiles(projectFiles,incoming);
   setProjectFiles(result.files);
@@ -135,10 +168,24 @@ function Contact(){
     {contactServices.map(([label,description])=><details key={label} className="contact-explore-option"><summary>{label}<span aria-hidden="true">+</span></summary><div className="contact-explore-reveal"><p>{description}</p></div></details>)}
    </div>
   </div>
+  <button ref={tabRef} type="button" className="contact-drawer-tab" aria-haspopup="dialog"
+   aria-expanded={drawerOpen} aria-controls="contact-project-drawer"
+   onClick={openDrawer} onPointerDown={onTabDown} onPointerUp={onTabUp}
+   onPointerCancel={()=>{dragRef.current=null;}}>
+   <span className="contact-drawer-tab__chevrons" aria-hidden="true"/>
+   {'Start a Project'}
+   <span className="contact-drawer-tab__chevrons" aria-hidden="true"/>
+  </button>
+  <dialog ref={drawerRef} id="contact-project-drawer" className={'contact-drawer'+(drawerClosing?' is-closing':'')}
+   aria-labelledby="contact-form-heading" onCancel={event=>{event.preventDefault();closeDrawer();}}>
+   <div className="contact-drawer__top">
+    <span className="contact-drawer__grip" aria-hidden="true"/>
+    <button type="button" autoFocus className="contact-drawer__close" aria-label="Close project form" onClick={closeDrawer}>×</button>
+   </div>
   <form className="contact-form" onSubmit={submit} aria-busy={sending} aria-labelledby="contact-form-heading">
    <div className="contact-form__intro">
     <div className="contact-form__eyebrow"><span className="contact-form__pulse" aria-hidden="true" /> PROJECT INQUIRY</div>
-    <h3 id="contact-form-heading">Let's make something great.</h3>
+    <h3 id="contact-form-heading">Start a Project</h3>
     <p>Share a little about your idea to get the conversation started.</p>
    </div>
    <div className="contact-field-pair">
@@ -192,9 +239,10 @@ function Contact(){
       : 'Up to three files can be included with your submission.')}
     </p>
    </div>
-   <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Start a Project'} <span aria-hidden="true">↗</span></button>
+   <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Submit Project'} <span aria-hidden="true">↗</span></button>
    <p className="contact-status" role="status">{canContact ? (status || (!endpoint ? 'Opens your email app to complete sending.' : '')) : 'Project inquiries will open once a contact address is available.'}</p>
   </form>
+  </dialog>
  </section>;
 }
 

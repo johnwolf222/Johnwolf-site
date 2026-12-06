@@ -1627,6 +1627,10 @@ test('Contact inquiry is a responsive purple card without changing form delivery
   assert.match(page,/window\.location\.href=\x60mailto:/);
   assert.match(page,/role="status"/);
   assert.match(page,/'Start a Project'/);
+  assert.match(page,/'Submit Project'/);
+  assert.match(page,/dialog\.showModal\(\)/);
+  assert.match(page,/aria-label="Close project form"/);
+  assert.match(page,/onPointerUp=\{onTabUp\}/);
   assert.match(page,/Opens your email app to complete sending\./,
     'fallback mode must explain that email sending is completed in the visitor’s app');
   assert.doesNotMatch(page,/'Continue to Email'|'Open email draft'/,
@@ -1642,8 +1646,10 @@ test('Contact inquiry is a responsive purple card without changing form delivery
   assert.ok(formBlock, 'contact card style must exist');
   assert.doesNotMatch(formBlock,/pointer-events:\s*none/,
     'actual form must remain interactive; pseudo-element may be decorative');
-  assert.doesNotMatch(css,/position:\s*fixed|ScrollTrigger/,
-    'contact card must never pin or intercept normal page scrolling');
+  assert.doesNotMatch(formBlock,/position:\s*fixed|ScrollTrigger/,
+    'contact form itself never pins normal page scrolling');
+  assert.match(css,/#root \.contact-drawer \{[\s\S]*?position: fixed;/);
+  assert.match(css,/#root \.contact-drawer \.contact-submit \{[\s\S]*?background: #fff;/);
 });
 
 
