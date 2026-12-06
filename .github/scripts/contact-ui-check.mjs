@@ -27,7 +27,21 @@ try{
     await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
     await client.detach();
    }else await tab.click();
-   await dialog.waitFor({state:'visible',timeout:3000});await page.waitForTimeout(400);
+   const awaitOpened=async()=>{
+    await dialog.waitFor({state:'visible',timeout:10000});
+    // Wait on the real animation lifecycle, not a wall-clock delay that can
+    // expire before the compositor renders the last frame under software GL.
+    await dialog.evaluate(async el=>{
+     await Promise.all(el.getAnimations().map(animation=>animation.finished));
+    });
+    await page.waitForFunction(()=>{
+     const el=document.getElementById('contact-project-drawer');
+     if(!el?.open)return false;
+     const r=el.getBoundingClientRect();
+     return r.top>=-1&&Math.abs(r.bottom-innerHeight)<=2;
+    },{},{timeout:10000});
+   };
+   await awaitOpened();
    if(await tab.getAttribute('aria-expanded')!=='true')throw Error('Tab open state not announced');
    const m=await dialog.evaluate(el=>{
     const r=node=>{const b=node.getBoundingClientRect();return {left:b.left,right:b.right,top:b.top,bottom:b.bottom,width:b.width,height:b.height}};
@@ -52,12 +66,12 @@ try{
    const sb=await submit.boundingBox();if(!sb||sb.y+sb.height>height+1)throw Error('Submit is not reachable');
    await page.screenshot({path:OUTPUT+'/contact-submit-'+width+'x'+height+'.png'});
    const close=dialog.getByRole('button',{name:'Close project form'});await close.click();
-   await dialog.waitFor({state:'hidden',timeout:3000});
+   await dialog.waitFor({state:'hidden',timeout:10000});
    if(await tab.getAttribute('aria-expanded')!=='false')throw Error('Collapse state not announced');
-   await tab.click();await dialog.waitFor({state:'visible'});
+   await tab.click();await awaitOpened();
    if(await form.locator('[name=name]').inputValue()!=='Layout test'||await form.locator('.contact-files__selected li').count()!==2)throw Error('Draft lost on collapse');
-   await page.waitForTimeout(400);await page.screenshot({path:OUTPUT+'/contact-expanded-'+width+'x'+height+'.png'});
-   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden',timeout:3000});
+   await page.screenshot({path:OUTPUT+'/contact-expanded-'+width+'x'+height+'.png'});
+   await page.keyboard.press('Escape');await dialog.waitFor({state:'hidden',timeout:10000});
    if(await tab.getAttribute('aria-expanded')!=='false')throw Error('Escape did not collapse');
    if(errors.length)throw Error('Page errors '+JSON.stringify(errors));
    console.log('CONTACT DRAWER PASS',JSON.stringify({width,height,opening:mobile?'touch swipe':'click',collapsed:true,reopened:true,fieldsPreserved:true,submitReachable:true,errors}));
