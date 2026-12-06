@@ -1,10 +1,13 @@
 name: Verify responsive Tools wheel and touch rotation
 on:
   push:
-    branches: [feat/tools-responsive-wheel-dec04, feat/tools-mobile-centered-loop-dec04, feat/tools-mobile-horizon-dec06, feat/tools-horizon-balanced-spacing-dec06]
+    branches: [feat/tools-responsive-wheel-dec04, feat/tools-mobile-centered-loop-dec04, feat/tools-mobile-horizon-dec06, feat/tools-horizon-balanced-spacing-dec06, feat/contact-cross-platform-dec06]
     paths:
       - '.github/workflows/tools-wheel-ui-check.yml'
       - '.github/scripts/tools-wheel-ui-check.mjs'
+      - 'src/ContactCard.css'
+      - 'src/main.jsx'
+      - '.github/scripts/contact-ui-check.mjs'
       - 'src/ProjectsSequence.jsx'
       - 'src/AboutHandoffMotion.js'
       - 'src/ChoiceOfTools.jsx'
@@ -42,6 +45,8 @@ jobs:
           exit 1
       - name: Test right-side and bottom-center wheels with real pointer inputs
         run: node .github/scripts/tools-wheel-ui-check.mjs
+      - name: Verify cross-platform Contact layout and non-submitting interactions
+        run: node .github/scripts/contact-ui-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

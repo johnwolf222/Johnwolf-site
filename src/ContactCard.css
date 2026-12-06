@@ -284,3 +284,134 @@
 @media (prefers-reduced-motion: reduce) {
   #root .contact-files__dropzone, #root .contact-files__browse { transition: none; }
 }
+
+
+/* Contact finale — responsive editorial hierarchy and shared purple accents.
+   Scope all layout changes to Contact; the approved Tools panel is untouched. */
+#root .contact-section {
+  width: 100%;
+  max-width: 1560px;
+  margin-inline: auto;
+  padding: clamp(96px, 10svh, 140px) clamp(24px, 6vw, 100px) clamp(64px, 8svh, 100px);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.08fr);
+  align-items: start;
+  align-content: center;
+  column-gap: clamp(40px, 6vw, 96px);
+  row-gap: clamp(28px, 4vw, 48px);
+}
+#root .contact-copy {
+  min-width: 0;
+  padding-top: clamp(14px, 3vw, 44px);
+}
+#root .contact-copy .kicker {
+  display: block;
+  color: #8750f1;
+  font-size: 11px;
+  line-height: 1.45;
+  font-weight: 750;
+  letter-spacing: .16em;
+}
+#root .contact-copy h2 {
+  font: 650 clamp(46px, 5.25vw, 80px)/1.06 'DM Sans', Arial, sans-serif;
+  letter-spacing: -.065em;
+  margin: 22px 0 22px;
+  text-wrap: balance;
+}
+#root .contact-copy h2 i {
+  color: #8750f1;
+  font-family: inherit;
+  font-weight: inherit;
+  font-style: normal;
+}
+#root .contact-copy > p {
+  max-width: 440px;
+  margin: 0;
+  color: #41394a;
+  font-size: clamp(15px, 1.3vw, 18px);
+  line-height: 1.65;
+  text-wrap: pretty;
+}
+#root .contact-explore {
+  margin-top: clamp(28px, 4vw, 52px);
+  max-width: 440px;
+  border-top: 1px solid rgba(135,80,241,.24);
+}
+#root .contact-explore-option {
+  border: 0;
+  border-bottom: 1px solid rgba(135,80,241,.24);
+}
+#root .contact-explore-option summary {
+  min-height: 58px;
+  padding: 9px 0;
+  gap: 16px;
+  color: #221b29;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+}
+#root .contact-explore-option summary span {
+  display: grid;
+  place-items: center;
+  flex: 0 0 36px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid rgba(135,80,241,.22);
+  border-radius: 50%;
+  background: rgba(255,255,255,.64);
+  color: #8750f1;
+  font-size: 22px;
+  line-height: 1;
+}
+#root .contact-explore-option summary:hover span,
+#root .contact-explore-option[open] summary span {
+  background: rgba(135,80,241,.10);
+}
+#root .contact-explore-reveal p {
+  color: #52485b;
+  font-size: 14px;
+  line-height: 1.6;
+  padding-bottom: 20px;
+}
+#root .contact-form { box-shadow: 0 24px 72px rgba(69,33,114,.08), 0 5px 15px rgba(69,33,114,.035); }
+#root .contact-form__intro { gap: 8px; padding-bottom: 10px; }
+#root .contact-form__intro h3 { text-wrap: balance; }
+#root .contact-form label { min-width: 0; font-size: 13px; }
+#root .contact-field-pair { grid-template-columns: repeat(2, minmax(0,1fr)); }
+#root .contact-form input:not([type="file"]),
+#root .contact-form select { min-height: 49px; }
+#root .contact-form input::placeholder,
+#root .contact-form textarea::placeholder { color: #716879; }
+#root .contact-files__browse { min-height: 44px; }
+#root .contact-files__selected button { flex-basis: 44px; width: 44px; height: 44px; }
+#root .contact-status { overflow-wrap: anywhere; }
+@media (max-width: 960px) {
+  #root .contact-section {
+    grid-template-columns: minmax(0,1fr);
+    width: 100%;
+    padding-inline: clamp(24px, 7vw, 70px);
+    align-content: start;
+  }
+  #root .contact-copy,
+  #root .contact-form { width: 100%; max-width: 680px; margin-inline: auto; }
+  #root .contact-copy { padding-top: 0; }
+  #root .contact-copy h2 { font-size: clamp(42px, 6.9vw, 65px); }
+  #root .contact-copy > p, #root .contact-explore { max-width: none; }
+}
+@media (max-width: 720px) {
+  #root .contact-section {
+    padding: 94px clamp(18px, 5vw, 32px) 54px;
+    row-gap: 30px;
+  }
+  #root .contact-copy h2 { font-size: clamp(36px, 9.4vw, 55px); margin: 16px 0; }
+  #root .contact-copy > p { font-size: 15px; }
+  #root .contact-explore { margin-top: 24px; }
+  #root .contact-explore-option summary { min-height: 56px; }
+  #root .contact-form { padding: clamp(18px, 5vw, 28px); gap: 19px; }
+  #root .contact-form::before { left: clamp(18px, 5vw, 28px); right: clamp(18px, 5vw, 28px); }
+  #root .contact-form__intro { padding-bottom: 4px; }
+  #root .contact-form__intro h3 { font-size: clamp(25px, 6vw, 32px); }
+  #root .contact-field-pair { grid-template-columns: minmax(0,1fr); gap: 19px; }
+  #root .contact-files__dropzone { min-height: 0; padding: 13px; }
+  #root .contact-files__prompt span { overflow-wrap: anywhere; }
+  #root .contact-submit { min-height: 56px; padding-left: 15px; }
+}
