@@ -1,7 +1,7 @@
 name: Production and candidate visitor qualification
 on:
   push:
-    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07]
+    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07, qa/mobile-first-paint-dec07]
     paths:
       - '.github/workflows/production-qualification.yml'
       - 'src/**'
