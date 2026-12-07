@@ -102,7 +102,12 @@ jobs:
                   const label=await dialog.getAttribute('aria-label');
                   assert.ok(label?.includes('case study'),'reader label');
                   await page.screenshot({path:out+name+'-case-'+i+'.png',timeout:15000});
-                  await dialog.locator('.jw-case-library-toggle').click({timeout:15000});
+                  try {
+                    await dialog.locator('.jw-case-library-toggle').click({timeout:15000});
+                  } catch(error) {
+                    await page.screenshot({path:out+name+'-library-timeout-'+i+'.png',timeout:10000}).catch(()=>{});
+                    throw error;
+                  }
                   await tiles.first().waitFor({state:'visible',timeout:15000});
                 }
                 await dialog.getByRole('button',{name:'Close case study'}).click();
@@ -110,6 +115,9 @@ jobs:
                 return {readers:data.studies.length};
               });
               await record(name+' Contact form (no submission)',async()=>{
+                // Isolate contact qualification from any previous reader failure.
+                await page.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+                await page.locator('#home').waitFor({state:'attached',timeout:30000});
                 await page.locator('.header a[href="#contact"]').click({timeout:15000});
                 const tab=page.locator('#contact').getByRole('button',{name:'Start a Project',exact:true});
                 await tab.click({timeout:15000});
