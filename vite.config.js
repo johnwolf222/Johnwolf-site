@@ -33,11 +33,27 @@ function ensureApprovedModel(){
   }
   console.warn('[about] Original approved 3D head missing. Set JOHN_WOLF_APPROVED_HEAD or copy web/public/head-interactive.glb from the original repository.');
 }
+function qualifiedDelivery(){
+  const manifestFile=join(root,'public/about/qualified-delivery.json');
+  if(!existsSync(manifestFile))return {head:null,riches:null};
+  const m=JSON.parse(readFileSync(manifestFile,'utf8'));
+  const hash=file=>createHash('sha256').update(readFileSync(join(root,'public',file))).digest('hex');
+  if(m.head.sourceSha256!=='ff224134d9e690c946e2121a5187588f6fe0dff5e2daa379f18de29889fa7c2f'||
+     m.head.derivedSha256!=='64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06'||
+     hash('about/head-interactive.glb')!==m.head.sourceSha256||
+     hash('about/head-qualified-64641f9d.glb')!==m.head.derivedSha256||
+     hash('brands/riches-approved-vertical.png')!==m.riches.sourceSha256||
+     hash('brands/riches-qualified.webp')!==m.riches.derivedSha256||
+     !m.riches.exactPixelsAndMetadata)throw new Error('Qualified delivery integrity verification failed');
+  console.info('[delivery] Verified original and derived asset hashes.');
+  return {head:'/about/head-qualified-64641f9d.glb',riches:'/brands/riches-qualified.webp'};
+}
 export default defineConfig(()=>{
   ensureApprovedModel();
+  const delivery=qualifiedDelivery();
   const transport=prepareHeadTransport(root);
   return {
-    define:{__JW_HEAD_TRANSPORT__:JSON.stringify(transport)},
+    define:{__JW_HEAD_TRANSPORT__:JSON.stringify(transport),__JW_QUALIFIED_HEAD__:JSON.stringify(delivery.head),__JW_QUALIFIED_RICHES__:JSON.stringify(delivery.riches)},
     build:{rollupOptions:{input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
   };
 });
