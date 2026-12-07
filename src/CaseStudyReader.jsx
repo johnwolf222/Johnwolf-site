@@ -170,20 +170,27 @@ export default function CaseStudyReader({selectedProject,onClose}){
   const scroll=scrollRef.current;
   let frame=0,lastY=scroll.scrollTop,lastTime=performance.now(),stretch=0;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // The images are mounted once per active study. Cache that set, and
+  // batch layout reads before writes so the same visual stretch does not
+  // repeatedly query the tree or force layout between individual images.
+  const images=Array.from(scroll.querySelectorAll('.jw-case-image img,.jw-case-grid img'));
   const render=time=>{
    frame=0;
    const dt=Math.max(1,Math.min(50,time-lastTime));
-   const delta=Math.abs(scroll.scrollTop-lastY);
+   const currentY=scroll.scrollTop;
+   const delta=Math.abs(currentY-lastY);
    const target=reduce?0:.06*(1-Math.exp(-delta/dt/2.3));
    stretch+=(target-stretch)*(target>stretch?.22:.14);
-   scroll.querySelectorAll('.jw-case-image img,.jw-case-grid img').forEach(img=>{
-    if(Math.abs(stretch)>.0007)img.style.transform='scaleY('+(1+Math.min(stretch,24/Math.max(120,img.height)))+')';
-    else img.style.removeProperty('transform');
-   });
-   lastY=scroll.scrollTop;lastTime=time;
+   if(Math.abs(stretch)>.0007){
+    const transforms=images.map(img=>'scaleY('+(1+Math.min(stretch,24/Math.max(120,img.height)))+')');
+    images.forEach((img,i)=>{if(img.style.transform!==transforms[i])img.style.transform=transforms[i];});
+   }else{
+    images.forEach(img=>{if(img.style.transform)img.style.removeProperty('transform');});
+   }
+   lastY=currentY;lastTime=time;
    if(stretch>.0006)frame=requestAnimationFrame(render);
   };
-  const schedule=()=>{if(!frame)frame=requestAnimationFrame(render)};
+  const schedule=()=>{if(!frame&&!reduce)frame=requestAnimationFrame(render)};
   scroll.addEventListener('scroll',schedule,{passive:true});
   const onDown=e=>{
    // Native touch/pencil gestures must never compete with scripted scrolling.
