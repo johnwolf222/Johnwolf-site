@@ -9,7 +9,9 @@ permissions:
 jobs:
   asset-lab:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -71,6 +73,50 @@ jobs:
         run: |
           npm ci --ignore-scripts --no-audit --no-fund
           node scripts/lab-pack-head.mjs
+      - name: Stage only verified delivery assets and run existing build gates
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json,hashlib,shutil
+          def sha(path): return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+          lab=Path('asset-lab')
+          pack=json.loads((lab/'packed-head.json').read_text())
+          report=json.loads((lab/'report.json').read_text())
+          head=lab/'head-delivery.glb'
+          riches=lab/'riches-gallery.webp'
+          original_head=Path('public/about/head-interactive.glb')
+          original_riches=Path('public/brands/riches-approved-vertical.png')
+          assert sha(original_head)==pack['sourceSha256']=='ff224134d9e690c946e2121a5187588f6fe0dff5e2daa379f18de29889fa7c2f'
+          assert sha(head)==pack['derivedSha256']=='64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06'
+          assert all(v.get('exact') for v in pack['geometryViews'] if v['kind']!='texture')
+          texture=next(x for x in report['images'] if x['name']=='head-texture-0')
+          gallery=next(x for x in report['images'] if x['name']=='riches-gallery')
+          assert texture['exactPixelsAndMetadata'] and gallery['exactPixelsAndMetadata']
+          assert head.stat().st_size==13556864
+          assert riches.stat().st_size==1073522
+          shutil.copyfile(head,'public/about/head-qualified-64641f9d.glb')
+          shutil.copyfile(riches,'public/brands/riches-qualified.webp')
+          manifest={'head':pack,'headTexture':texture,'riches':{**gallery,'sourceSha256':sha(original_riches),'derivedSha256':sha(riches)},'qualification':'geometry buffers byte-identical; decoded RGBA and retained ICC/EXIF exact'}
+          Path('public/about/qualified-delivery.json').write_text(json.dumps(manifest,indent=2)+'\n')
+          print('DELIVERY_INTEGRITY',json.dumps(manifest))
+          PY
+          npm run build
+      - name: Preserve qualified binary assets in isolated GitHub branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/qa/asset-delivery-lab-dec07'
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- public/about/head-qualified-64641f9d.glb public/about/qualified-delivery.json public/brands/riches-qualified.webp
+          git diff --cached --stat
+          if git diff --cached --quiet; then
+            echo 'Qualified asset commit already present'
+          else
+            git commit -m "Preserve integrity-verified lossless delivery assets [skip ci vercel]"
+            git push origin HEAD:refs/heads/qa/asset-delivery-lab-dec07
+          fi
+          echo "DELIVERY_COMMIT $(git rev-parse HEAD)"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
