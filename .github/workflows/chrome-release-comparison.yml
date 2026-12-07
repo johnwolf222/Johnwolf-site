@@ -1,0 +1,98 @@
+name: Chrome release comparison against current production
+on:
+  push:
+    branches: [qa/chrome-release-gate-dec07]
+    paths: ['.github/workflows/chrome-release-comparison.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build exact current production and qualified candidate
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/jwv-base" edb2446ca7a779305529b1abf729989c808e651e
+          git worktree add --detach "$RUNNER_TEMP/jwv-candidate" bfc48d6fa164cbf06cc548ca6908d019165844ba
+          (cd "$RUNNER_TEMP/jwv-base" && npm ci && npm run build)
+          (cd "$RUNNER_TEMP/jwv-candidate" && npm ci && npm run build)
+          mkdir -p device-evidence
+          (cd "$RUNNER_TEMP/jwv-base" && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5174 --strictPort) >/tmp/base.log 2>&1 &
+          (cd "$RUNNER_TEMP/jwv-candidate" && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort) >/tmp/candidate.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null && curl -fsS http://127.0.0.1:5174/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install isolated Chrome tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-device" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/jwv-device/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Two matched directly throttled Chrome pairs
+        run: |
+          cat > "$RUNNER_TEMP/jwv-device/check.mjs" <<'JS'
+          import {chromium} from 'playwright';
+          import {writeFile} from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+          const results={baseline:[],candidate:[]};
+          try{
+            for(let i=0;i<2;i++){
+              const modes=i%2===0?['baseline','candidate']:['candidate','baseline'];
+              for(const mode of modes){
+                const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+                const page=await context.newPage();
+                try{
+                  const cdp=await context.newCDPSession(page);
+                  await cdp.send('Network.enable');
+                  await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+                  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1600000/8,uploadThroughput:750000/8,connectionType:'cellular3g'});
+                  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+                  await page.addInitScript(()=>{
+                    const e=window.__directStartup={lcp:[],ready:null};
+                    new PerformanceObserver(list=>{
+                      for(const p of list.getEntries())e.lcp.push({time:p.startTime,size:p.size,tag:p.element?.tagName,cls:p.element?.getAttribute('class')});
+                    }).observe({type:'largest-contentful-paint',buffered:true});
+                    const scan=()=>{
+                      if(e.ready==null&&document.querySelector('.jw-new-home__head-canvas.is-ready')){
+                        e.ready=performance.now();
+                      }
+                    };
+                    new MutationObserver(scan).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+                  });
+                  await page.goto('http://127.0.0.1:'+(mode==='baseline'?5174:5173)+'/',{waitUntil:'domcontentloaded',timeout:180000});
+                  await page.waitForFunction(()=>window.__directStartup.ready!=null,null,{timeout:180000});
+                  await page.waitForTimeout(1000);
+                  const r=await page.evaluate(()=>({nativeLcp:window.__directStartup.lcp.at(-1)?.time??null,ready:window.__directStartup.ready,lcpEntries:window.__directStartup.lcp,firstContentfulPaint:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,headCount:document.querySelectorAll('.jw-continuous-head').length,resources:performance.getEntriesByType('resource').filter(r=>/head.*(glb|webp|svg)/.test(r.name)).map(r=>({url:r.name,bytes:r.transferSize,start:r.startTime,end:r.responseEnd}))}));
+                  assert.equal(r.headCount,1);
+                  assert.ok(Number.isFinite(r.nativeLcp)&&Number.isFinite(r.ready)&&Number.isFinite(r.firstContentfulPaint));
+                  results[mode].push(r);
+                  console.log('DIRECT_MOBILE',mode,i+1,JSON.stringify(r));
+                  await page.screenshot({path:'device-evidence/'+mode+'-'+i+'.png',timeout:30000});
+                  await writeFile('device-evidence/direct-results.json',JSON.stringify(results,null,2));
+                }finally{await context.close();}
+              }
+            }
+            const median=(list,k)=>list.map(r=>r[k]).sort((a,b)=>a-b).reduce((a,b)=>a+b,0)/list.length;
+            const summary=Object.fromEntries(['baseline','candidate'].map(m=>[m,Object.fromEntries(['nativeLcp','ready','firstContentfulPaint'].map(k=>[k,median(results[m],k)]))]));
+            console.log('CHROME_RELEASE_COMPARISON',JSON.stringify(summary));
+            const gains={ready:1-summary.candidate.ready/summary.baseline.ready,nativeLcp:1-summary.candidate.nativeLcp/summary.baseline.nativeLcp,fcp:1-summary.candidate.firstContentfulPaint/summary.baseline.firstContentfulPaint};
+            console.log('CHROME_RELEASE_GATE',JSON.stringify({gains,pass:gains.ready>=.05&&gains.nativeLcp>=-.05&&gains.fcp>=-.05,absoluteLcpGoal:summary.candidate.nativeLcp<=2500,limitation:'Two observations per build; software GPU; controlled slow mobile connection, not field data'}));
+            await writeFile('device-evidence/direct-summary.json',JSON.stringify(summary,null,2));
+          }finally{await browser.close();}
+          JS
+          node "$RUNNER_TEMP/jwv-device/check.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: chrome-release-comparison
+          path: device-evidence/
+          retention-days: 7
