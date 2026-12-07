@@ -8,7 +8,7 @@ assert.ok(username&&key,'Configure provider credentials securely, never commit t
 const tunnel=process.env.BROWSERSTACK_LOCAL_IDENTIFIER;
 assert.ok(tunnel,'Start a private BrowserStack Local tunnel first');
 const matrix=JSON.parse(process.env.JWV_DEVICE_MATRIX||'[]');
-assert.ok(matrix.length>=2&&matrix.some(d=>d.browserName==='safari')&&matrix.some(d=>d.browserName==='chrome'),'Select exact available iPhone Safari and Android Chrome configurations');
+assert.ok(matrix.length>=2&&matrix.length<=4&&matrix.some(d=>d.browserName==='safari')&&matrix.some(d=>d.browserName==='chrome'),'Select exact available iPhone Safari and Android Chrome configurations');
 for(const d of matrix)assert.ok(d.deviceName&&d.osVersion&&['safari','chrome'].includes(d.browserName));
 const count=Number(process.env.JWV_PAIR_COUNT||5);
 assert.ok(Number.isInteger(count)&&count>=1&&count<=10);
@@ -55,6 +55,9 @@ async function session(device,mode,i){
    assert.equal(evidence.startup.ready,true);
    assert.equal(evidence.startup.headCount,1);
    assert.ok(Number.isFinite(evidence.startup.timing?.ready),'Missing pre-navigation timing instrumentation');
+   assert.equal(evidence.startup.timing.contextLosses,0,'WebGL context lost during startup');
+   const model=evidence.startup.resources.find(r=>/\.glb(?:\?|$)/.test(r.name));
+   assert.ok(model?.bytes>0,'Cold model transfer not evidenced; cached or unavailable timing');
    await writeFile(file+'.png',Buffer.from(await cmd('/screenshot'),'base64'));
    // Diagnostic executed only AFTER startup timings and screenshot collection.
    evidence.gpu=await cmd('/execute/async','POST',{script:'const done=arguments[arguments.length-1]; if(!window.__jwvDeviceQA?.probe){done({pass:false,error:"missing GPU probe"});return;} window.__jwvDeviceQA.probe().then(done,e=>done({pass:false,error:String(e)}));',args:[]});
@@ -79,9 +82,9 @@ async function session(device,mode,i){
  return !evidence.error&&!evidence.providerError&&!evidence.cleanupFailed;
 }
 let passed=true;
-for(const device of matrix)for(let i=0;i<count;i++){
+qualification: for(const device of matrix)for(let i=0;i<count;i++){
  const order=i%2?['candidate','baseline']:['baseline','candidate'];
- for(const mode of order){if(!await session(device,mode,i)){passed=false;break;}}
+ for(const mode of order){if(!await session(device,mode,i)){passed=false;break qualification;}}
  if(!passed)break;
 }
 const median=values=>{const a=[...values].sort((a,b)=>a-b),mid=Math.floor(a.length/2);return a.length%2?a[mid]:(a[mid-1]+a[mid])/2;};
