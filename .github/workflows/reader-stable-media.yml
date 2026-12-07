@@ -1,0 +1,45 @@
+name: Stable case-study media dimensions
+on:
+  push:
+    branches: [qa/reader-stable-media-dec07]
+    paths: ['.github/workflows/reader-stable-media.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Restore verified original artwork and video assets
+        run: |
+          node scripts/restore-approved-project-cards.mjs
+          node scripts/restore-brewty-media.mjs
+          node scripts/restore-case-study-covers.mjs
+          python -m pip install --disable-pip-version-check Pillow==11.3.0
+          command -v ffprobe || (sudo apt-get update && sudo apt-get install -y ffmpeg)
+      - name: Measure intrinsic dimensions and preserve manifest
+        run: |
+          set -euo pipefail
+          python scripts/generate-case-media-dimensions.py
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add -- src/content/case-study-media-dimensions.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Record source-verified dimensions for stable case-study media [skip ci vercel]"
+            git push origin HEAD:refs/heads/qa/reader-stable-media-dec07
+          fi
+          echo "DIMENSIONS_COMMIT $(git rev-parse HEAD)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: case-study-dimensions
+          path: src/content/case-study-media-dimensions.json
+          retention-days: 7
