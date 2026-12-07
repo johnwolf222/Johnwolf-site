@@ -12,7 +12,7 @@ concurrency:
 jobs:
   real-mobile:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 28
     steps:
       - uses: actions/checkout@v4
         with:
@@ -47,6 +47,7 @@ jobs:
           with urllib.request.urlopen(req,timeout=20) as response: p=json.load(response)
           assert p.get('automate_plan')=='Free', 'Only free plan permitted for this smoke test'
           assert int(p.get('parallel_sessions_running',1))==0, 'Other sessions active; stop'
+          assert int(p.get('queued_sessions',1))==0, 'Other sessions queued; stop'
           print('FREE_PLAN_PREFLIGHT_PASS')
           PY
       - name: Start private BrowserStack tunnel
@@ -57,7 +58,7 @@ jobs:
           local-testing: start
           local-identifier: random
       - name: Execute one real-device pair per platform
-        timeout-minutes: 12
+        timeout-minutes: 20
         env:
           BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
           BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
