@@ -1,0 +1,76 @@
+{
+  "head": {
+    "sourceSha256": "ff224134d9e690c946e2121a5187588f6fe0dff5e2daa379f18de29889fa7c2f",
+    "derivedSha256": "64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06",
+    "sourceBytes": 20022596,
+    "derivedBytes": 13556864,
+    "gzipBytes": 13203269,
+    "geometryViews": [
+      {
+        "view": 0,
+        "kind": "ATTRIBUTES",
+        "before": 1834380,
+        "after": 1214685,
+        "exact": true
+      },
+      {
+        "view": 1,
+        "kind": "ATTRIBUTES",
+        "before": 1834380,
+        "after": 1512501,
+        "exact": true
+      },
+      {
+        "view": 2,
+        "kind": "ATTRIBUTES",
+        "before": 1222920,
+        "after": 733609,
+        "exact": true
+      },
+      {
+        "view": 3,
+        "kind": "INDICES",
+        "before": 2757024,
+        "after": 735578,
+        "exact": true
+      },
+      {
+        "view": 4,
+        "kind": "texture",
+        "before": 12372278,
+        "after": 9357996
+      }
+    ],
+    "extensions": [
+      "EXT_texture_webp",
+      "EXT_meshopt_compression"
+    ]
+  },
+  "headTexture": {
+    "name": "head-texture-0",
+    "format": "PNG",
+    "dimensions": [
+      4096,
+      4096
+    ],
+    "originalBytes": 12372278,
+    "losslessWebpBytes": 9357996,
+    "exactPixelsAndMetadata": true,
+    "savedBytes": 3014282
+  },
+  "riches": {
+    "name": "riches-gallery",
+    "format": "PNG",
+    "dimensions": [
+      1087,
+      1446
+    ],
+    "originalBytes": 1978081,
+    "losslessWebpBytes": 1073522,
+    "exactPixelsAndMetadata": true,
+    "savedBytes": 904559,
+    "sourceSha256": "ef7fba0344921eb42398999331575a373c81ac2deaea4784c940a452700f2658",
+    "derivedSha256": "01ac40bfed5abce5ebb5d3f01f543eea01809d70215a8651edd6b03309e0c7d0"
+  },
+  "qualification": "geometry buffers byte-identical; decoded RGBA and retained ICC/EXIF exact"
+}
