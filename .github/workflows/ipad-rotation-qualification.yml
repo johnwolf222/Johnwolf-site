@@ -1,4 +1,4 @@
-name: iPad orientation and approved release regression
+name: iPad orientation and approved release regression — strict layout checks
 on:
   push:
     branches: [qa/ipad-rotation-dec07]
