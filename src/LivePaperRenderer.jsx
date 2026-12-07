@@ -9,6 +9,9 @@ const FOCAL = 1350;
 const imageFor = index => index === 8 ? '/brands/riches-approved-vertical.png' : '/new-homepage/approved-cards/' +
   String(index + 1).padStart(2, '0') + (index >= 13 ? '.avif' : '.webp');
 
+const deliveryArtwork = path => path === '/brands/riches-approved-vertical.png' &&
+  typeof __JW_QUALIFIED_RICHES__ === 'string' ? __JW_QUALIFIED_RICHES__ : path;
+
 const VERTEX = `
   varying vec2 vUv;
   varying float vLight;
@@ -649,7 +652,9 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
     resize();
     window.addEventListener('resize', resize, { passive: true });
     const texturePromises = items.map(item => new Promise(resolve => {
-      loader.load(imageFor(item.index), texture => {
+      const original=imageFor(item.index);
+      const preferred=deliveryArtwork(original);
+      const onLoad=texture => {
         if (disposed) { texture.dispose(); resolve(false); return; }
         // Approved Hole 01: Card aspect = Natural. Normalize each sheet
         // inside a square bounding size without ever stretching its artwork.
@@ -667,7 +672,11 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         item.mapReady = true;
         textures.push(texture);
         resolve(true);
-      }, undefined, () => resolve(false));
+      };
+      loader.load(preferred,onLoad,undefined,()=>{
+        if(disposed||preferred===original){resolve(false);return;}
+        loader.load(original,onLoad,undefined,()=>resolve(false));
+      });
     }));
     const maskPromise = new Promise(resolve => {
       loader.load(HEAD_SILHOUETTE_MASK, texture => {
