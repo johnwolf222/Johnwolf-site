@@ -369,3 +369,47 @@
   .jw-about-experience *::after { transition: none !important; animation: none !important; }
 }
 
+
+/* Touch tablets keep the same native, alternating reading columns in both
+   orientations. No canvas text is clipped by the centered head artboard. */
+@media (min-width: 701px) and (max-width: 1366px) and (any-pointer: coarse) {
+  .jw-about-story-messages {
+    position: relative;
+    inset: auto;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    z-index: 15;
+    padding: max(0px, calc(100svh - 135px)) clamp(44px, 6vw, 82px) 0;
+    gap: clamp(32px, 5svh, 76px);
+  }
+  .jw-about-message, .jw-about-message.story-left, .jw-about-message.story-right {
+    position: relative;
+    top: auto !important;
+    left: auto;
+    right: auto;
+    width: 41%;
+    max-width: 480px;
+    min-width: 0;
+    margin: 0;
+    padding: 0;
+    font: 400 clamp(18px, 2vw, 23px)/1.55 'Avenir Next', Inter, Arial, sans-serif;
+    overflow-wrap: break-word;
+    background: transparent;
+    box-shadow: none;
+    border-radius: 0;
+    pointer-events: auto;
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
+  .jw-about-message.story-left { align-self: flex-start; text-align: left; }
+  .jw-about-message.story-right { align-self: flex-end; text-align: right; }
+  .jw-about-experience.jw-about-three-ready .jw-about-message p { opacity: 1; }
+  .jw-about-experience .jw-about-type-stack { padding-inline: clamp(20px, 5vw, 72px); }
+  .jw-about-experience .jw-about-line { max-width: 100%; overflow-wrap: break-word; }
+  .jw-about-mobile-reveal-ready .jw-about-message,
+  .jw-about-mobile-reveal-ready .jw-about-message.is-in-view {
+    opacity: 1; transform: none; transition: none;
+  }
+}
