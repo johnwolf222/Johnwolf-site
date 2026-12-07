@@ -1,4 +1,5 @@
 import {defineConfig} from 'vite';
+import {criticalMobileShell} from './scripts/critical-mobile-shell.mjs';
 import {resolve, dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {existsSync, mkdirSync, readFileSync, copyFileSync} from 'node:fs';
@@ -55,6 +56,7 @@ export default defineConfig(()=>{
   const delivery=qualifiedDelivery();
   const transport=prepareHeadTransport(root);
   return {
+    plugins:[criticalMobileShell()],
     define:{__JW_HEAD_TRANSPORT__:JSON.stringify(transport),__JW_QUALIFIED_HEAD__:JSON.stringify(delivery.head),__JW_QUALIFIED_RICHES__:JSON.stringify(delivery.riches)},
     build:{rollupOptions:{input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
   };
