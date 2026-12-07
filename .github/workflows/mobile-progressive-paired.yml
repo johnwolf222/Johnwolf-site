@@ -1,0 +1,137 @@
+name: Mobile progressive paired benchmark
+on:
+  push:
+    branches: [qa/mobile-progressive-paired-dec07]
+    paths: ['.github/workflows/mobile-progressive-paired.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: mobile-progressive-paired
+  cancel-in-progress: true
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build pinned baseline and candidate
+        run: |
+          git diff --exit-code 55ebd7404944f4fd119de07743cc9bf956acd885 HEAD -- src public scripts tests package.json package-lock.json vite.config.js index.html
+          git worktree add --detach "$RUNNER_TEMP/jwv-baseline" bfc48d6fa164cbf06cc548ca6908d019165844ba
+          (cd "$RUNNER_TEMP/jwv-baseline" && npm ci && npm run build)
+          npm ci
+          python3 -m venv "$RUNNER_TEMP/jwv-texture"
+          "$RUNNER_TEMP/jwv-texture/bin/pip" install Pillow==11.3.0
+          "$RUNNER_TEMP/jwv-texture/bin/python" scripts/prepare-mobile-progressive-head.py
+          JW_MOBILE_PROGRESSIVE_HEAD=1 npm run build
+          mkdir -p paired-evidence
+          cp public/about/mobile-head-experiment.json paired-evidence/
+          (cd "$RUNNER_TEMP/jwv-baseline" && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5174 --strictPort) > "$RUNNER_TEMP/baseline.log" 2>&1 &
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort > "$RUNNER_TEMP/candidate.log" 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null && curl -fsS http://127.0.0.1:5174/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install pinned measurement tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-paired" --no-audit --no-fund playwright@1.55.0 lighthouse@12.6.0
+          "$RUNNER_TEMP/jwv-paired/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Five interleaved cold-cache Lighthouse pairs
+        run: |
+          export CHROME_PATH="$(node -e "console.log(require(process.env.RUNNER_TEMP+'/jwv-paired/node_modules/playwright').chromium.executablePath())")"
+          for i in $(seq 1 5); do
+            if [ $((i % 2)) = 1 ]; then order="baseline candidate"; else order="candidate baseline"; fi
+            for mode in $order; do
+              port=5173
+              if [ "$mode" = baseline ]; then port=5174; fi
+              "$RUNNER_TEMP/jwv-paired/node_modules/.bin/lighthouse" "http://127.0.0.1:$port/" --only-categories=performance,accessibility --output=json --output-path="paired-evidence/$mode-$i.json" --chrome-flags="--headless --no-sandbox --disable-dev-shm-usage --use-gl=angle --use-angle=swiftshader" --quiet
+            done
+          done
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import assert from 'node:assert/strict';
+          const measures=['first-contentful-paint','largest-contentful-paint','total-blocking-time','cumulative-layout-shift','total-byte-weight'];
+          const summary={};
+          for(const mode of ['baseline','candidate']){
+            const runs=Array.from({length:5},(_,i)=>{
+              const r=JSON.parse(readFileSync('paired-evidence/'+mode+'-'+(i+1)+'.json'));
+              assert.ok(!r.runtimeError,JSON.stringify(r.runtimeError));
+              const metrics=Object.fromEntries(measures.map(k=>[k,r.audits[k].numericValue]));
+              const scores={performance:r.categories.performance.score,accessibility:r.categories.accessibility.score};
+              assert.ok(Object.values({...metrics,...scores}).every(Number.isFinite));
+              return {...metrics,...scores};
+            });
+            const stats=Object.fromEntries(Object.keys(runs[0]).map(k=>{
+              const sorted=runs.map(r=>r[k]).sort((a,b)=>a-b);
+              return [k,{median:sorted[2],min:sorted[0],max:sorted[4]}];
+            }));
+            summary[mode]={runs,stats};
+          }
+          summary.lcpImprovement=1-summary.candidate.stats['largest-contentful-paint'].median/summary.baseline.stats['largest-contentful-paint'].median;
+          summary.targets={mobileLcpMs:2500,performance:.9,accessibility:1};
+          console.log('PAIRED_LAB',JSON.stringify(summary));
+          writeFileSync('paired-evidence/summary.json',JSON.stringify(summary,null,2));
+          JS
+      - name: Actual constrained interactive and full texture timing
+        run: |
+          cat > "$RUNNER_TEMP/jwv-paired/interactive.mjs" <<'JS'
+          import {chromium} from 'playwright';
+          import {writeFile} from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+          const results={};
+          try{
+            for(const [mode,port] of [['baseline',5174],['candidate',5173]]){
+              const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,isMobile:true,hasTouch:true,reducedMotion:'no-preference'});
+              const page=await context.newPage();
+              try{
+                const cdp=await context.newCDPSession(page);
+                await cdp.send('Network.enable');
+                await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+                await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1600000/8,uploadThroughput:750000/8,connectionType:'cellular3g'});
+                await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+                await page.addInitScript(()=>{
+                  window.__headTimes={};
+                  const scan=()=>{
+                    const stage=document.querySelector('.jw-new-home__head-stage');
+                    const canvas=stage?.querySelector('.jw-new-home__head-canvas');
+                    if(canvas?.classList.contains('is-ready')&&window.__headTimes.interactive==null)window.__headTimes.interactive=performance.now();
+                    if(stage?.dataset.mobileTexture==='full'&&window.__headTimes.full==null)window.__headTimes.full=performance.now();
+                  };
+                  new MutationObserver(scan).observe(document,{subtree:true,attributes:true,childList:true,attributeFilter:['class','data-mobile-texture']});
+                });
+                await page.goto('http://127.0.0.1:'+port+'/',{waitUntil:'domcontentloaded',timeout:180000});
+                await page.waitForFunction(()=>window.__headTimes.interactive!=null,null,{timeout:180000});
+                if(mode==='candidate')await page.waitForFunction(()=>window.__headTimes.full!=null,null,{timeout:180000});
+                const data=await page.evaluate(()=>({
+                  interactive:window.__headTimes.interactive,
+                  full:window.__headTimes.full??window.__headTimes.interactive,
+                  headCount:document.querySelectorAll('.jw-continuous-head').length,
+                  textureState:document.querySelector('.jw-new-home__head-stage')?.dataset.mobileTexture??'baseline',
+                  resourceEntries:performance.getEntriesByType('resource').filter(r=>/head.*(glb|webp)/.test(r.name)).map(r=>({name:r.name,start:r.startTime,end:r.responseEnd,bytes:r.transferSize}))
+                }));
+                assert.equal(data.headCount,1);
+                if(mode==='candidate')assert.equal(data.textureState,'full');
+                assert.ok(data.full>=data.interactive);
+                results[mode]=data;
+                console.log('CONSTRAINED_HEAD',mode,JSON.stringify(data));
+                await page.screenshot({path:'paired-evidence/'+mode+'-full.png',timeout:30000});
+              }finally{await context.close();}
+            }
+          }finally{await browser.close();await writeFile('paired-evidence/interactive.json',JSON.stringify(results,null,2));}
+          JS
+          node "$RUNNER_TEMP/jwv-paired/interactive.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-progressive-paired-evidence
+          path: paired-evidence/
+          retention-days: 7
