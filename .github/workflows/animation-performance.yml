@@ -1,7 +1,7 @@
 name: Animation and performance qualification
 on:
   push:
-    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07]
+    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07, qa/mobile-progressive-head-dec07]
     paths:
       - '.github/workflows/animation-performance.yml'
       - 'src/**'
@@ -30,6 +30,12 @@ jobs:
       - name: Build exact candidate
         run: |
           npm ci
+          if [ "$GITHUB_REF_NAME" = "qa/mobile-progressive-head-dec07" ]; then
+            python3 -m venv "$RUNNER_TEMP/jwv-texture"
+            "$RUNNER_TEMP/jwv-texture/bin/pip" install Pillow==11.3.0
+            "$RUNNER_TEMP/jwv-texture/bin/python" scripts/prepare-mobile-progressive-head.py
+            export JW_MOBILE_PROGRESSIVE_HEAD=1
+          fi
           npm run build
           ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort > /tmp/jwv-motion-vite.log 2>&1 &
           for i in $(seq 1 45); do
@@ -109,6 +115,15 @@ jobs:
                 start=await capture('home');await page.waitForTimeout(900);const next=await pose();
                 assert.equal(start.headCount,1,'persistent head count');assert.equal(start.cardCount,21,'paper count');
                 assert.ok(start.headReady||start.headFallback,'no head or fallback');
+                if (mobile && process.env.GITHUB_REF_NAME === 'qa/mobile-progressive-head-dec07') {
+                  assert.ok(start.headReady,'mobile interactive preview missing');
+                  await page.waitForFunction(()=>document.querySelector('.jw-new-home__head-stage')?.dataset.mobileTexture==='full',null,{timeout:60000});
+                  const marks=await page.evaluate(()=>Object.fromEntries(['jw-mobile-head-preview-parsed','jw-head-first-interactive-frame','jw-mobile-head-full-rendered'].map(n=>[n,performance.getEntriesByName(n).at(-1)?.startTime??null])));
+                  assert.ok(Object.values(marks).every(v=>v!==null),JSON.stringify(marks));
+                  assert.ok(marks['jw-mobile-head-preview-parsed']<=marks['jw-head-first-interactive-frame']&&marks['jw-head-first-interactive-frame']<=marks['jw-mobile-head-full-rendered'],JSON.stringify(marks));
+                  assert.equal((await pose()).headCount,1);
+                  console.log('PROGRESSIVE_HEAD_TIMINGS',JSON.stringify(marks));
+                }
                 assert.ok(next.cardPoses.some((p,i)=>p.transform!==start.cardPoses[i].transform||p.opacity!==start.cardPoses[i].opacity),'idle paper did not move');
                 return {start,next};
               });
