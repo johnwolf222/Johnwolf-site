@@ -573,6 +573,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
         draggable="false"
         aria-hidden="true"
         loading="eager"
+        fetchPriority="high"
         decoding="async"
       />
       {failed && <span className="jw-new-home__sr-only">3D rendering is unavailable; a static portrait is displayed.</span>}
