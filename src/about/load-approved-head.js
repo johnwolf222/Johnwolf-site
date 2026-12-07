@@ -1,6 +1,11 @@
 // Lossless transport for the SHA-pinned model. Unsupported browsers or
 // failed transport requests use the unchanged GLB, with the same loader.
 export async function loadApprovedHead(loader,path){
+  const optimized=typeof __JW_QUALIFIED_HEAD__==='string'?__JW_QUALIFIED_HEAD__:null;
+  if(optimized){
+    try{return await loader.loadAsync(optimized);}
+    catch(error){console.warn('[head] Qualified GLB unavailable; restoring exact original delivery.',error);}
+  }
   const transport=typeof __JW_HEAD_TRANSPORT__==='string'?__JW_HEAD_TRANSPORT__:null;
   if(!transport||typeof DecompressionStream!=='function')return loader.loadAsync(path);
   try{
