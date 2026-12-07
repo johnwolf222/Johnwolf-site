@@ -1,4 +1,4 @@
-name: iPad orientation — single stable anchor restore
+name: iPad orientation — sole tablet refresh owner
 on:
   push:
     branches: [qa/ipad-rotation-dec07]
