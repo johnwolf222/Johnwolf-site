@@ -1,0 +1,39 @@
+name: BrowserStack session allocation audit
+on:
+  push:
+    branches: [qa/physical-mobile-evidence-dec07]
+    paths: ['.github/workflows/browserstack-session-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Read account plan and recent session metadata only
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os,json,base64,urllib.request
+          auth=base64.b64encode((os.environ['BROWSERSTACK_USERNAME']+':'+os.environ['BROWSERSTACK_ACCESS_KEY']).encode()).decode()
+          print('::add-mask::'+auth)
+          def get(path):
+              req=urllib.request.Request('https://api.browserstack.com/automate/'+path,headers={'Authorization':'Basic '+auth})
+              with urllib.request.urlopen(req,timeout=30) as response: return json.load(response)
+          p=get('plan.json')
+          print('SESSION_AUDIT_PLAN',json.dumps({k:v for k,v in p.items() if k in ['automate_plan','parallel_sessions_running','queued_sessions','parallel_sessions_max_allowed'] or ('minute' in k.lower() and isinstance(v,(int,float)))}))
+          builds=get('builds.json?limit=5')
+          for entry in builds:
+              b=entry.get('automation_build',{})
+              if b.get('hashed_id'):
+                  sessions=get('builds/'+b['hashed_id']+'/sessions.json?limit=5')
+                  safe=[]
+                  for item in sessions:
+                      s=item.get('automation_session',{})
+                      safe.append({k:s.get(k) for k in ['name','hashed_id','status','device','os','os_version','duration','created_at']})
+                  print('SESSION_AUDIT_BUILD',json.dumps({'name':b.get('name'),'status':b.get('status'),'sessions':safe}))
+          print('SESSION_AUDIT_READ_ONLY_COMPLETE')
+          PY
