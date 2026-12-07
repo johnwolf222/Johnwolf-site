@@ -1,0 +1,130 @@
+name: Production lossless head-only release qualification
+on:
+  push:
+    branches: [qa/production-lossless-only-dec07]
+    paths: ['.github/workflows/production-lossless-only.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  qualify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Apply only the approved lossless head asset and scoped loader
+        run: |
+          git restore --source=bfc48d6fa164cbf06cc548ca6908d019165844ba -- public/about/head-qualified-64641f9d.glb
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          def sha(p): return hashlib.sha256(Path(p).read_bytes()).hexdigest()
+          assert sha('public/about/head-interactive.glb')=='ff224134d9e690c946e2121a5187588f6fe0dff5e2daa379f18de29889fa7c2f'
+          assert sha('public/about/head-qualified-64641f9d.glb')=='64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06'
+          def replace(path,old,new):
+              p=Path(path);s=p.read_text();assert s.count(old)==1,(path,old);p.write_text(s.replace(old,new))
+          replace('src/HomepageHead.jsx',"import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';","import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';\nimport { loadQualifiedHead } from './about/load-qualified-head.js';")
+          replace('src/HomepageHead.jsx','loader.loadAsync(HEAD_MODEL).then(async gltf => {','loadQualifiedHead(loader,HEAD_MODEL).then(async gltf => {')
+          replace('src/about/main.js',"import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';","import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';\nimport {loadQualifiedHead} from './load-qualified-head.js';")
+          replace('src/about/main.js','attach(await loader.loadAsync(path),type);',"attach(await (type==='candidate'?loadQualifiedHead(loader,path):loader.loadAsync(path)),type);")
+          Path('src/about/load-qualified-head.js').write_text("""// Preserve the original full-resolution fallback; only delivery changes.
+          export async function loadQualifiedHead(loader,original){
+            try{return await loader.loadAsync('/about/head-qualified-64641f9d.glb');}
+            catch(error){console.warn('[head] Lossless model unavailable; restoring approved original.',error);return loader.loadAsync(original);}
+          }
+          """)
+          replace('vite.config.js','export default defineConfig({',"""const qualified=join(root,'public/about/head-qualified-64641f9d.glb');
+          function verifyQualifiedModel(){
+            if(!existsSync(qualified)||createHash('sha256').update(readFileSync(qualified)).digest('hex')!=='64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06')throw new Error('Lossless model integrity failure');
+          }
+          export default defineConfig({""")
+          replace('vite.config.js',"configResolved:ensureApprovedModel","configResolved:()=>{ensureApprovedModel();verifyQualifiedModel();}")
+          PY
+          git add public/about/head-qualified-64641f9d.glb src/HomepageHead.jsx src/about/main.js src/about/load-qualified-head.js vite.config.js
+          git diff --cached --stat
+          git diff --cached --name-only > /tmp/jwv-changes.txt
+          python3 - <<'PY'
+          from pathlib import Path
+          assert set(Path('/tmp/jwv-changes.txt').read_text().splitlines())=={'public/about/head-qualified-64641f9d.glb','src/HomepageHead.jsx','src/about/main.js','src/about/load-qualified-head.js','vite.config.js'}
+          PY
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m "Preserve production design; use exact lossless head delivery [skip ci vercel]"
+          echo "LOSSLESS_RELEASE_COMMIT $(git rev-parse HEAD)"
+      - name: Build isolated candidate and original
+        run: |
+          npm ci
+          npm run build
+          git worktree add --detach "$RUNNER_TEMP/jwv-base" edb2446ca7a779305529b1abf729989c808e651e
+          (cd "$RUNNER_TEMP/jwv-base" && npm ci && npm run build)
+          mkdir -p release-evidence
+          git format-patch -1 --stdout > release-evidence/candidate.patch
+          git bundle create release-evidence/candidate.bundle HEAD ^"$GITHUB_SHA"
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort >/tmp/candidate.log 2>&1 &
+          (cd "$RUNNER_TEMP/jwv-base" && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5174 --strictPort) >/tmp/base.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null && curl -fsS http://127.0.0.1:5174/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install Chrome
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-release" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/jwv-release/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Compare Chrome performance, verify original visual structure and ready head
+        run: |
+          cat > "$RUNNER_TEMP/jwv-release/check.mjs" <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+          const results={baseline:[],candidate:[]};
+          try{
+            for(const mode of ['baseline','candidate','candidate','baseline']){
+              const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+              try{
+                const page=await context.newPage(),errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                const cdp=await context.newCDPSession(page);
+                await cdp.send('Network.enable');
+                await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+                await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1600000/8,uploadThroughput:750000/8,connectionType:'cellular3g'});
+                await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+                await page.addInitScript(()=>{
+                  window.__qa={ready:null,lcp:[]};
+                  new PerformanceObserver(l=>{for(const x of l.getEntries())window.__qa.lcp.push(x.startTime)}).observe({type:'largest-contentful-paint',buffered:true});
+                  new MutationObserver(()=>{if(window.__qa.ready===null&&document.querySelector('.jw-new-home__head-canvas.is-ready'))window.__qa.ready=performance.now()}).observe(document,{subtree:true,childList:true,attributes:true,attributeFilter:['class']});
+                });
+                await page.goto('http://127.0.0.1:'+(mode==='candidate'?5173:5174)+'/',{waitUntil:'domcontentloaded',timeout:180000});
+                await page.waitForFunction(()=>window.__qa.ready!==null,null,{timeout:180000});
+                await page.waitForTimeout(500);
+                const r=await page.evaluate(()=>({ready:window.__qa.ready,lcp:window.__qa.lcp.at(-1),fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime,headCount:document.querySelectorAll('.jw-continuous-head').length,cardCount:document.querySelectorAll('.jw-projects-stage__card').length,header:!!document.querySelector('.header'),shell:!!document.querySelector('#jwv-critical-shell'),model:performance.getEntriesByType('resource').filter(x=>/head-(qualified-64641f9d|interactive)\.glb/.test(x.name)).map(x=>({name:x.name,bytes:x.transferSize}))}));
+                assert.equal(errors.length,0,JSON.stringify(errors));assert.equal(r.headCount,1);assert.equal(r.cardCount,21);assert.ok(r.header&&!r.shell);assert.equal(r.model.length,1);
+                assert.ok(r.model[0].name.includes(mode==='candidate'?'head-qualified-64641f9d.glb':'head-interactive.glb'));
+                assert.ok(r.model[0].bytes>0&&Number.isFinite(r.ready)&&Number.isFinite(r.lcp)&&Number.isFinite(r.fcp));
+                results[mode].push(r);console.log('LOSSLESS_CHROME',mode,JSON.stringify(r));
+                await page.screenshot({path:'release-evidence/'+mode+'-'+results[mode].length+'.png',timeout:30000});
+                await writeFile('release-evidence/results.json',JSON.stringify(results,null,2));
+              }finally{await context.close();}
+            }
+            const avg=(m,k)=>results[m].reduce((s,r)=>s+r[k],0)/results[m].length;
+            const gains=Object.fromEntries(['ready','lcp','fcp'].map(k=>[k,1-avg('candidate',k)/avg('baseline',k)]));
+            const pass=gains.ready>=.05&&gains.lcp>=-.05&&gains.fcp>=-.05;
+            console.log('LOSSLESS_RELEASE_GATE',JSON.stringify({gains,pass,results}));
+            await writeFile('release-evidence/gate.json',JSON.stringify({gains,pass},null,2));
+            assert.ok(pass,'Delivery performance gate not satisfied');
+          }finally{await browser.close();}
+          JS
+          node "$RUNNER_TEMP/jwv-release/check.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: production-lossless-only-evidence
+          path: release-evidence/
+          retention-days: 7
