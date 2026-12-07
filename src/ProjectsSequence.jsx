@@ -109,7 +109,7 @@ export default function ProjectsSequence() {
     let width = window.innerWidth;
     // The 100svh Home stage is stable while Safari's address bar changes
     // window.innerHeight. Share this height with the paper renderer/GLB.
-    const stableStageHeight = () => window.innerWidth <= 700
+    const stableStageHeight = () => window.innerWidth <= 700 || isTabletStory()
       ? home.offsetHeight : window.innerHeight;
     let height = stableStageHeight();
     let homeMotion = createHomePaperMotion(width, height);
@@ -527,7 +527,7 @@ export default function ProjectsSequence() {
     let lastPinStart = NaN;
     let lastPinEnd = NaN;
     let syncFrame = 0;
-    let viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
+    let viewportWidth = window.innerWidth, viewportHeight = stableStageHeight();
     let tabletViewport = isTabletStory();
     let rotationFrame = 0, rotationPending = false, stableReadingAnchor = null;
     const galleryAnchor = () => galleryRestScrollY(docTop(section), height);
@@ -632,8 +632,12 @@ export default function ProjectsSequence() {
     };
     const rememberReadingAnchor = () => {
       if (!tabletViewport || rotationPending || viewportWidth !== window.innerWidth ||
-          viewportHeight !== window.innerHeight) return;
+          viewportHeight !== stableStageHeight()) return;
       const y = window.scrollY, center = window.innerHeight * .5;
+      if (snapState === 'settled' && restingInGallery()) {
+        stableReadingAnchor = { gallery: true };
+        return;
+      }
       if (y <= pinned.end) {
         stableReadingAnchor = { progress: clamp((y - pinned.start) / Math.max(1, pinned.end - pinned.start)) };
         return;
@@ -653,8 +657,8 @@ export default function ProjectsSequence() {
     };
     const syncFromScroll = () => {
       if (disposed || rotationPending) return;
-      rememberReadingAnchor();
       const y = window.scrollY;
+      if (y !== lastNativePosition || !stableReadingAnchor) rememberReadingAnchor();
       if (y === lastNativePosition && pinned.start === lastPinStart &&
         pinned.end === lastPinEnd) return;
       const previous = lastNativePosition;
@@ -716,10 +720,10 @@ export default function ProjectsSequence() {
       // on that event can recalculate pin positions and cancel the gallery
       // landing mid-flight. Real rotation/width changes still refresh.
       const nextTablet = isTabletStory();
-      const actualResize = window.innerWidth !== viewportWidth || window.innerHeight !== viewportHeight;
+      const actualResize = window.innerWidth !== viewportWidth || stableStageHeight() !== viewportHeight;
       if ((nextTablet || tabletViewport) && actualResize) {
         const anchor = stableReadingAnchor;
-        viewportWidth = window.innerWidth; viewportHeight = window.innerHeight;
+        viewportWidth = window.innerWidth; viewportHeight = stableStageHeight();
         tabletViewport = nextTablet;
         rotationPending = true;
         cancelScrollTween();
@@ -735,7 +739,9 @@ export default function ProjectsSequence() {
             ScrollTrigger.refresh();
             measure();
             let destination = window.scrollY;
-            if (anchor && Number.isFinite(anchor.progress)) {
+            if (anchor?.gallery) {
+              destination = galleryAnchor();
+            } else if (anchor && Number.isFinite(anchor.progress)) {
               destination = pinned.start + anchor.progress * (pinned.end-pinned.start);
             } else if (anchor?.node?.isConnected) {
               destination = docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
@@ -748,12 +754,13 @@ export default function ProjectsSequence() {
             lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
             seekTravel(window.scrollY,pinned);
             rotationPending=false; rotationFrame=0;
+            if (anchor?.gallery) markGallerySettled();
             rememberReadingAnchor();
           });
         });
         return;
       }
-      viewportWidth=window.innerWidth; viewportHeight=window.innerHeight; tabletViewport=nextTablet;
+      viewportWidth=window.innerWidth; viewportHeight=stableStageHeight(); tabletViewport=nextTablet;
       if (window.innerWidth === width && stableStageHeight() === height) return;
       const wasLanding = snapState === 'landing';
       const wasLeaving = snapState === 'leaving';
