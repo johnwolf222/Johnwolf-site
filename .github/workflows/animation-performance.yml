@@ -1,7 +1,7 @@
 name: Animation and performance qualification
 on:
   push:
-    branches: [qa/production-qualification-dec07, qa/initial-load-dec07]
+    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07]
     paths:
       - '.github/workflows/animation-performance.yml'
       - 'src/**'
@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: jwv-animation-performance
+  group: jwv-animation-performance-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   measure:
