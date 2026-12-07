@@ -468,3 +468,13 @@ test('case-study glass controls move to accessible, nonoverlapping touch areas',
  assert.match(viewerStyles,/\.jw-case-bottom-nav button,\.jw-case-exit\{border-radius:50%\}/,
   'round arrows and close button preserve their appearance');
 });
+
+test('case study reader is demand-loaded without changing gallery actions',()=>{
+ assert.ok(!gallery.includes("import CaseStudyReader from './CaseStudyReader.jsx'"));
+ assert.match(gallery,/const loadCaseStudyReader = \(\) => import\('\.\/CaseStudyReader\.jsx'\)/);
+ assert.match(gallery,/React\.lazy\(loadCaseStudyReader\)/);
+ assert.match(gallery,/onPointerEnter=\{prefetchCaseStudyReader\}/);
+ assert.match(gallery,/onFocus=\{prefetchCaseStudyReader\}/);
+ assert.match(gallery,/<React\.Suspense fallback=\{/);
+ assert.match(gallery,/role="status"/);
+});
