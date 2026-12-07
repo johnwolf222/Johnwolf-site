@@ -32,7 +32,11 @@ function ensureApprovedModel(){
   }
   console.warn('[about] Original approved 3D head missing. Set JOHN_WOLF_APPROVED_HEAD or copy web/public/head-interactive.glb from the original repository.');
 }
+const qualified=join(root,'public/about/head-qualified-64641f9d.glb');
+function verifyQualifiedModel(){
+  if(!existsSync(qualified)||createHash('sha256').update(readFileSync(qualified)).digest('hex')!=='64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06')throw new Error('Lossless model integrity failure');
+}
 export default defineConfig({
-  plugins:[{name:'approved-about-model',configResolved:ensureApprovedModel}],
+  plugins:[{name:'approved-about-model',configResolved:()=>{ensureApprovedModel();verifyQualifiedModel();}}],
   build:{rollupOptions:{input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
 });

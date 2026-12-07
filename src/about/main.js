@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
+import {loadQualifiedHead} from './load-qualified-head.js';
 import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js';
 import {HeadController} from './controller.js';
 import {installSurfaceRipple} from './ripple.js';
@@ -82,7 +83,7 @@ function attach(gltf,source){
 const loader=new GLTFLoader();loader.setMeshoptDecoder(MeshoptDecoder);
 async function load(){
  for(const [path,type] of [['/about/head-interactive.glb','candidate'],['/about/source_meshopt.glb','fallback']]){
-  try{attach(await loader.loadAsync(path),type);
+  try{attach(await (type==='candidate'?loadQualifiedHead(loader,path):loader.loadAsync(path)),type);
    introMessage.textContent='Preparing materials';
    resize();
    // Compile the scene while the opaque loader covers every partially-ready frame.

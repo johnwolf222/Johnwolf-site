@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { loadQualifiedHead } from './about/load-qualified-head.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { HeadController, pointerRelativeToHead } from './about/controller.js';
 import { installSurfaceRipple } from './about/ripple.js';
@@ -454,7 +455,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
 
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    loader.loadAsync(HEAD_MODEL).then(async gltf => {
+    loadQualifiedHead(loader,HEAD_MODEL).then(async gltf => {
       if (!live) return;
       geometry = gltf.scene;
       geometry.updateMatrixWorld(true);
