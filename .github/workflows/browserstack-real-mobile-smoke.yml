@@ -1,0 +1,83 @@
+name: Physical mobile smoke qualification
+on:
+  push:
+    branches: [qa/physical-mobile-evidence-dec07]
+    paths: ['.github/workflows/browserstack-real-mobile-smoke.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: jwv-real-mobile
+  cancel-in-progress: false
+jobs:
+  real-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Prepare isolated pinned baseline and candidate
+        run: |
+          node scripts/prepare-real-mobile-builds.mjs "$RUNNER_TEMP/jwv-real-builds"
+          python3 -m http.server 5174 --bind 127.0.0.1 --directory "$RUNNER_TEMP/jwv-real-builds/baseline/dist" > "$RUNNER_TEMP/baseline.log" 2>&1 &
+          python3 -m http.server 5175 --bind 127.0.0.1 --directory "$RUNNER_TEMP/jwv-real-builds/candidate/dist" > "$RUNNER_TEMP/candidate.log" 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://localhost:5174/ >/dev/null && curl -fsS http://localhost:5175/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Enforce authenticated free plan before opening any session
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os,json,base64,urllib.request
+          u=os.environ['BROWSERSTACK_USERNAME']
+          k=os.environ['BROWSERSTACK_ACCESS_KEY']
+          assert u and k
+          auth=base64.b64encode((u+':'+k).encode()).decode()
+          print('::add-mask::'+auth)
+          req=urllib.request.Request('https://api.browserstack.com/automate/plan.json',headers={'Authorization':'Basic '+auth})
+          with urllib.request.urlopen(req,timeout=20) as response: p=json.load(response)
+          assert p.get('automate_plan')=='Free', 'Only free plan permitted for this smoke test'
+          assert int(p.get('parallel_sessions_running',1))==0, 'Other sessions active; stop'
+          print('FREE_PLAN_PREFLIGHT_PASS')
+          PY
+      - name: Start private BrowserStack tunnel
+        uses: browserstack/github-actions/setup-local@1ab56d9521ce20f4651bb5d9f3ef39c5ba54805a
+        env:
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        with:
+          local-testing: start
+          local-identifier: random
+      - name: Execute one real-device pair per platform
+        timeout-minutes: 12
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+          JWV_REAL_DEVICE_APPROVED: 'YES'
+          JWV_PAIR_COUNT: '1'
+          JWV_DEVICE_MATRIX: '[{"deviceName":"iPhone 13","osVersion":"18","browserName":"safari"},{"deviceName":"Samsung Galaxy S23 Ultra","osVersion":"13.0","browserName":"chrome"}]'
+        run: |
+          mkdir -p real-mobile-evidence
+          cp "$RUNNER_TEMP/jwv-real-builds/builds.json" real-mobile-evidence/builds.json
+          node scripts/qualify-real-mobile.mjs
+      - name: Stop private BrowserStack tunnel
+        if: always()
+        uses: browserstack/github-actions/setup-local@1ab56d9521ce20f4651bb5d9f3ef39c5ba54805a
+        env:
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        with:
+          local-testing: stop
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: physical-mobile-smoke-evidence
+          path: real-mobile-evidence/
+          retention-days: 7
