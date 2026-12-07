@@ -529,7 +529,7 @@ export default function ProjectsSequence() {
     let syncFrame = 0;
     let viewportWidth = window.innerWidth, viewportHeight = stableStageHeight();
     let tabletViewport = isTabletStory();
-    let rotationFrame = 0, rotationPending = false, stableReadingAnchor = null;
+    let rotationFrame = 0, rotationTimer = 0, rotationPending = false, stableReadingAnchor = null;
     const galleryAnchor = () => galleryRestScrollY(docTop(section), height);
     const restingInGallery = () =>
       travel.progress >= TRAIN_END - .0001 &&
@@ -658,7 +658,7 @@ export default function ProjectsSequence() {
     const syncFromScroll = () => {
       if (disposed || rotationPending) return;
       const y = window.scrollY;
-      if (y !== lastNativePosition || !stableReadingAnchor) rememberReadingAnchor();
+      rememberReadingAnchor();
       if (y === lastNativePosition && pinned.start === lastPinStart &&
         pinned.end === lastPinEnd) return;
       const previous = lastNativePosition;
@@ -732,32 +732,41 @@ export default function ProjectsSequence() {
         if (snapState === 'landing' || snapState === 'leaving') snapState = 'idle';
         mobileOrbitPivot = null;
         cancelAnimationFrame(rotationFrame);
-        // Wait for CSS, About's document height and the new artboard to settle.
-        rotationFrame = requestAnimationFrame(() => {
+        // Native orientation layout and GSAP's automatic resize refresh
+        // finish on different frames. Preserve the old semantic anchor
+        // until both are settled; never use the old raw scroll offset.
+        clearTimeout(rotationTimer);
+        const restoreAnchor = () => {
+          if (disposed) return;
+          let destination = window.scrollY;
+          if (anchor?.gallery) destination = galleryAnchor();
+          else if (anchor && Number.isFinite(anchor.progress))
+            destination = pinned.start + anchor.progress * (pinned.end-pinned.start);
+          else if (anchor?.node?.isConnected)
+            destination = docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
+          const root = document.documentElement, previous = root.style.scrollBehavior;
+          root.style.scrollBehavior = 'auto';
+          window.scrollTo({top: Math.max(0,destination), left: 0, behavior: 'instant'});
+          root.style.scrollBehavior = previous;
+          pinned.update();
+          lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
+          seekTravel(window.scrollY,pinned);
+        };
+        rotationTimer = window.setTimeout(() => {
+          if (disposed) return;
+          ScrollTrigger.refresh();
+          measure();
+          restoreAnchor();
           rotationFrame = requestAnimationFrame(() => {
-            if (disposed) return;
-            ScrollTrigger.refresh();
-            measure();
-            let destination = window.scrollY;
-            if (anchor?.gallery) {
-              destination = galleryAnchor();
-            } else if (anchor && Number.isFinite(anchor.progress)) {
-              destination = pinned.start + anchor.progress * (pinned.end-pinned.start);
-            } else if (anchor?.node?.isConnected) {
-              destination = docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
-            }
-            const root = document.documentElement, previous = root.style.scrollBehavior;
-            root.style.scrollBehavior = 'auto';
-            window.scrollTo(0, Math.max(0,destination));
-            root.style.scrollBehavior = previous;
-            pinned.update();
-            lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
-            seekTravel(window.scrollY,pinned);
-            rotationPending=false; rotationFrame=0;
-            if (anchor?.gallery) markGallerySettled();
-            rememberReadingAnchor();
+            restoreAnchor();
+            rotationFrame = requestAnimationFrame(() => {
+              restoreAnchor();
+              rotationPending=false; rotationFrame=0; rotationTimer=0;
+              if (anchor?.gallery) markGallerySettled();
+              rememberReadingAnchor();
+            });
           });
-        });
+        }, 260);
         return;
       }
       viewportWidth=window.innerWidth; viewportHeight=stableStageHeight(); tabletViewport=nextTablet;
@@ -1139,6 +1148,7 @@ export default function ProjectsSequence() {
       galleryControlsRef.current = null;
       cancelAnimationFrame(syncFrame);
       cancelAnimationFrame(rotationFrame);
+      clearTimeout(rotationTimer);
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
