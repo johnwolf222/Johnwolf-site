@@ -1,4 +1,4 @@
-name: iPad orientation — synchronized resize and trace
+name: iPad orientation — single stable anchor restore
 on:
   push:
     branches: [qa/ipad-rotation-dec07]
@@ -89,15 +89,15 @@ jobs:
                   await jump(page,'[data-story="2"]');
                   const before=await inspect(page,name+'-'+label+'-story-landscape',true);
                   const frac=d=>(d.h*.5-d.chapters[1].rect.top)/d.chapters[1].rect.height;
-                  await page.setViewportSize(portrait);await page.waitForTimeout(1500);
+                  await page.setViewportSize(portrait);await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});await page.waitForTimeout(500);
                   const after=await inspect(page,name+'-'+label+'-story-portrait',true);
                   assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
-                  await page.setViewportSize(landscape);await page.waitForTimeout(1500);
+                  await page.setViewportSize(landscape);await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});await page.waitForTimeout(500);
                   const back=await inspect(page,name+'-'+label+'-story-landscape-again',true);
                   assert.ok(Math.abs(frac(back)-frac(before))<.35,name+' '+label+' reverse rotation retained chapter position');
                   await jump(page,'#about-tools');await inspect(page,name+'-'+label+'-tools',true);
-                  await page.setViewportSize(portrait);await page.waitForTimeout(1500);
+                  await page.setViewportSize(portrait);await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});await page.waitForTimeout(500);
                   const tools=await inspect(page,name+'-'+label+'-tools-portrait',true);
                   assert.ok(tools.tools.top<=tools.h*.5&&tools.tools.bottom>=tools.h*.5,name+' '+label+' retained tools');
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-tools-portrait.png'});
