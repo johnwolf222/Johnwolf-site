@@ -1,0 +1,120 @@
+name: iPad orientation and approved release regression
+on:
+  push:
+    branches: [qa/ipad-rotation-dec07]
+    paths: ['.github/workflows/ipad-rotation-qualification.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify artwork unchanged and build
+        run: |
+          git diff --exit-code 2cceca46517e7f73d9bcb783996a5519f6c0d86b HEAD -- public
+          npm ci
+          npm run build
+          mkdir -p rotation-evidence
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort >/tmp/jwv-ipad.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-ipad" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/jwv-ipad/node_modules/.bin/playwright" install --with-deps chromium webkit
+      - name: Exercise rotation, chapter bounds, scrolling and phone/desktop regressions
+        run: |
+          cat > "$RUNNER_TEMP/jwv-ipad/rotation.mjs" <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          const report=[];
+          const selector='.jw-new-home__head-canvas.is-ready';
+          const tabletQuery='(min-width: 701px) and (max-width: 1366px) and (any-pointer: coarse)';
+          async function inspect(page,tag,tablet){
+            const data=await page.evaluate(query=>{
+              const box=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+              const about=document.querySelector('#about'), chapters=[...about.querySelectorAll('.jw-about-message')];
+              const lineBounds=n=>{const ranges=[];const walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);for(let t=walker.nextNode();t;t=walker.nextNode()){if(!t.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(t);for(const x of r.getClientRects())if(x.width>0&&x.height>0)ranges.push({left:x.left,right:x.right,top:x.top,bottom:x.bottom});}return ranges};
+              return {w:innerWidth,h:innerHeight,scrollY,tablet:matchMedia(query).matches,about:box(about),three:about.classList.contains('jw-about-three-ready'),source:about.dataset.storyHeightSource||null,chapters:chapters.map(n=>({rect:box(n),text:n.textContent,position:getComputedStyle(n).position,ranges:lineBounds(n),paragraphOpacity:[...n.querySelectorAll('p')].map(p=>getComputedStyle(p).opacity)})),tools:box(document.querySelector('#about-tools')),capabilities:box(document.querySelector('#about-capabilities')),intro:[...about.querySelectorAll('.jw-about-line')].flatMap(lineBounds),cards:document.querySelectorAll('.jw-projects-stage__card').length,heads:document.querySelectorAll('.jw-continuous-head').length,ready:!!document.querySelector('.jw-new-home__head-canvas.is-ready'),gallery:document.querySelector('.jw-projects-stage')?.dataset.galleryInteractive,models:performance.getEntriesByType('resource').filter(x=>/head-(qualified-64641f9d|interactive)\.glb/.test(x.name)).length};
+            },tabletQuery);
+            assert.equal(data.tablet,tablet,tag+' tablet classification');
+            assert.equal(data.cards,21,tag+' cards');assert.equal(data.heads,1,tag+' head count');assert.ok(data.ready,tag+' head ready');assert.equal(data.models,1,tag+' model not reloaded');
+            if(tablet){
+              assert.equal(data.three,false,tag+' source text visible');assert.notEqual(data.source,'three',tag+' stale 3D height');
+              for(const c of data.chapters){assert.equal(c.position,'relative',tag+' document flow');assert.ok(c.text.length>20);assert.ok(c.rect.left>=-1&&c.rect.right<=data.w+1,tag+' chapter edges');assert.ok(c.paragraphOpacity.every(v=>+v>.95),tag+' paragraph opacity');assert.ok(c.ranges.every(r=>r.left>=-1&&r.right<=data.w+1&&r.top>=c.rect.top-3&&r.bottom<=c.rect.bottom+3),tag+' actual ink bounds');}
+              for(let i=1;i<data.chapters.length;i++)assert.ok(data.chapters[i].rect.top>=data.chapters[i-1].rect.bottom-1,tag+' chapter overlap');
+              assert.ok(data.capabilities.top>=data.chapters.at(-1).rect.bottom-1,tag+' story-capabilities separation');
+              assert.ok(data.tools.top>=data.capabilities.bottom-1,tag+' panels overlap');
+              assert.ok(data.tools.bottom<=data.about.bottom+1,tag+' About ends after tools');
+              assert.ok(data.intro.every(r=>r.left>=-1&&r.right<=data.w+1),tag+' intro ink bounds');
+            }
+            report.push({tag,...data,chapters:data.chapters.map(c=>({rect:c.rect,words:c.text.split(/\s+/).length,position:c.position,inkCount:c.ranges.length,paragraphOpacity:c.paragraphOpacity})),intro:data.intro.length});
+            console.log('ROTATION_PASS',tag,JSON.stringify({w:data.w,h:data.h,scrollY:data.scrollY,source:data.source,chapters:data.chapters.map(c=>c.rect),models:data.models}));
+            return data;
+          }
+          async function jump(page,selector,fraction=.5){
+            await page.evaluate(({selector,fraction})=>{const el=document.querySelector(selector),r=el.getBoundingClientRect(),root=document.documentElement;const old=root.style.scrollBehavior;root.style.scrollBehavior='auto';scrollTo(0,scrollY+r.top+r.height*fraction-innerHeight*.5);root.style.scrollBehavior=old},{selector,fraction});
+            await page.waitForTimeout(700);
+          }
+          for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+            const browser=await engine.launch(name==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}:{});
+            try{
+              for(const [label,landscape,portrait] of [['air',{width:1180,height:820},{width:820,height:1180}],['classic',{width:1024,height:768},{width:768,height:1024}],['pro',{width:1366,height:1024},{width:1024,height:1366}]]){
+                const ctx=await browser.newContext({viewport:landscape,deviceScaleFactor:2,isMobile:true,hasTouch:true});
+                const page=await ctx.newPage(),errors=[];
+                page.on('pageerror',e=>errors.push(e.message));
+                try{
+                  await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+                  await page.waitForSelector(selector,{timeout:60000});await page.waitForTimeout(500);
+                  await inspect(page,name+'-'+label+'-home-landscape',true);
+                  await jump(page,'[data-story="2"]');
+                  const before=await inspect(page,name+'-'+label+'-story-landscape',true);
+                  const frac=d=>(d.h*.5-d.chapters[1].rect.top)/d.chapters[1].rect.height;
+                  await page.setViewportSize(portrait);await page.waitForTimeout(900);
+                  const after=await inspect(page,name+'-'+label+'-story-portrait',true);
+                  assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
+                  await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
+                  await page.setViewportSize(landscape);await page.waitForTimeout(900);
+                  const back=await inspect(page,name+'-'+label+'-story-landscape-again',true);
+                  assert.ok(Math.abs(frac(back)-frac(before))<.35,name+' '+label+' reverse rotation retained chapter position');
+                  await jump(page,'#about-tools');await inspect(page,name+'-'+label+'-tools',true);
+                  await page.setViewportSize(portrait);await page.waitForTimeout(900);
+                  const tools=await inspect(page,name+'-'+label+'-tools-portrait',true);
+                  assert.ok(tools.tools.top<=tools.h*.5&&tools.tools.bottom>=tools.h*.5,name+' '+label+' retained tools');
+                  await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-tools-portrait.png'});
+                  await page.evaluate(()=>{document.documentElement.style.scrollBehavior='auto';scrollTo(0,0)});
+                  await page.waitForTimeout(700);const home=await inspect(page,name+'-'+label+'-return-home',true);assert.ok(home.scrollY<8);
+                  assert.equal(errors.length,0,JSON.stringify(errors));
+                }finally{await ctx.close();}
+              }
+              if(name==='chromium'){
+                for(const [label,viewport,mobile] of [['phone',{width:390,height:844},true],['desktop',{width:1440,height:900},false]]){
+                  const ctx=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile});
+                  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+                  try{await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});await page.waitForSelector(selector,{timeout:60000});await inspect(page,label+'-home',false);await jump(page,'[data-story="2"]');await inspect(page,label+'-about',false);assert.equal(errors.length,0,JSON.stringify(errors));}finally{await ctx.close()}
+                }
+              }
+            }finally{await browser.close();await writeFile('rotation-evidence/results.json',JSON.stringify(report,null,2));}
+          }
+          console.log('IPAD_ROTATION_QUALIFIED',report.length);
+          JS
+          node "$RUNNER_TEMP/jwv-ipad/rotation.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-rotation-evidence
+          path: rotation-evidence/
+          retention-days: 7
