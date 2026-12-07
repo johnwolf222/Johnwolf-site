@@ -9,7 +9,7 @@ permissions:
 jobs:
   asset-lab:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -64,6 +64,13 @@ jobs:
           trial('riches-gallery',Path('public/brands/riches-approved-vertical.png').read_bytes())
           (out/'report.json').write_text(json.dumps({'modelBytes':len(model),'gzipBytes':len(packed),'images':report},indent=2))
           PY
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Pack exact geometry and lossless texture with existing locked Meshopt codec
+        run: |
+          npm ci --ignore-scripts --no-audit --no-fund
+          node scripts/lab-pack-head.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
