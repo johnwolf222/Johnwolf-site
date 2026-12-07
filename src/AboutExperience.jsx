@@ -96,7 +96,8 @@ export default function AboutExperience() {
         lastLine + breathing + capabilityHeight + panelHeight);
       // Do not invalidate the entire page for unchanged ResizeObserver
       // measurements; changes of one pixel are visual no-ops.
-      if (Math.abs(required - lastFittedHeight) > 1 || !section.style.minHeight) {
+      if (!section.style.minHeight) lastFittedHeight = 0;
+      if (Math.abs(required - lastFittedHeight) > 1) {
         lastFittedHeight = required;
         section.style.minHeight = required + 'px';
       }
