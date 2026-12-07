@@ -91,8 +91,19 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       window.innerWidth > 800
       ? installFloatingStory(scene, camera, host, aboutSection) : null;
     floatingStory?.setVisible(false);
-    const opticalRipple = aboutSection && !reducedRef.current
-      ? installOpticalRipple(renderer, scene, camera, pivot, aboutLines) : null;
+    let opticalRipple = null;
+    const ensureOpticalRipple = () => {
+      if (!opticalRipple && aboutSection && !reducedRef.current) {
+        opticalRipple = installOpticalRipple(renderer, scene, camera, pivot, aboutLines);
+        host.dataset.opticalRipple = 'ready';
+        performance.mark('jw-about-optical-ready');
+      }
+      return opticalRipple;
+    };
+    // Mobile Home never needs the About-only render targets or canvas texture.
+    // Desktop retains its existing eager initialization.
+    host.dataset.opticalRipple = 'deferred';
+    if (window.innerWidth > 800) ensureOpticalRipple();
     let aboutColorTarget = 0;
     let aboutColorAmount = 0;
     const onAboutColor = event => {
@@ -108,7 +119,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     const fireImpact = center => {
       if (aboutIsVisible()) {
         floatingStory?.triggerImpact(center.x, center.y);
-        opticalRipple?.trigger(center.x, center.y,
+        ensureOpticalRipple()?.trigger(center.x, center.y,
           surface.getBoundingClientRect(), controller.time);
         window.dispatchEvent(new CustomEvent('jw-about-impact', {
           detail: center,
@@ -373,6 +384,9 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
           ++aboutProjectionFrames % 4 === 0)
         publishVisibleHeadOrbit();
       const rect = aboutBounds();
+      if (!opticalRipple && !reducedRef.current && rect &&
+          rect.top < window.innerHeight * 1.5 && rect.bottom > 0)
+        ensureOpticalRipple();
       // Warm later-section text only near its viewport, with a bounded frame budget.
       if (floatingStory && !aboutActive && rect && rect.top < window.innerHeight * 2 && rect.bottom > 0 && window.innerWidth > 800 && !reducedRef.current)
         floatingStory.warm?.();
