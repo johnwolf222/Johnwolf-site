@@ -1,0 +1,121 @@
+name: Mobile startup and texture evidence
+on:
+  push:
+    branches: [qa/physical-mobile-evidence-dec07]
+    paths: ['.github/workflows/mobile-device-evidence.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: jwv-mobile-evidence
+  cancel-in-progress: true
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Build exact measured commits separately from diagnostic
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/jwv-base" bfc48d6fa164cbf06cc548ca6908d019165844ba
+          git worktree add --detach "$RUNNER_TEMP/jwv-shell" 683f0393fa756ab63fa6e298f5fd33e9884a6c34
+          (cd "$RUNNER_TEMP/jwv-base" && npm ci && npm run build)
+          (cd "$RUNNER_TEMP/jwv-shell" && npm ci && npm run build)
+          npm ci
+          npm run build
+          mkdir -p device-evidence
+          (cd "$RUNNER_TEMP/jwv-base" && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5174 --strictPort) >/tmp/base.log 2>&1 &
+          (cd "$RUNNER_TEMP/jwv-shell" && ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort) >/tmp/shell.log 2>&1 &
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5175 --strictPort >/tmp/probe.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null && curl -fsS http://127.0.0.1:5174/ >/dev/null && curl -fsS http://127.0.0.1:5175/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install isolated measurement tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-device" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/jwv-device/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Three interleaved directly throttled mobile pairs
+        run: |
+          cat > "$RUNNER_TEMP/jwv-device/check.mjs" <<'JS'
+          import {chromium} from 'playwright';
+          import {writeFile} from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+          const results={baseline:[],shell:[]};
+          try{
+            for(let i=0;i<3;i++){
+              const modes=i%2===0?['baseline','shell']:['shell','baseline'];
+              for(const mode of modes){
+                const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+                const page=await context.newPage();
+                try{
+                  const cdp=await context.newCDPSession(page);
+                  await cdp.send('Network.enable');
+                  await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+                  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1600000/8,uploadThroughput:750000/8,connectionType:'cellular3g'});
+                  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+                  await page.addInitScript(()=>{
+                    const e=window.__directStartup={lcp:[],ready:null};
+                    new PerformanceObserver(list=>{
+                      for(const p of list.getEntries())e.lcp.push({time:p.startTime,size:p.size,tag:p.element?.tagName,cls:p.element?.getAttribute('class')});
+                    }).observe({type:'largest-contentful-paint',buffered:true});
+                    const scan=()=>{
+                      if(e.ready==null&&document.querySelector('.jw-new-home__head-canvas.is-ready')){
+                        e.ready=performance.now();
+                      }
+                    };
+                    new MutationObserver(scan).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+                  });
+                  await page.goto('http://127.0.0.1:'+(mode==='baseline'?5174:5173)+'/',{waitUntil:'domcontentloaded',timeout:180000});
+                  await page.waitForFunction(()=>window.__directStartup.ready!=null,null,{timeout:180000});
+                  await page.waitForTimeout(1000);
+                  const r=await page.evaluate(()=>({nativeLcp:window.__directStartup.lcp.at(-1)?.time??null,ready:window.__directStartup.ready,lcpEntries:window.__directStartup.lcp,firstContentfulPaint:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,headCount:document.querySelectorAll('.jw-continuous-head').length,resources:performance.getEntriesByType('resource').filter(r=>/head.*(glb|webp|svg)/.test(r.name)).map(r=>({url:r.name,bytes:r.transferSize,start:r.startTime,end:r.responseEnd}))}));
+                  assert.equal(r.headCount,1);
+                  assert.ok(Number.isFinite(r.nativeLcp)&&Number.isFinite(r.ready)&&Number.isFinite(r.firstContentfulPaint));
+                  results[mode].push(r);
+                  console.log('DIRECT_MOBILE',mode,i+1,JSON.stringify(r));
+                  await page.screenshot({path:'device-evidence/'+mode+'-'+i+'.png',timeout:30000});
+                  await writeFile('device-evidence/direct-results.json',JSON.stringify(results,null,2));
+                }finally{await context.close();}
+              }
+            }
+            const median=(list,k)=>list.map(r=>r[k]).sort((a,b)=>a-b)[1];
+            const summary=Object.fromEntries(['baseline','shell'].map(m=>[m,Object.fromEntries(['nativeLcp','ready','firstContentfulPaint'].map(k=>[k,median(results[m],k)]))]));
+            console.log('DIRECT_MOBILE_MEDIANS',JSON.stringify(summary));
+            await writeFile('device-evidence/direct-summary.json',JSON.stringify(summary,null,2));
+          }finally{await browser.close();}
+          JS
+          node "$RUNNER_TEMP/jwv-device/check.mjs"
+      - name: Verify diagnostic on software GPU (not physical mobile)
+        if: always()
+        run: |
+          cat > "$RUNNER_TEMP/jwv-device/probe.mjs" <<'JS'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+          try{
+            const page=await browser.newPage({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+            await page.goto('http://127.0.0.1:5175/?jwv-device-qa=1');
+            await page.waitForFunction(()=>typeof window.__jwvDeviceQA?.probe==='function',null,{timeout:90000});
+            const result=await page.evaluate(()=>window.__jwvDeviceQA.probe());
+            console.log('SOFTWARE_GPU_PROBE',JSON.stringify(result));
+            await writeFile('device-evidence/gpu-probe.json',JSON.stringify(result,null,2));
+            assert.equal(result.pass,true);
+          }finally{await browser.close();}
+          JS
+          node "$RUNNER_TEMP/jwv-device/probe.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mobile-startup-and-texture-evidence
+          path: device-evidence/
+          retention-days: 7
