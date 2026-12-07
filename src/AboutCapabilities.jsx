@@ -75,9 +75,9 @@ export default function AboutCapabilities() {
   return (
     <section id="about-capabilities" ref={sectionRef}
       className="jw-about-capabilities" aria-labelledby="jw-about-capabilities-title">
-      <h3 id="jw-about-capabilities-title" className="jw-about-capabilities__sr-only">
+      <h2 id="jw-about-capabilities-title" className="jw-about-capabilities__sr-only">
         My creative capabilities
-      </h3>
+      </h2>
       <p className="jw-about-capabilities__sr-only">
         {ABOUT_CAPABILITIES.join(' • ')}
       </p>
