@@ -168,6 +168,11 @@ export default function CaseStudyReader({selectedProject,onClose}){
    frame=requestAnimationFrame(()=>{frame=0;align();});
   };
   const observer=new ResizeObserver(schedule);
+  // Chrome scroll anchoring and delayed media can move the viewport without
+  // changing the first cycle's final size. Recover the introduction on those
+  // scroll events too, until genuine user navigation begins.
+  const onInitialScroll=()=>schedule();
+  root.addEventListener('scroll',onInitialScroll,{passive:true});
   const stopAlign=()=>{
    if(interacted)return;
    align();
@@ -175,6 +180,8 @@ export default function CaseStudyReader({selectedProject,onClose}){
    if(frame)cancelAnimationFrame(frame);
    frame=0;
    observer.disconnect();
+   root.removeEventListener('scroll',onInitialScroll);
+   root.style.removeProperty('overflow-anchor');
    loopReady.current=true;
   };
   const keys=event=>{
@@ -182,6 +189,7 @@ export default function CaseStudyReader({selectedProject,onClose}){
   };
   // Pointerdown covers both the native touch reader and desktop drag.
   // Wheel/keyboard cover non-pointer scrolling without overriding it.
+  root.style.overflowAnchor='none';
   root.addEventListener('pointerdown',stopAlign,{passive:true});
   root.addEventListener('touchstart',stopAlign,{passive:true});
   root.addEventListener('wheel',stopAlign,{passive:true});
@@ -194,6 +202,8 @@ export default function CaseStudyReader({selectedProject,onClose}){
    disposed=true;
    observer.disconnect();
    if(frame)cancelAnimationFrame(frame);
+   root.removeEventListener('scroll',onInitialScroll);
+   root.style.removeProperty('overflow-anchor');
    root.removeEventListener('pointerdown',stopAlign);
    root.removeEventListener('touchstart',stopAlign);
    root.removeEventListener('wheel',stopAlign);
