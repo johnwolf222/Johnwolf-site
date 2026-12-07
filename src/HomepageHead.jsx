@@ -509,6 +509,11 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       publishVisibleHeadOrbit();
       setReady(true);
       start();
+      if (new URLSearchParams(location.search).get('jwv-device-qa') === '1') {
+        import('./about/device-texture-evidence.js').then(({installDeviceTextureEvidence})=>{
+          if(live && loaded)installDeviceTextureEvidence(renderer,geometry,()=>live&&loaded);
+        }).catch(error=>console.error('[device QA] Evidence module failed',error));
+      }
     }).catch(error => {
       if (!live) return;
       console.warn('[homepage head] Approved model failed to load', error);
