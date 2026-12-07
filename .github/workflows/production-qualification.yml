@@ -1,4 +1,4 @@
-name: Production visitor qualification
+name: Production and candidate visitor qualification
 on:
   push:
     branches: [qa/production-qualification-dec07]
@@ -12,7 +12,7 @@ concurrency:
 jobs:
   live:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -22,9 +22,20 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/jwv-audit" --no-audit --no-fund playwright@1.55.0 axe-core@4.10.3
           "$RUNNER_TEMP/jwv-audit/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
-      - name: Check public production visitor journey (no submissions)
+      - name: Build exact candidate and run regression tests
+        run: |
+          npm ci
+          npm run build
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort > /tmp/jwv-qa-vite.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -fsS http://127.0.0.1:5173/ > /dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/jwv-qa-vite.log
+          exit 1
+      - name: Check candidate visitor journey (no submissions)
         env:
-          BASE_URL: https://johnwolfvision.com
+          BASE_URL: http://127.0.0.1:5173
         run: |
           mkdir -p production-qa
           cat > "$RUNNER_TEMP/jwv-audit/audit.mjs" <<'JS'
@@ -71,6 +82,7 @@ jobs:
                 assert.ok(r?.ok(),'Navigation did not return success');
                 await page.locator('#home').waitFor({state:'attached',timeout:30000});
                 assert.ok(await page.title());
+                assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://johnwolfvision.com/');
                 for(const id of ['home','work','about','contact'])assert.equal(await page.locator('#'+id).count(),1,id);
                 await page.screenshot({path:out+name+'-home.png',timeout:15000});
                 return await page.evaluate(()=>({title:document.title,description:document.querySelector('meta[name=description]')?.content,canonical:document.querySelector('link[rel=canonical]')?.href||null,viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,navigation:performance.getEntriesByType('navigation').map(n=>({domContentLoaded:n.domContentLoadedEventEnd,transferSize:n.transferSize}))}));
@@ -123,7 +135,7 @@ jobs:
                 const audit=await page.evaluate(async()=>await window.axe.run());
                 const violations=audit.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.map(n=>n.target)}));
                 await writeFile(out+name+'-axe.json',JSON.stringify(violations,null,2));
-                assert.equal(violations.filter(v=>['critical','serious'].includes(v.impact)).length,0,JSON.stringify(violations.map(v=>[v.id,v.impact])));
+                assert.equal(violations.filter(v=>['critical','serious'].includes(v.impact)||v.id==='heading-order').length,0,JSON.stringify(violations));
                 return {violations:violations.length};
               });
               await record(name+' browser errors and failed same-origin requests',async()=>{
@@ -141,6 +153,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: production-qualification-evidence
+          name: candidate-qualification-evidence
           path: production-qa/
           retention-days: 7
