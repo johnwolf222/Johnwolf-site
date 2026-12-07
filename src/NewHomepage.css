@@ -123,16 +123,25 @@
   padding: 14px 12px;
 }
 .jw-new-home__indicator {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+}
+.jw-new-home__indicator::before {
+  content: '';
   display: block;
   width: clamp(9px, 1vw, 15px);
   aspect-ratio: 1;
-  padding: 0;
-  border: 0;
   border-radius: 50%;
   background: #d1a1ff;
   transition: transform .24s ease, background-color .24s ease;
 }
-.jw-new-home__indicator.is-active { background: #8a4cf3; transform: scale(1.15); }
+.jw-new-home__indicator.is-active::before { background: #8a4cf3; transform: scale(1.15); }
 .jw-new-home__indicator:focus-visible { outline: 2px solid #191919; outline-offset: 5px; }
 .jw-new-home__bottom-bar {
   position: absolute;
@@ -277,7 +286,7 @@
     top: calc(var(--jw-head-local-bottom, 100%) + clamp(18px, 4vw, 28px));
     gap: 8px;
   }
-  .jw-new-home__indicator {width:12px}
+  .jw-new-home__indicator::before {width:12px}
   .jw-floating-work__intro {top:clamp(40px,8vh,68px);left:6%;right:6%;margin:0 auto}
   .jw-floating-work__intro h2 {font-size:clamp(34px,9vw,48px)}
   .jw-floating-work__intro p {font-size:12px;line-height:1.35}
@@ -285,7 +294,7 @@
 @media (prefers-reduced-motion: reduce) {
   .jw-new-home__subtitle {will-change:auto}
   .jw-roll-glyph {will-change:auto}
-  .jw-new-home__indicator {transition:none}
+  .jw-new-home__indicator::before {transition:none}
   .jw-new-home__swipe-cue-chevrons::before,
   .jw-new-home__swipe-cue-chevrons::after {
     animation: none;
