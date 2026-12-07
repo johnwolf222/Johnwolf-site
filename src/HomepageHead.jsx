@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import {loadApprovedHead} from './about/load-approved-head.js';
+import {loadMobileProgressiveHead} from './about/mobile-progressive-head.js';
 import { HeadController, pointerRelativeToHead } from './about/controller.js';
 import { installSurfaceRipple } from './about/ripple.js';
 import { installFloatingStory } from './about/floating-story.js';
@@ -119,6 +120,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     };
     let live = true;
     let loaded = false;
+    let fullTexturePendingFrame = false;
+    let upgradeFrame = 0;
     let frameId = 0;
     let lastFrame = 0;
     let geometry = null;
@@ -407,6 +410,11 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       } else {
         renderer.render(scene, camera);
       }
+      if (fullTexturePendingFrame) {
+        fullTexturePendingFrame = false;
+        host.dataset.mobileTexture = 'full';
+        performance.mark('jw-mobile-head-full-rendered');
+      }
       // Measure again once the first animation frame has applied its
       // real -0.115 head Y translation, not just the load-time GLB pose.
       if (visualAnchorFrames < 2) {
@@ -458,7 +466,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
 
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
-    loadApprovedHead(loader,HEAD_MODEL).then(async gltf => {
+    loadMobileProgressiveHead(loader,()=>loadApprovedHead(loader,HEAD_MODEL)).then(async ({gltf,upgrade}) => {
       if (!live) return;
       geometry = gltf.scene;
       geometry.updateMatrixWorld(true);
@@ -508,7 +516,24 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       publishHeadAnchor();
       publishVisibleHeadOrbit();
       setReady(true);
+      host.dataset.mobileTexture = upgrade ? 'preview' : 'original';
+      performance.mark('jw-head-first-interactive-frame');
       start();
+      // Let the first interactive frame present before requesting the exact
+      // full-resolution texture. No interaction, scroll or timer gate.
+      if (upgrade) upgradeFrame = requestAnimationFrame(() => {
+        upgradeFrame = requestAnimationFrame(() => {
+          upgradeFrame = 0;
+          if (!live || !loaded) return;
+          upgrade(()=>live && loaded).then(applied=>{
+            if(applied && live && loaded) fullTexturePendingFrame = true;
+          }).catch(error=>{
+            if(!live) return;
+            host.dataset.mobileTexture = 'upgrade-failed';
+            console.error('[head] Full texture upgrade failed',error);
+          });
+        });
+      });
     }).catch(error => {
       if (!live) return;
       console.warn('[homepage head] Approved model failed to load', error);
@@ -517,6 +542,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
 
     return () => {
       live = false;
+      cancelAnimationFrame(upgradeFrame);
       stop();
       triggerRef.current = null;
       resizer.disconnect();
