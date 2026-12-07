@@ -1821,3 +1821,45 @@ test('desktop About layout is prepared without allocating future chapter texture
  assert.match(story,/function update\(dt,modelBounds\)\{[\s\S]*?buildPendingLines\(\);/);
  assert.match(head,/rect\.top < window\.innerHeight \* 2[\s\S]*?floatingStory\.warm\?\.\(\)/);
 });
+
+test('experimental mobile head restores full texture without remounting geometry',async()=>{
+  const {loadMobileProgressiveHead}=await import('../src/about/mobile-progressive-head.js');
+  const keys=['window','Image','__JW_PROGRESSIVE_HEAD__'];
+  const before=keys.map(k=>Object.getOwnPropertyDescriptor(globalThis,k));
+  const originalImage={width:1024,height:1024};
+  const texture={isTexture:true,image:originalImage,needsUpdate:false};
+  const mesh={isMesh:true,material:{map:texture},geometry:{id:'exact'}};
+  const scene={traverse(fn){fn(mesh);}};
+  const gltf={scene};
+  const calls=[];
+  const loader={async loadAsync(path){calls.push(path);return gltf;}};
+  const original={scene:{original:true}};
+  const fallback=async()=>original;
+  try{
+    globalThis.window={innerWidth:390};
+    globalThis.__JW_PROGRESSIVE_HEAD__=true;
+    globalThis.Image=class {
+      naturalWidth=4096; naturalHeight=4096;
+      async decode(){calls.push(this.src);}
+    };
+    const result=await loadMobileProgressiveHead(loader,fallback);
+    assert.equal(result.gltf,gltf);
+    assert.equal(texture.image,originalImage);
+    assert.deepEqual(calls,['/about/mobile-head-first.glb']);
+    assert.equal(await result.upgrade(()=>false),false);
+    assert.equal(texture.image,originalImage);
+    assert.equal(await result.upgrade(()=>true),true);
+    assert.equal(mesh.geometry.id,'exact');
+    assert.equal(result.gltf.scene,scene);
+    assert.equal(texture.image.naturalWidth,4096);
+    assert.equal(texture.needsUpdate,true);
+    globalThis.window.innerWidth=1440;
+    assert.deepEqual(await loadMobileProgressiveHead(loader,fallback),{gltf:original,upgrade:null});
+    globalThis.window.innerWidth=390;
+    globalThis.__JW_PROGRESSIVE_HEAD__=false;
+    assert.deepEqual(await loadMobileProgressiveHead(loader,fallback),{gltf:original,upgrade:null});
+  }finally{
+    keys.forEach((key,i)=>before[i]?Object.defineProperty(globalThis,key,before[i]):delete globalThis[key]);
+    performance.clearMarks('jw-mobile-head-preview-parsed');
+  }
+});
