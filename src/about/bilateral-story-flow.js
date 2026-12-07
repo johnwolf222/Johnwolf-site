@@ -1,4 +1,5 @@
 import {centeredHeadWordParts} from './head-word-split.js';
+import {isTabletStory} from './tablet-layout.js';
 
 /** Natural reading order, with two independently measured text corridors.
  * Words split ONLY at their true head intersection. Every target rectangle
@@ -94,7 +95,7 @@ export function installMobileStoryFlow(section){
  if(typeof window==='undefined'||!section)return()=>{};
  const articles=[...section.querySelectorAll('.jw-about-message')];
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
- const enabled=()=>window.innerWidth<=800&&!reduced.matches;
+ const enabled=()=>window.innerWidth<=800&&!isTabletStory()&&!reduced.matches;
  const entries=[];
  let head=null,raf=0,disposed=false,lastWidth=window.innerWidth,wasEnabled=enabled();
  const measureCanvas=document.createElement('canvas');
