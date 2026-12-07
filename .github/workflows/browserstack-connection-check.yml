@@ -52,3 +52,5 @@ jobs:
           print('BROWSERSTACK_INVENTORY',json.dumps({'iosCount':len(ios),'androidCount':len(android),'iphone13':[d for d in ios if d['device']=='iPhone 13'][:8],'androidExamples':android[:5],'catalogDoesNotGuaranteePlanEntitlement':True}))
           print('BROWSERSTACK_NO_SESSIONS_STARTED')
           PY
+
+# Fresh push after repository-secret configuration; do not reuse original queued event.
