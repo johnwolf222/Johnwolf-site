@@ -78,3 +78,11 @@
 @media (prefers-reduced-motion: reduce) {
   .jw-about-capabilities__track { will-change: auto; }
 }
+
+/* Keep the semantic level-two heading visually hidden despite global About h2 rules. */
+#root .about.jw-about-experience h2.jw-about-capabilities__sr-only {
+  margin: -1px;
+  font-size: 1px;
+  line-height: 1;
+  animation: none;
+}
