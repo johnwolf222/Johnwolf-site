@@ -1,6 +1,33 @@
+import { TextureLoader } from 'three';
+
+// Restrict the WebKit compatibility path to this approved model loader.
+// Three's built-in image-element path avoids createImageBitmap during
+// document teardown. GLTFLoader still applies the original glTF texture
+// sampler, color space, orientation, materials and mesh attributes.
+// This is a candidate until pixel sampling and visitor tests pass.
+function installWebKitTextureCompatibility(loader){
+  const ua=typeof navigator==='undefined'?'':navigator.userAgent;
+  const webkit=/AppleWebKit/i.test(ua)&&(!/Chrome|Chromium|Edg|OPR/i.test(ua)||/iPhone|iPad|iPod/i.test(ua));
+  if(!webkit||loader.userData?.jwvWebKitTextureCompatibility)return;
+  loader.userData={...loader.userData,jwvWebKitTextureCompatibility:true};
+  loader.register(parser=>{
+    if(parser.textureLoader?.isImageBitmapLoader){
+      const t=new TextureLoader(parser.options.manager);
+      t.setCrossOrigin(parser.options.crossOrigin);
+      t.setWithCredentials(parser.options.withCredentials);
+      t.setRequestHeader(parser.options.requestHeader);
+      t.setPriority(parser.options.priority);
+      t.setCache(parser.options.cache);
+      parser.textureLoader=t;
+    }
+    return {name:'JWV_webkit_head_texture_compatibility'};
+  });
+}
+
 // Lossless transport for the SHA-pinned model. Unsupported browsers or
 // failed transport requests use the unchanged GLB, with the same loader.
 export async function loadApprovedHead(loader,path){
+  installWebKitTextureCompatibility(loader);
   const optimized=typeof __JW_QUALIFIED_HEAD__==='string'?__JW_QUALIFIED_HEAD__:null;
   if(optimized){
     try{return await loader.loadAsync(optimized);}
