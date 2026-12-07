@@ -2,7 +2,16 @@ name: Production and candidate visitor qualification
 on:
   push:
     branches: [qa/production-qualification-dec07]
-    paths: ['.github/workflows/production-qualification.yml']
+    paths:
+      - '.github/workflows/production-qualification.yml'
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'index.html'
+      - 'about.html'
+      - 'package*.json'
+      - 'vite.config.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -101,6 +110,27 @@ jobs:
                   await reader.waitFor({state:'visible',timeout:15000});
                   const label=await dialog.getAttribute('aria-label');
                   assert.ok(label?.includes('case study'),'reader label');
+                  // Measure actual initial position after media dimensions settle,
+                  // without seeking, clicking or otherwise moving the reader.
+                  await reader.evaluate(async el=>{
+                    const media=[...el.querySelectorAll('img,video')];
+                    await Promise.race([Promise.all(media.map(m=>{
+                      if(m.tagName==='IMG'&&m.complete||m.tagName==='VIDEO'&&m.readyState>=1)return Promise.resolve();
+                      return new Promise(resolve=>{
+                        const done=()=>resolve();
+                        m.addEventListener(m.tagName==='IMG'?'load':'loadedmetadata',done,{once:true});
+                        m.addEventListener('error',done,{once:true});
+                      });
+                    })),new Promise(resolve=>setTimeout(resolve,8000))]);
+                  });
+                  await page.waitForTimeout(250);
+                  const opening=await reader.evaluate(el=>{
+                    const cycles=[...el.querySelectorAll('.jw-case-cycle')];
+                    const first=cycles[0],middle=cycles[1];
+                    const top=middle?.getBoundingClientRect().top-el.getBoundingClientRect().top;
+                    return {scrollTop:el.scrollTop,cycleHeight:first?.offsetHeight,middleOffset:top,imagesPending:[...el.querySelectorAll('img')].filter(x=>!x.complete).length,videosPending:[...el.querySelectorAll('video')].filter(x=>x.readyState<1).length};
+                  });
+                  console.log('READER_OPENING',JSON.stringify({browser:name,index:i,label,...opening}));
                   await page.screenshot({path:out+name+'-case-'+i+'.png',timeout:15000});
                   try {
                     await dialog.locator('.jw-case-library-toggle').click({timeout:15000});
