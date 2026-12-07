@@ -16,6 +16,8 @@ const HEAD_MODEL = '/about/head-interactive.glb';
 export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor }) {
   const stage = useRef(null);
   const canvas = useRef(null);
+  const fallbackImage = useRef(null);
+  const [startupReady, setStartupReady] = useState(() => window.innerWidth > 800);
   const triggerRef = useRef(null);
   const reducedRef = useRef(reducedMotion);
   reducedRef.current = reducedMotion;
@@ -27,7 +29,36 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
   const [failed, setFailed] = useState(false);
   const [contextVersion, setContextVersion] = useState(0);
 
+  // Give the existing approved mobile portrait a genuine opportunity to paint
+  // before allocating WebGL resources. Desktop startup remains unchanged.
   useEffect(() => {
+    if (startupReady) return undefined;
+    let cancelled = false, scheduled = false, first = 0, second = 0;
+    const schedule = () => {
+      if (cancelled || scheduled) return;
+      scheduled = true;
+      first = requestAnimationFrame(() => {
+        second = requestAnimationFrame(() => {
+          if (cancelled) return;
+          performance.mark('jw-mobile-head-paint-opportunity');
+          setStartupReady(true);
+        });
+      });
+    };
+    const deadline = window.setTimeout(schedule, 2000);
+    const image = fallbackImage.current;
+    if (image && typeof image.decode === 'function') image.decode().then(schedule, schedule);
+    else schedule();
+    return () => {
+      cancelled = true;
+      window.clearTimeout(deadline);
+      cancelAnimationFrame(first);
+      cancelAnimationFrame(second);
+    };
+  }, [startupReady]);
+
+  useEffect(() => {
+    if (!startupReady) return undefined;
     const host = stage.current;
     const surface = canvas.current;
     if (!host || !surface) return undefined;
@@ -38,6 +69,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       setFailed(false);
     }
 
+    performance.mark('jw-head-renderer-start');
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({
@@ -501,6 +533,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       }
       if (!live) return;
       renderer.render(scene, camera);
+      performance.mark('jw-head-first-frame');
       // Pre-size About's scroll story before the user gets there, so the
       // section doesn't collapse while the gallery is swiping offscreen.
       floatingStory?.prepare();
@@ -548,7 +581,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
         // A lost context may already have disposed its GPU resources.
       }
     };
-  }, [contextVersion]);
+  }, [contextVersion, startupReady]);
 
   return (
     <div
@@ -570,6 +603,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
         aria-hidden="true"
       />
       <img
+        ref={fallbackImage}
         className={`jw-new-home__layer jw-new-home__head-fallback${ready ? ' is-hidden' : ''}`}
         src="/new-homepage/head-placeholder.svg"
         alt=""
