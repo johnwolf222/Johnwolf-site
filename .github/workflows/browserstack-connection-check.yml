@@ -54,3 +54,5 @@ jobs:
           PY
 
 # Fresh push after repository-secret configuration; do not reuse original queued event.
+
+# Recheck after confirmed credentials in production source repository.
