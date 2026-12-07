@@ -1,0 +1,132 @@
+name: Visual-safe model delivery experiment
+on:
+  push:
+    branches: [qa/visual-safe-model-delivery-dec07]
+    paths: ['.github/workflows/visual-safe-model-delivery.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build unchanged qualified baseline and derive HTML-only preload variant
+        run: |
+          git worktree add --detach "$RUNNER_TEMP/jwv-base" bfc48d6fa164cbf06cc548ca6908d019165844ba
+          (cd "$RUNNER_TEMP/jwv-base" && npm ci && npm run build)
+          mkdir -p device-evidence
+          cp -a "$RUNNER_TEMP/jwv-base/dist" "$RUNNER_TEMP/jwv-preload"
+          python3 - <<'PY'
+          import pathlib,os,hashlib
+          from collections import Counter
+          a=pathlib.Path(os.environ['RUNNER_TEMP'])/'jwv-base/dist'
+          b=pathlib.Path(os.environ['RUNNER_TEMP'])/'jwv-preload'
+          p=b/'index.html'
+          html=p.read_text()
+          assert html.count('</head>')==1
+          p.write_text(html.replace('</head>','<link rel="preload" as="fetch" href="/about/head-qualified-64641f9d.glb" crossorigin="anonymous" fetchpriority="low" media="(max-width: 700px)"/></head>'))
+          def tree(root): return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in root.rglob('*') if p.is_file()}
+          aa,bb=tree(a),tree(b)
+          assert aa.keys()==bb.keys()
+          diff=[k for k in aa if aa[k]!=bb[k]]
+          assert diff==['index.html'],diff
+          print('VISUAL_ASSET_PRESERVATION',{'files':len(aa),'changed':diff})
+          PY
+          python3 -m http.server 5174 --bind 127.0.0.1 --directory "$RUNNER_TEMP/jwv-base/dist" >/tmp/base.log 2>&1 &
+          python3 -m http.server 5173 --bind 127.0.0.1 --directory "$RUNNER_TEMP/jwv-preload" >/tmp/preload.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null && curl -fsS http://127.0.0.1:5174/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Measure reversible transport compression ceiling
+        run: |
+          node --input-type=module <<'JS'
+          import {readFileSync,writeFileSync} from 'node:fs';
+          import {gzipSync,gunzipSync,brotliCompressSync,brotliDecompressSync,constants} from 'node:zlib';
+          import {createHash} from 'node:crypto';
+          import assert from 'node:assert/strict';
+          const data=readFileSync(process.env.RUNNER_TEMP+'/jwv-base/dist/about/head-qualified-64641f9d.glb');
+          const sha=createHash('sha256').update(data).digest('hex');
+          assert.equal(sha,'64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06');
+          const gz=gzipSync(data,{level:9});
+          const br=brotliCompressSync(data,{params:{[constants.BROTLI_PARAM_QUALITY]:11}});
+          assert.ok(gunzipSync(gz).equals(data)&&brotliDecompressSync(br).equals(data));
+          const r={sha,originalBytes:data.length,gzipBytes:gz.length,brotliBytes:br.length,roundTripExact:true};
+          console.log('EXACT_TRANSPORT_CEILING',JSON.stringify(r));
+          writeFileSync('device-evidence/transport.json',JSON.stringify(r,null,2));
+          JS
+      - name: Install isolated browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-device" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/jwv-device/node_modules/.bin/playwright" install --with-deps chromium
+      - name: Three interleaved directly throttled mobile pairs
+        run: |
+          cat > "$RUNNER_TEMP/jwv-device/check.mjs" <<'JS'
+          import {chromium} from 'playwright';
+          import {writeFile} from 'node:fs/promises';
+          import assert from 'node:assert/strict';
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
+          const results={baseline:[],preload:[]};
+          try{
+            for(let i=0;i<3;i++){
+              const modes=i%2===0?['baseline','preload']:['preload','baseline'];
+              for(const mode of modes){
+                const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:3,isMobile:true,hasTouch:true});
+                const page=await context.newPage();
+                try{
+                  const cdp=await context.newCDPSession(page);
+                  await cdp.send('Network.enable');
+                  await cdp.send('Network.setCacheDisabled',{cacheDisabled:true});
+                  await cdp.send('Network.emulateNetworkConditions',{offline:false,latency:150,downloadThroughput:1600000/8,uploadThroughput:750000/8,connectionType:'cellular3g'});
+                  await cdp.send('Emulation.setCPUThrottlingRate',{rate:4});
+                  await page.addInitScript(()=>{
+                    const e=window.__directStartup={lcp:[],ready:null};
+                    new PerformanceObserver(list=>{
+                      for(const p of list.getEntries())e.lcp.push({time:p.startTime,size:p.size,tag:p.element?.tagName,cls:p.element?.getAttribute('class')});
+                    }).observe({type:'largest-contentful-paint',buffered:true});
+                    const scan=()=>{
+                      if(e.ready==null&&document.querySelector('.jw-new-home__head-canvas.is-ready')){
+                        e.ready=performance.now();
+                      }
+                    };
+                    new MutationObserver(scan).observe(document,{childList:true,subtree:true,attributes:true,attributeFilter:['class']});
+                  });
+                  await page.goto('http://127.0.0.1:'+(mode==='baseline'?5174:5173)+'/',{waitUntil:'domcontentloaded',timeout:180000});
+                  await page.waitForFunction(()=>window.__directStartup.ready!=null,null,{timeout:180000});
+                  await page.waitForTimeout(1000);
+                  const r=await page.evaluate(()=>({nativeLcp:window.__directStartup.lcp.at(-1)?.time??null,ready:window.__directStartup.ready,lcpEntries:window.__directStartup.lcp,firstContentfulPaint:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,headCount:document.querySelectorAll('.jw-continuous-head').length,resources:performance.getEntriesByType('resource').filter(r=>/head.*(glb|webp|svg)/.test(r.name)).map(r=>({url:r.name,bytes:r.transferSize,start:r.startTime,end:r.responseEnd}))}));
+                  assert.equal(r.headCount,1);
+                  assert.equal(r.resources.filter(x=>x.url.includes('head-qualified-64641f9d.glb')).length,1,'Expected one model resource entry');
+                  assert.equal(r.resources.filter(x=>x.url.includes('head-qualified-64641f9d.glb')&&x.bytes>0).length,1,'Expected one cold model transfer');
+                  assert.ok(Number.isFinite(r.nativeLcp)&&Number.isFinite(r.ready)&&Number.isFinite(r.firstContentfulPaint));
+                  results[mode].push(r);
+                  console.log('DIRECT_MOBILE',mode,i+1,JSON.stringify(r));
+                  await page.screenshot({path:'device-evidence/'+mode+'-'+i+'.png',timeout:30000});
+                  await writeFile('device-evidence/direct-results.json',JSON.stringify(results,null,2));
+                }finally{await context.close();}
+              }
+            }
+            const median=(list,k)=>list.map(r=>r[k]).sort((a,b)=>a-b)[1];
+            const summary=Object.fromEntries(['baseline','preload'].map(m=>[m,Object.fromEntries(['nativeLcp','ready','firstContentfulPaint'].map(k=>[k,median(results[m],k)]))]));
+            console.log('DIRECT_MOBILE_MEDIANS',JSON.stringify(summary));
+            const pass=summary.preload.ready<=summary.baseline.ready*.95 && summary.preload.nativeLcp<=summary.baseline.nativeLcp*1.05 && summary.preload.firstContentfulPaint<=summary.baseline.firstContentfulPaint*1.05;
+            console.log('DELIVERY_ACCEPTANCE',JSON.stringify({pass,minimumReadyGainPercent:5,maxPaintRegressionPercent:5}));
+            await writeFile('device-evidence/direct-summary.json',JSON.stringify(summary,null,2));
+          }finally{await browser.close();}
+          JS
+          node "$RUNNER_TEMP/jwv-device/check.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: visual-safe-model-delivery-evidence
+          path: device-evidence/
+          retention-days: 7
