@@ -4,7 +4,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ProjectsSequence.css';
 import LivePaperRenderer from './LivePaperRenderer.jsx';
-import CaseStudyReader from './CaseStudyReader.jsx';
+
 import { createHomePaperMotion } from './HomePaperMotion.js';
 import { needsPaperFrame } from './about/paper-frame-visibility.js';
 import {
@@ -22,6 +22,12 @@ import {
   gallerySnapDuration, gallerySwipeDirection,
   homeGalleryTransitionDuration,
 } from './GalleryLoopMotion.js';
+
+// Keep the case study content and styles out of the initial homepage bundle.
+// Intent prefetch and React.lazy share the browser's module cache.
+const loadCaseStudyReader = () => import('./CaseStudyReader.jsx');
+const CaseStudyReader = React.lazy(loadCaseStudyReader);
+const prefetchCaseStudyReader = () => { void loadCaseStudyReader().catch(() => {}); };
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -1252,8 +1258,8 @@ export default function ProjectsSequence() {
             <h3>{project.name}</h3>
             <p>{project.description}</p>
             <div className="jw-projects-stage__case-actions">
-              <button className="jw-case-open-button" type="button" onClick={() => setOpenedProject(project)} aria-label={'Open case study for ' + project.name}><span>View case study</span><span className="jw-case-open-button__icon" aria-hidden="true">↗︎</span></button>
-              <button className="jw-case-open-button jw-case-open-all" type="button" onClick={() => setOpenedProject({name:'All case studies'})}>All case studies</button>
+              <button className="jw-case-open-button" type="button" onPointerEnter={prefetchCaseStudyReader} onFocus={prefetchCaseStudyReader} onClick={() => setOpenedProject(project)} aria-label={'Open case study for ' + project.name}><span>View case study</span><span className="jw-case-open-button__icon" aria-hidden="true">↗︎</span></button>
+              <button className="jw-case-open-button jw-case-open-all" type="button" onPointerEnter={prefetchCaseStudyReader} onFocus={prefetchCaseStudyReader} onClick={() => setOpenedProject({name:'All case studies'})}>All case studies</button>
             </div>
           </div>
           <div className="jw-projects-stage__controls" aria-label="Featured projects">
@@ -1272,7 +1278,11 @@ export default function ProjectsSequence() {
         </div>
       </div>
     </section>
-    {openedProject && <CaseStudyReader selectedProject={openedProject} onClose={closeCaseStudy} />}
+    {openedProject && <React.Suspense fallback={createPortal(
+      <div role="status" style={{position:'fixed',bottom:24,left:'50%',transform:'translateX(-50%)',zIndex:10000,padding:'10px 18px',background:'#fff',color:'#111',borderRadius:4,pointerEvents:'none'}}>Opening case study…</div>,
+      document.body)}>
+      <CaseStudyReader selectedProject={openedProject} onClose={closeCaseStudy} />
+    </React.Suspense>}
     <LivePaperRenderer ref={gpuPaperRef} />
     {CARD_IDS.map((id, index) => createPortal(
       <div className="jw-projects-stage__card" key={id}
