@@ -9,6 +9,8 @@ export function installFloatingStory(scene,camera,stage,about){
  if(!articles.length)return {update(){},dispose(){}};
  const chapters=[];
  const textureAssets=[];
+ const pendingLines=[];
+ let nextLine=0;
  const root=new THREE.Group();
  scene.add(root);
  const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -144,6 +146,7 @@ export function installFloatingStory(scene,camera,stage,about){
    root.remove(a.mesh);a.geometry.dispose();a.material.dispose();a.texture.dispose();
   }
   textureAssets.length=0;chapters.length=0;positions=[];
+  pendingLines.length=0;nextLine=0;
  }
  function layout(){
   const rect=stage.getBoundingClientRect(),vw=rect.width,vh=rect.height;
@@ -178,17 +181,7 @@ export function installFloatingStory(scene,camera,stage,about){
    let offset=0;
    for(const item of lines){
     if(item.paragraph){offset+=lineHeightPx*.57;continue;}
-    const asset=makeLine(item.text,fontPx);
-    const defaultEdge=(left?-(mobile?.12:.16):(mobile?.12:.16));
-    const inkWidth=asset.width-2*asset.pad;
-    asset.mesh.userData.storyLine={
-     left,defaultEdge,worldWidth:asset.width,worldHeight:asset.height,
-     inkWidth,pad:asset.pad,hoverWords:asset.words,
-     screenY:nextTop+offset,screenFont:fontPx
-    };
-    asset.mesh.position.x=left?-asset.width/2:asset.width/2;
-    asset.mesh.userData.storyLine.baseX=asset.mesh.position.x;
-    chapters.push(asset.mesh);
+    pendingLines.push({text:item.text,fontPx,left,mobile,screenY:nextTop+offset});
     offset+=lineHeightPx;
    }
    positions[index]={top:nextTop,height:offset};
@@ -217,11 +210,35 @@ export function installFloatingStory(scene,camera,stage,about){
   const capabilityHeight=capabilitiesPanel?.getBoundingClientRect().height || vh;
   const toolsHeight=toolsPanel?.getBoundingClientRect().height || vh;
   about.dataset.storyHeightSource='three';
+  about.dataset.storyTextureState='pending';
   about.style.minHeight=Math.ceil(storyEnd+breathing+capabilityHeight+toolsHeight)+'px';
+ }
+ function buildPendingLines(budgetMs=Infinity){
+  const started=performance.now();
+  let built=0;
+  while(nextLine<pendingLines.length){
+   const {text,fontPx,left,mobile,screenY}=pendingLines[nextLine++];
+   const asset=makeLine(text,fontPx);
+   const defaultEdge=(left?-(mobile?.12:.16):(mobile?.12:.16));
+   const inkWidth=asset.width-2*asset.pad;
+   asset.mesh.userData.storyLine={
+    left,defaultEdge,worldWidth:asset.width,worldHeight:asset.height,
+    inkWidth,pad:asset.pad,hoverWords:asset.words,
+    screenY,screenFont:fontPx
+   };
+   asset.mesh.position.x=left?-asset.width/2:asset.width/2;
+   asset.mesh.userData.storyLine.baseX=asset.mesh.position.x;
+   chapters.push(asset.mesh);
+   built++;
+   if(Number.isFinite(budgetMs)&&(built>=4||performance.now()-started>=budgetMs))break;
+  }
+  about.dataset.storyTextureState=nextLine===pendingLines.length?'ready':'pending';
  }
  function update(dt,modelBounds){
   layout();
   if(!enabled)return;
+  // A direct jump to About must still render every original line.
+  buildPendingLines();
   // Document native scroll: this controls the same 3D scene without wheel hijacking.
   scrollSmooth=smooth(scrollSmooth,window.scrollY,10,dt);
   const aboutStart=window.scrollY+about.getBoundingClientRect().top;
@@ -300,9 +317,11 @@ export function installFloatingStory(scene,camera,stage,about){
   // Set exact geometry BEFORE scrolling into this section, rather than
   // shrinking the page during the Projects → About transition.
   prepare(){layout();root.visible=false},
+  warm(){layout();buildPendingLines(2);root.visible=false},
   setVisible(visible){root.visible=Boolean(visible)},
   update,dispose(){
   delete about.dataset.storyHeightSource;
+  delete about.dataset.storyTextureState;
   window.removeEventListener('pointermove',onPointerMove);
   window.removeEventListener('blur',clearPointer);
   document.removeEventListener('pointerleave',clearPointer);
