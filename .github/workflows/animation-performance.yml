@@ -1,7 +1,7 @@
 name: Animation and performance qualification
 on:
   push:
-    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07]
+    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07, qa/mobile-critical-shell-dec07]
     paths:
       - '.github/workflows/animation-performance.yml'
       - 'src/**'
@@ -109,6 +109,16 @@ jobs:
                 start=await capture('home');await page.waitForTimeout(900);const next=await pose();
                 assert.equal(start.headCount,1,'persistent head count');assert.equal(start.cardCount,21,'paper count');
                 assert.ok(start.headReady||start.headFallback,'no head or fallback');
+                if(mobile&&process.env.GITHUB_REF_NAME==='qa/mobile-critical-shell-dec07'){
+                  assert.ok(start.headReady,'real head must initialize');
+                  const evidence=await page.evaluate(()=>window.__jwvStartupEvidence);
+                  const marks=evidence?.marks;
+                  assert.ok(marks&&Number.isFinite(marks['jwv-shell-paint-opportunity'])&&Number.isFinite(marks['jwv-app-import-start'])&&Number.isFinite(marks['jwv-shell-handoff']),JSON.stringify(marks));
+                  assert.ok(marks['jwv-shell-paint-opportunity']<=marks['jwv-app-import-start']&&marks['jwv-app-import-start']<=marks['jwv-shell-handoff'],JSON.stringify(marks));
+                  assert.equal(await page.locator('#jwv-critical-shell').count(),0);
+                  console.log('CRITICAL_SHELL_EVIDENCE',JSON.stringify(evidence));
+                  await writeFile('motion-qa/mobile-startup-evidence.json',JSON.stringify(evidence,null,2));
+                }
                 assert.ok(next.cardPoses.some((p,i)=>p.transform!==start.cardPoses[i].transform||p.opacity!==start.cardPoses[i].opacity),'idle paper did not move');
                 return {start,next};
               });
