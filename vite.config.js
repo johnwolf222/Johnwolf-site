@@ -49,13 +49,26 @@ function qualifiedDelivery(){
   console.info('[delivery] Verified original and derived asset hashes.');
   return {head:'/about/head-qualified-64641f9d.glb',riches:'/brands/riches-qualified.webp'};
 }
+function progressiveHeadExperiment(){
+  if(process.env.JW_MOBILE_PROGRESSIVE_HEAD!=='1')return false;
+  const base=join(root,'public/about');
+  const m=JSON.parse(readFileSync(join(base,'mobile-head-experiment.json'),'utf8'));
+  const hash=name=>createHash('sha256').update(readFileSync(join(base,name))).digest('hex');
+  if(m.sourceSha256!=='64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06' ||
+     hash('head-qualified-64641f9d.glb')!==m.sourceSha256 ||
+     hash('mobile-head-first.glb')!==m.firstSha256 ||
+     hash('mobile-head-full.webp')!==m.fullTextureSha256 ||
+     !m.geometryAndOtherPhysicalRangesExact || m.firstBytes>=m.sourceBytes*.6)
+    throw new Error('Progressive head experiment integrity failed');
+  return true;
+}
 export default defineConfig(()=>{
   ensureApprovedModel();
   prepareCaseMediaDimensions(root);
   const delivery=qualifiedDelivery();
   const transport=prepareHeadTransport(root);
   return {
-    define:{__JW_HEAD_TRANSPORT__:JSON.stringify(transport),__JW_QUALIFIED_HEAD__:JSON.stringify(delivery.head),__JW_QUALIFIED_RICHES__:JSON.stringify(delivery.riches)},
+    define:{__JW_PROGRESSIVE_HEAD__:JSON.stringify(progressiveHeadExperiment()),__JW_HEAD_TRANSPORT__:JSON.stringify(transport),__JW_QUALIFIED_HEAD__:JSON.stringify(delivery.head),__JW_QUALIFIED_RICHES__:JSON.stringify(delivery.riches)},
     build:{rollupOptions:{input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
   };
 });
