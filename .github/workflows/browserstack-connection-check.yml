@@ -1,0 +1,54 @@
+name: BrowserStack read-only connection check
+on:
+  push:
+    branches: [qa/physical-mobile-evidence-dec07]
+    paths: ['.github/workflows/browserstack-connection-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - name: Verify credentials and available real-device inventory without starting tests
+        env:
+          BROWSERSTACK_USERNAME: ${{ secrets.BROWSERSTACK_USERNAME }}
+          BROWSERSTACK_ACCESS_KEY: ${{ secrets.BROWSERSTACK_ACCESS_KEY }}
+        run: |
+          python3 - <<'PY'
+          import os, json, base64, urllib.request, urllib.error
+          u=os.getenv('BROWSERSTACK_USERNAME','')
+          k=os.getenv('BROWSERSTACK_ACCESS_KEY','')
+          if not u or not k:
+              print('BROWSERSTACK_CONNECTION',json.dumps({'authenticated':False,'usernameConfigured':bool(u),'accessKeyConfigured':bool(k)}))
+              raise SystemExit(1)
+          auth=base64.b64encode((u+':'+k).encode()).decode()
+          print('::add-mask::'+auth)
+          def get(endpoint):
+              req=urllib.request.Request('https://api.browserstack.com/automate/'+endpoint,headers={'Authorization':'Basic '+auth,'Accept':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=30) as response:
+                      return json.load(response)
+              except urllib.error.HTTPError as e:
+                  print('BROWSERSTACK_API_STATUS',endpoint,e.code)
+                  raise SystemExit(1)
+              except Exception as e:
+                  print('BROWSERSTACK_API_ERROR',endpoint,type(e).__name__)
+                  raise SystemExit(1)
+          plan=get('plan.json')
+          if not isinstance(plan,dict) or 'automate_plan' not in plan:
+              print('BROWSERSTACK_CONNECTION unexpected plan response')
+              raise SystemExit(1)
+          safe={f:plan.get(f) for f in ['automate_plan','parallel_sessions_running','team_parallel_sessions_max_allowed','parallel_sessions_max_allowed','queued_sessions','queued_sessions_max_allowed']}
+          print('BROWSERSTACK_CONNECTION',json.dumps({'authenticated':True,'plan':safe,'deviceSessionsStarted':0}))
+          devices=get('browsers.json')
+          if not isinstance(devices,list):
+              print('BROWSERSTACK_INVENTORY unexpected response')
+              raise SystemExit(1)
+          mobile=[{f:d.get(f) for f in ['device','os','os_version','browser','browser_version','real_mobile']} for d in devices if str(d.get('real_mobile','')).lower()=='true' and str(d.get('os','')).lower() in ['ios','android']]
+          ios=[d for d in mobile if str(d['os']).lower()=='ios']
+          android=[d for d in mobile if str(d['os']).lower()=='android']
+          print('BROWSERSTACK_INVENTORY',json.dumps({'iosCount':len(ios),'androidCount':len(android),'iphone13':[d for d in ios if d['device']=='iPhone 13'][:8],'androidExamples':android[:5],'catalogDoesNotGuaranteePlanEntitlement':True}))
+          print('BROWSERSTACK_NO_SESSIONS_STARTED')
+          PY
