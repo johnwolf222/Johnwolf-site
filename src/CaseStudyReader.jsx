@@ -6,6 +6,19 @@ import {wrapCaseStudyScrollTop} from './caseStudyScrollLoop.mjs';
 import {caseStudyStory,caseStudySwipeDirection} from './caseStudyStory.mjs';
 import './CaseStudyReader.css';
 
+// Generated from the approved local media, not guessed display sizes.
+// The optional lookup permits the original build before the measurement
+// manifest is committed. Once present, the media's intrinsic space is
+// reserved before the network request or video metadata completes.
+const mediaDimensions=import.meta.glob('./content/case-study-media-dimensions.json',{eager:true,import:'default'})['./content/case-study-media-dimensions.json']||{};
+const mediaSize=src=>{
+ const m=mediaDimensions[src];
+ return m?{width:m.width,height:m.height}:{};
+};
+const videoSize=src=>{
+ const m=mediaDimensions[src];
+ return m?{width:m.width,height:m.height,style:{aspectRatio:m.width+' / '+m.height}}:{};
+};
 const entries=content.studies;
 const upcoming=content.upcoming||[];
 const lookup=Object.fromEntries(entries.map(item=>[item.id,item]));
@@ -32,8 +45,8 @@ function Comparison({section}){
  return <figure className="jw-case-comparison">
   <div className="jw-case-comparison__head"><span>{section.title}</span><span>DRAG TO COMPARE</span></div>
   <div className="jw-case-comparison__stage" style={{'--jw-split':split+'%'}}>
-   <img src={section.before} alt={section.beforeLabel+' version'} loading="eager" draggable={false}/>
-   <img className="jw-case-comparison__overlay" src={section.after} alt={section.afterLabel+' version'} loading="eager" draggable={false}/>
+   <img src={section.before} {...mediaSize(section.before)} alt={section.beforeLabel+' version'} loading="eager" draggable={false}/>
+   <img className="jw-case-comparison__overlay" src={section.after} {...mediaSize(section.after)} alt={section.afterLabel+' version'} loading="eager" draggable={false}/>
    <div className="jw-case-comparison__line" aria-hidden="true"><span>↔</span></div>
    <input type="range" min="0" max="100" value={split} onChange={event=>setSplit(Number(event.target.value))}
      aria-label={'Compare '+section.title+' '+section.beforeLabel+' and '+section.afterLabel}/>
@@ -65,16 +78,16 @@ function LoopingFilm({section,cycle}){
   return()=>{observer.disconnect();document.removeEventListener('visibilitychange',onVisibility);video.pause();};
  },[section.src,cycle]);
  return <figure className="jw-case-video">
-  <video ref={ref} src={section.src} poster={section.poster||undefined}
+  <video ref={ref} src={section.src} {...videoSize(section.src)} poster={section.poster||undefined}
     autoPlay muted loop playsInline controls preload="metadata"
     disablePictureInPicture aria-label={section.title}/>
   <figcaption>{section.title}</figcaption>
  </figure>;
 }
 function StoryMedia({section,cycle}){
- if(section.type==='image')return <figure className="jw-case-image"><img src={section.src} alt={section.alt} loading="eager" decoding="async" draggable={false}/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
+ if(section.type==='image')return <figure className="jw-case-image"><img src={section.src} {...mediaSize(section.src)} alt={section.alt} loading="eager" decoding="async" draggable={false}/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
  if(section.type==='grid')return <div className={'jw-case-grid jw-case-grid--'+section.columns+(section.variant?' jw-case-grid--'+section.variant:'')} aria-label="Editorial art direction">
-  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async" draggable={false}/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
+  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img src={src} {...mediaSize(src)} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async" draggable={false}/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
  </div>;
  if(section.type==='text')return <div className="jw-case-interlude"><p><Ink phrases={section.emphasis}>{section.body}</Ink></p></div>;
  if(section.type==='video')return <LoopingFilm section={section} cycle={cycle}/>;
@@ -89,7 +102,7 @@ function OneCycle({study,cycle}){
    <h2 className="jw-case-study-heading">{study.name}</h2>
    <p><Ink phrases={study.highlights}>{story.opening}</Ink></p>
   </div>
-  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img src={study.cover} alt={study.name+' original brand artwork'} loading="eager" decoding="async" draggable={false}/><figcaption className="jw-case-media-caption">{study.eyebrow}</figcaption></figure>}
+  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img src={study.cover} {...mediaSize(study.cover)} alt={study.name+' original brand artwork'} loading="eager" decoding="async" draggable={false}/><figcaption className="jw-case-media-caption">{study.eyebrow}</figcaption></figure>}
   {study.sections.map((section,i)=><section className="jw-case-story-block" key={i}>
    <StoryMedia section={section} cycle={cycle}/>
    {story.afterMedia[i]&&<div className="jw-case-story-note"><p><Ink phrases={study.highlights}>{story.afterMedia[i]}</Ink></p></div>}
@@ -351,10 +364,10 @@ export default function CaseStudyReader({selectedProject,onClose}){
    {!study?<div className="jw-case-library" aria-label="All case studies">
      <div className="jw-case-library__intro"><span>JOHN WOLF · CASE STUDIES</span><h2>All case studies</h2><p>Explore all {entries.length} case studies, each focused on the creative decisions and finished work.</p></div>
      <div className="jw-case-library__grid">{entries.map(item=><button type="button" className={'jw-case-tile'+(item.tileCover?' jw-case-tile--custom-cover':'')} key={item.id} onClick={()=>{setActive(item.id);setDetails(false);}} style={{'--jw-case-color':item.highlight}}>
-       {(item.tileCover||item.cover)?<img src={item.tileCover||item.cover} alt="" loading="lazy"/>:<div className="jw-case-tile__type">{item.name}</div>}
+       {(item.tileCover||item.cover)?<img src={item.tileCover||item.cover} {...mediaSize(item.tileCover||item.cover)} alt="" loading="lazy"/>:<div className="jw-case-tile__type">{item.name}</div>}
        <span>{item.name}<b aria-hidden="true">↗︎</b></span>
      </button>)}{upcoming.map(item=><div className="jw-case-tile jw-case-tile--custom-cover jw-case-tile--upcoming" key={item.id} style={{'--jw-case-color':item.highlight}} aria-label={item.name+', case study coming soon'}>
-        <img src={item.tileCover} alt={item.name+' cover artwork'} loading="lazy"/>
+        <img src={item.tileCover} {...mediaSize(item.tileCover)} alt={item.name+' cover artwork'} loading="lazy"/>
         <span>{item.name}<b>Coming soon</b></span>
       </div>)}</div>
     </div>:<div ref={scrollRef} className="jw-case-scroll" style={{'--jw-case-color':study.highlight}} onScroll={cycleScroll} onDragStart={event=>event.preventDefault()} key={study.id} tabIndex={0} aria-label={study.name+' case study, scroll vertically or swipe left or right to switch studies'}>
