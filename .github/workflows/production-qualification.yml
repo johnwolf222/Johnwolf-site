@@ -215,3 +215,5 @@ jobs:
           name: candidate-qualification-evidence
           path: production-qa/
           retention-days: 7
+
+# Requalify the complete visitor journey before considering the shell for release.
