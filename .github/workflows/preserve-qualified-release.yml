@@ -1,0 +1,52 @@
+name: Preserve exact qualified release commit
+on:
+  push:
+    branches: [qa/production-lossless-only-dec07]
+    paths: ['.github/workflows/preserve-qualified-release.yml']
+permissions:
+  contents: read
+  actions: read
+jobs:
+  preserve:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Retrieve exact tested commit only after successful gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: '47943350869'
+          EXPECTED_SHA: bc9506892c6c2d9f8e615bdf003de894f926b474
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 48); do
+            gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID" > "$RUNNER_TEMP/run.json"
+            jq -e --arg sha "$EXPECTED_SHA" '.head_sha==$sha and .head_branch=="qa/production-lossless-only-dec07"' "$RUNNER_TEMP/run.json" >/dev/null
+            if [ "$(jq -r .status "$RUNNER_TEMP/run.json")" = completed ]; then break; fi
+            sleep 15
+          done
+          jq -e '.status=="completed" and .conclusion=="success"' "$RUNNER_TEMP/run.json" >/dev/null
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$RUN_ID/artifacts" > "$RUNNER_TEMP/artifacts.json"
+          id=$(jq -er '.artifacts|map(select(.name=="production-lossless-only-evidence" and .expired==false))|if length==1 then .[0].id else error("artifact mismatch") end' "$RUNNER_TEMP/artifacts.json")
+          digest=$(jq -er '.artifacts[]|select(.name=="production-lossless-only-evidence")|.digest' "$RUNNER_TEMP/artifacts.json")
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$id/zip" > "$RUNNER_TEMP/release.zip"
+          test "$digest" = "sha256:$(sha256sum "$RUNNER_TEMP/release.zip"|cut -d' ' -f1)"
+          unzip -p "$RUNNER_TEMP/release.zip" gate.json > "$RUNNER_TEMP/gate.json"
+          jq -e '.pass==true and .gains.ready>=0.05 and .gains.lcp>=-0.05 and .gains.fcp>=-0.05' "$RUNNER_TEMP/gate.json" >/dev/null
+          unzip -p "$RUNNER_TEMP/release.zip" candidate.bundle > "$RUNNER_TEMP/candidate.bundle"
+          git bundle verify "$RUNNER_TEMP/candidate.bundle"
+          git fetch "$RUNNER_TEMP/candidate.bundle" HEAD
+          candidate=$(git rev-parse FETCH_HEAD)
+          test "$(git rev-parse "$candidate^")" = "$EXPECTED_SHA"
+          test "$(git show "$candidate:public/about/head-qualified-64641f9d.glb"|sha256sum|cut -d' ' -f1)" = 64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06
+          git diff --name-only "$EXPECTED_SHA" "$candidate" | sort > "$RUNNER_TEMP/changed"
+          printf '%s\n' public/about/head-qualified-64641f9d.glb src/HomepageHead.jsx src/about/load-qualified-head.js src/about/main.js vite.config.js | sort > "$RUNNER_TEMP/expected"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/changed"
+          git push origin "$candidate:refs/heads/release/lossless-head-qualified-dec07"
+          echo "PRESERVED_RELEASE_COMMIT $candidate"
+          cat "$RUNNER_TEMP/gate.json"
