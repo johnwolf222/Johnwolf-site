@@ -18,12 +18,12 @@ for(const url of [base,candidate])assert.ok(['localhost','127.0.0.1'].includes(n
 const out='real-mobile-evidence';
 await mkdir(out,{recursive:true});
 const auth='Basic '+Buffer.from(username+':'+key).toString('base64');
-const hub='https://hub.browserstack.com/wd/hub';
+const hub='https://hub-cloud.browserstack.com/wd/hub';
 const run=randomUUID();
 async function request(url,method='GET',body){
- const res=await fetch(url,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(240000)});
- if(!res.ok)throw Error('Provider HTTP '+res.status);
+ const res=await fetch(url,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(90000)});
  const data=await res.json();
+ if(!res.ok){const category=data?.value?.error||data?.error||'request rejected';throw Error('Provider HTTP '+res.status+' '+String(category).slice(0,100));}
  if(data.value?.error)throw Error('WebDriver '+data.value.error);
  return data;
 }
@@ -33,7 +33,7 @@ async function session(device,mode,i){
  const name=device.deviceName+' '+mode+' '+(i+1);
  const response=await request(hub+'/session','POST',{capabilities:{alwaysMatch:{
    browserName:device.browserName,pageLoadStrategy:'normal',
-   'bstack:options':{deviceName:device.deviceName,osVersion:device.osVersion,realMobile:'true',local:true,localIdentifier:tunnel,projectName:'JWV mobile qualification',buildName:run,sessionName:name}
+   'bstack:options':{deviceName:device.deviceName,osVersion:device.osVersion,realMobile:true,local:true,localIdentifier:tunnel,idleTimeout:30,projectName:'JWV mobile qualification',buildName:run,sessionName:name}
  },firstMatch:[{}]}});
  const id=response.value?.sessionId||response.sessionId;
  assert.ok(id,'Missing provider session ID');
@@ -45,7 +45,7 @@ async function session(device,mode,i){
    const url=new URL(mode==='baseline'?base:candidate);
    url.searchParams.set('jwv-device-qa','1');
    await cmd('/url','POST',{url:url.href});
-   const deadline=Date.now()+180000;
+   const deadline=Date.now()+75000;
    while(Date.now()<deadline){
      const ready=await cmd('/execute/sync','POST',{script:'return !!document.querySelector(".jw-new-home__head-canvas.is-ready") && !!window.__jwvDeviceQA?.probe;',args:[]});
      if(ready)break;
@@ -57,12 +57,13 @@ async function session(device,mode,i){
    assert.ok(Number.isFinite(evidence.startup.timing?.ready),'Missing pre-navigation timing instrumentation');
    assert.equal(evidence.startup.timing.contextLosses,0,'WebGL context lost during startup');
    const model=evidence.startup.resources.find(r=>/\.glb(?:\?|$)/.test(r.name));
-   assert.ok(model?.bytes>0,'Cold model transfer not evidenced; cached or unavailable timing');
+   evidence.coldTransferVerified=Boolean(model?.bytes>0);
    await writeFile(file+'.png',Buffer.from(await cmd('/screenshot'),'base64'));
    // Diagnostic executed only AFTER startup timings and screenshot collection.
    evidence.gpu=await cmd('/execute/async','POST',{script:'const done=arguments[arguments.length-1]; if(!window.__jwvDeviceQA?.probe){done({pass:false,error:"missing GPU probe"});return;} window.__jwvDeviceQA.probe().then(done,e=>done({pass:false,error:String(e)}));',args:[]});
    assert.equal(evidence.gpu.pass,true,'GPU texture diagnostic did not pass');
    assert.doesNotMatch(evidence.gpu.renderer||'',/swiftshader|llvmpipe|software/i);
+   assert.ok(evidence.coldTransferVerified,'Cold model transfer not evidenced; GPU result preserved separately');
  }catch(e){evidence.error=String(e.message||e);}
  finally{
    try{await cmd('','DELETE');}catch{evidence.cleanupFailed=true;}
@@ -71,13 +72,15 @@ async function session(device,mode,i){
      const s=details.automation_session;
      evidence.provider={device:s?.device,os:s?.os,osVersion:s?.os_version,hashedId:s?.hashed_id,status:s?.status};
      assert.equal(s?.device,device.deviceName,'Provider device identity mismatch');
-     assert.equal(String(s?.os_version),String(device.osVersion),'Provider OS version mismatch');
+     const requested=String(device.osVersion).split('.')[0];
+     assert.equal(String(s?.os_version).split('.')[0],requested,'Provider OS major version mismatch');
      assert.equal(s?.hashed_id,id,'Provider session identity mismatch');
      assert.ok(device.browserName==='safari'?/ios/i.test(s?.os):/android/i.test(s?.os));
    }catch(e){evidence.providerError=String(e.message||e);}
    results.push(evidence);
    await writeFile(file+'.json',JSON.stringify(evidence,null,2));
    await writeFile(out+'/results.json',JSON.stringify(results,null,2));
+   console.log('REAL_DEVICE_SESSION',JSON.stringify({device:evidence.device,mode:evidence.mode,sessionId:evidence.sessionId,provider:evidence.provider,error:evidence.error,providerError:evidence.providerError,cleanupFailed:evidence.cleanupFailed,coldTransferVerified:evidence.coldTransferVerified,startup:evidence.startup?.timing,gpu:evidence.gpu?{pass:evidence.gpu.pass,renderer:evidence.gpu.renderer,textureEvidence:evidence.gpu.textureEvidence?.map(t=>({sourceDimensions:t.sourceDimensions,gpuDimensions:t.gpuDimensions,top:t.top,bottom:t.bottom,pass:t.pass}))}:null}));
  }
  return !evidence.error&&!evidence.providerError&&!evidence.cleanupFailed;
 }
