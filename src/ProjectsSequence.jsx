@@ -7,6 +7,7 @@ import LivePaperRenderer from './LivePaperRenderer.jsx';
 import CaseStudyReader from './CaseStudyReader.jsx';
 import { createHomePaperMotion } from './HomePaperMotion.js';
 import { needsPaperFrame } from './about/paper-frame-visibility.js';
+import { isTabletStory } from './about/tablet-layout.js';
 import {
   aboutHandoffProgress, departingCardOffset, aboutHeadPose,
   aboutIntroPose, aboutHeadOpacity, aboutHeadingReveal,
@@ -526,6 +527,9 @@ export default function ProjectsSequence() {
     let lastPinStart = NaN;
     let lastPinEnd = NaN;
     let syncFrame = 0;
+    let viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
+    let tabletViewport = isTabletStory();
+    let rotationFrame = 0, rotationPending = false, stableReadingAnchor = null;
     const galleryAnchor = () => galleryRestScrollY(docTop(section), height);
     const restingInGallery = () =>
       travel.progress >= TRAIN_END - .0001 &&
@@ -626,8 +630,30 @@ export default function ProjectsSequence() {
         snapState = 'idle';
       }, 'sine.inOut');
     };
+    const rememberReadingAnchor = () => {
+      if (!tabletViewport || rotationPending || viewportWidth !== window.innerWidth ||
+          viewportHeight !== window.innerHeight) return;
+      const y = window.scrollY, center = window.innerHeight * .5;
+      if (y <= pinned.end) {
+        stableReadingAnchor = { progress: clamp((y - pinned.start) / Math.max(1, pinned.end - pinned.start)) };
+        return;
+      }
+      const nodes = [section, aboutSection?.querySelector('.jw-about-statement'),
+        ...Array.from(aboutSection?.querySelectorAll('.jw-about-message') || []),
+        capabilitiesPanel, toolsPanel, document.querySelector('#contact')].filter(Boolean);
+      let nearest = null, distance = Infinity;
+      for (const node of nodes) {
+        const rect = node.getBoundingClientRect();
+        const d = Math.max(rect.top-center, center-rect.bottom, 0);
+        if (d < distance && rect.height > 0) {
+          nearest = { node, fraction: (center-rect.top)/rect.height }; distance=d;
+        }
+      }
+      stableReadingAnchor = nearest;
+    };
     const syncFromScroll = () => {
-      if (disposed) return;
+      if (disposed || rotationPending) return;
+      rememberReadingAnchor();
       const y = window.scrollY;
       if (y === lastNativePosition && pinned.start === lastPinStart &&
         pinned.end === lastPinEnd) return;
@@ -689,6 +715,45 @@ export default function ProjectsSequence() {
       // Home-sized mobile stage has NOT changed. Refreshing ScrollTrigger
       // on that event can recalculate pin positions and cancel the gallery
       // landing mid-flight. Real rotation/width changes still refresh.
+      const nextTablet = isTabletStory();
+      const actualResize = window.innerWidth !== viewportWidth || window.innerHeight !== viewportHeight;
+      if ((nextTablet || tabletViewport) && actualResize) {
+        const anchor = stableReadingAnchor;
+        viewportWidth = window.innerWidth; viewportHeight = window.innerHeight;
+        tabletViewport = nextTablet;
+        rotationPending = true;
+        cancelScrollTween();
+        touchOrigin = null;
+        queuedGalleryDeparture = null;
+        if (snapState === 'landing' || snapState === 'leaving') snapState = 'idle';
+        mobileOrbitPivot = null;
+        cancelAnimationFrame(rotationFrame);
+        // Wait for CSS, About's document height and the new artboard to settle.
+        rotationFrame = requestAnimationFrame(() => {
+          rotationFrame = requestAnimationFrame(() => {
+            if (disposed) return;
+            ScrollTrigger.refresh();
+            measure();
+            let destination = window.scrollY;
+            if (anchor && Number.isFinite(anchor.progress)) {
+              destination = pinned.start + anchor.progress * (pinned.end-pinned.start);
+            } else if (anchor?.node?.isConnected) {
+              destination = docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
+            }
+            const root = document.documentElement, previous = root.style.scrollBehavior;
+            root.style.scrollBehavior = 'auto';
+            window.scrollTo(0, Math.max(0,destination));
+            root.style.scrollBehavior = previous;
+            pinned.update();
+            lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
+            seekTravel(window.scrollY,pinned);
+            rotationPending=false; rotationFrame=0;
+            rememberReadingAnchor();
+          });
+        });
+        return;
+      }
+      viewportWidth=window.innerWidth; viewportHeight=window.innerHeight; tabletViewport=nextTablet;
       if (window.innerWidth === width && stableStageHeight() === height) return;
       const wasLanding = snapState === 'landing';
       const wasLeaving = snapState === 'leaving';
@@ -1066,6 +1131,7 @@ export default function ProjectsSequence() {
       hoverGalleryCard(-1);
       galleryControlsRef.current = null;
       cancelAnimationFrame(syncFrame);
+      cancelAnimationFrame(rotationFrame);
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
