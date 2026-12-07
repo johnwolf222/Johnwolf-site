@@ -373,6 +373,9 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
           ++aboutProjectionFrames % 4 === 0)
         publishVisibleHeadOrbit();
       const rect = aboutBounds();
+      // Warm later-section text only near its viewport, with a bounded frame budget.
+      if (floatingStory && !aboutActive && rect && rect.top < window.innerHeight * 2 && rect.bottom > 0 && window.innerWidth > 800 && !reducedRef.current)
+        floatingStory.warm?.();
       aboutSection?.classList.toggle('jw-about-reading',
         aboutActive && rect.top < -window.innerHeight * .62);
       if (!aboutActive) aboutColorTarget = 0;
