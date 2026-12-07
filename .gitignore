@@ -9,3 +9,6 @@ dist/
 # Generated at prebuild/predev from checksum-verified Git-tracked fragments.
 /public/brands/brewty/steam-pattern-film.mp4
 /public/brands/brewty/brand-film.mp4
+
+# Generated exact-byte transport; approved source and qualified derivatives are tracked.
+/public/about/head-interactive.transport.bin
