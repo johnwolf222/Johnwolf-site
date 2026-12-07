@@ -21,7 +21,9 @@ const auth='Basic '+Buffer.from(username+':'+key).toString('base64');
 const hub='https://hub-cloud.browserstack.com/wd/hub';
 const run=randomUUID();
 async function request(url,method='GET',body){
- const res=await fetch(url,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(90000)});
+ const creating=url===hub+'/session'&&method==='POST';
+ const timeout=creating?240000:90000;
+ const res=await fetch(url,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(timeout)});
  const data=await res.json();
  if(!res.ok){const category=data?.value?.error||data?.error||'request rejected';throw Error('Provider HTTP '+res.status+' '+String(category).slice(0,100));}
  if(data.value?.error)throw Error('WebDriver '+data.value.error);
@@ -31,12 +33,25 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const results=[];
 async function session(device,mode,i){
  const name=device.deviceName+' '+mode+' '+(i+1);
- const response=await request(hub+'/session','POST',{capabilities:{alwaysMatch:{
+ const plan=await request('https://api.browserstack.com/automate/plan.json');
+ assert.equal(plan.automate_plan,'Free','Free plan required');
+ assert.equal(plan.parallel_sessions_running,0,'Existing active session; stop rather than duplicate');
+ assert.equal(plan.queued_sessions,0,'Existing queued session; stop rather than duplicate');
+ console.log('DEVICE_SESSION_REQUEST',JSON.stringify({name,device,mode,run}));
+ const began=Date.now();
+ let response;
+ try{response=await request(hub+'/session','POST',{capabilities:{alwaysMatch:{
    browserName:device.browserName,pageLoadStrategy:'normal',
-   'bstack:options':{deviceName:device.deviceName,osVersion:device.osVersion,realMobile:true,local:true,localIdentifier:tunnel,idleTimeout:30,projectName:'JWV mobile qualification',buildName:run,sessionName:name}
- },firstMatch:[{}]}});
+   'bstack:options':{deviceName:device.deviceName,osVersion:device.osVersion,realMobile:true,local:true,localIdentifier:tunnel,idleTimeout:60,projectName:'JWV mobile qualification',buildName:run,sessionName:name}
+ },firstMatch:[{}]}});}catch(error){
+   const failure={run,device,mode,pair:i+1,stage:'session-creation',elapsedMs:Date.now()-began,error:String(error.message||error)};
+   await writeFile(out+'/session-creation-failure.json',JSON.stringify(failure,null,2));
+   console.log('DEVICE_SESSION_CREATION_FAILED',JSON.stringify(failure));
+   throw error;
+ }
  const id=response.value?.sessionId||response.sessionId;
  assert.ok(id,'Missing provider session ID');
+ console.log('DEVICE_SESSION_CREATED',JSON.stringify({id,device,mode,elapsedMs:Date.now()-began}));
  const path=hub+'/session/'+encodeURIComponent(id);
  const cmd=async(s,method='GET',body)=>(await request(path+s,method,body)).value;
  const evidence={device,mode,pair:i+1,sessionId:id};
@@ -44,13 +59,16 @@ async function session(device,mode,i){
  try{
    const url=new URL(mode==='baseline'?base:candidate);
    url.searchParams.set('jwv-device-qa','1');
+   await cmd('/timeouts','POST',{pageLoad:60000,script:30000});
    await cmd('/url','POST',{url:url.href});
+   console.log('DEVICE_NAVIGATION_COMPLETE',JSON.stringify({id,mode}));
    const deadline=Date.now()+75000;
    while(Date.now()<deadline){
      const ready=await cmd('/execute/sync','POST',{script:'return !!document.querySelector(".jw-new-home__head-canvas.is-ready") && !!window.__jwvDeviceQA?.probe;',args:[]});
      if(ready)break;
      await sleep(500);
    }
+   console.log('DEVICE_COLLECT_STARTUP',JSON.stringify({id,mode}));
    evidence.startup=await cmd('/execute/sync','POST',{script:`return {ready:!!document.querySelector('.jw-new-home__head-canvas.is-ready'),headCount:document.querySelectorAll('.jw-continuous-head').length,timing:window.__jwvRealTiming||null,ua:navigator.userAgent,dpr:devicePixelRatio,viewport:[innerWidth,innerHeight],resources:performance.getEntriesByType('resource').filter(r=>/head.*(glb|webp|svg)/.test(r.name)).map(r=>({name:r.name,bytes:r.transferSize,start:r.startTime,end:r.responseEnd}))};`,args:[]});
    assert.equal(evidence.startup.ready,true);
    assert.equal(evidence.startup.headCount,1);
