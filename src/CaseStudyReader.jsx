@@ -132,7 +132,7 @@ export default function CaseStudyReader({selectedProject,onClose}){
   focusReturn.current=document.activeElement;
   const previous=document.body.style.overflow;
   document.body.style.overflow='hidden';
-  closeRef.current?.focus();
+  closeRef.current?.focus({preventScroll:true});
   const onKey=event=>{
    if(event.key==='Escape'){event.preventDefault();onClose();}
    if(event.key==='Tab'){
@@ -146,12 +146,59 @@ export default function CaseStudyReader({selectedProject,onClose}){
   window.addEventListener('keydown',onKey);
   return()=>{document.body.style.overflow=previous;window.removeEventListener('keydown',onKey);focusReturn.current?.focus?.({preventScroll:true});};
  },[onClose]);
- useEffect(()=>{
+ useLayoutEffect(()=>{
   if(!study||!scrollRef.current)return;
   const root=scrollRef.current;
+  const first=root.firstElementChild;
+  if(!first)return;
   loopReady.current=false;
-  const id=requestAnimationFrame(()=>{root.scrollTop=root.firstElementChild?.offsetHeight||0;loopReady.current=true;});
-  return()=>cancelAnimationFrame(id);
+  let frame=0,disposed=false,interacted=false;
+  // Start in the middle copy, at its INTRODUCTION. While images, film
+  // metadata and fonts settle, the preceding copy can grow by thousands
+  // of pixels. Keep its boundary aligned until the visitor takes control.
+  // Never reset a real scroll gesture, comparison drag, or keyboard input.
+  const align=()=>{
+   if(disposed||interacted)return;
+   const height=first.offsetHeight;
+   if(height>80&&Math.abs(root.scrollTop-height)>.5)root.scrollTop=height;
+   if(progressRef.current)progressRef.current.style.strokeDashoffset='87.965';
+  };
+  const schedule=()=>{
+   if(disposed||interacted||frame)return;
+   frame=requestAnimationFrame(()=>{frame=0;align();});
+  };
+  const observer=new ResizeObserver(schedule);
+  const stopAlign=()=>{
+   if(interacted)return;
+   align();
+   interacted=true;
+   if(frame)cancelAnimationFrame(frame);
+   frame=0;
+   observer.disconnect();
+   loopReady.current=true;
+  };
+  const keys=event=>{
+   if(['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key))stopAlign();
+  };
+  // Pointerdown covers both the native touch reader and desktop drag.
+  // Wheel/keyboard cover non-pointer scrolling without overriding it.
+  root.addEventListener('pointerdown',stopAlign,{passive:true});
+  root.addEventListener('touchstart',stopAlign,{passive:true});
+  root.addEventListener('wheel',stopAlign,{passive:true});
+  root.addEventListener('keydown',keys);
+  observer.observe(first);
+  align();
+  schedule();
+  document.fonts?.ready.then(schedule);
+  return()=>{
+   disposed=true;
+   observer.disconnect();
+   if(frame)cancelAnimationFrame(frame);
+   root.removeEventListener('pointerdown',stopAlign);
+   root.removeEventListener('touchstart',stopAlign);
+   root.removeEventListener('wheel',stopAlign);
+   root.removeEventListener('keydown',keys);
+  };
  },[active]);
  const cycleScroll=event=>{
   const root=event.currentTarget;
