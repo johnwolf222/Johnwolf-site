@@ -41,6 +41,8 @@ const CARD_IDS = Array.from({ length: CARD_COUNT }, (_, i) => i + 1);
 const ENTRY_ORDER = [4, 5, 6, 0, 1, 2, 3];
 const fileFor = id => id === 9 ? '/brands/riches-approved-vertical.png' : '/new-homepage/approved-cards/' +
   String(id).padStart(2, '0') + (id > 13 ? '.avif' : '.webp');
+const deliveryArtwork = path => path === '/brands/riches-approved-vertical.png' &&
+  typeof __JW_QUALIFIED_RICHES__ === 'string' ? __JW_QUALIFIED_RICHES__ : path;
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
 const smooth = (n, a, b) => {
   const t = clamp((n - a) / Math.max(b - a, 0.00001));
@@ -1277,7 +1279,7 @@ export default function ProjectsSequence() {
         ref={node => { cardRefs.current[index] = node; }}
         data-artwork={id} data-phase="scatter"
         style={{ opacity: 0, visibility: 'hidden', zIndex: 10 }}>
-        <img src={fileFor(id)} alt="" draggable="false" />
+        <img src={deliveryArtwork(fileFor(id))} alt="" draggable="false" onError={event=>{const original=fileFor(id);if(event.currentTarget.getAttribute("src")!==original)event.currentTarget.src=original;}} />
       </div>, document.body, 'project-sheet-' + id
     ))}
   </>
