@@ -1808,3 +1808,16 @@ test('Tools keeps desktop landing while mobile settles a compact screen with one
   assert.match(source,/const onScrollEnd=\(\)=>/);
   assert.match(source,/window\.addEventListener\('touchstart', onTouchStart, \{ passive: true \}\)/);
 });
+
+test('desktop About layout is prepared without allocating future chapter textures',()=>{
+ const story=readFileSync(new URL('../src/about/floating-story.js',import.meta.url),'utf8');
+ const head=readFileSync(new URL('../src/HomepageHead.jsx',import.meta.url),'utf8');
+ const layout=story.slice(story.indexOf(' function layout(){'),story.indexOf(' function buildPendingLines('));
+ assert.match(layout,/pendingLines\.push\(/);
+ assert.doesNotMatch(layout,/makeLine\(/);
+ assert.match(story,/prepare\(\)\{layout\(\);root\.visible=false\}/);
+ assert.match(story,/warm\(\)\{layout\(\);buildPendingLines\(2\);root\.visible=false\}/);
+ assert.match(story,/built>=4\|\|performance\.now\(\)-started>=budgetMs/);
+ assert.match(story,/function update\(dt,modelBounds\)\{[\s\S]*?buildPendingLines\(\);/);
+ assert.match(head,/rect\.top < window\.innerHeight \* 2[\s\S]*?floatingStory\.warm\?\.\(\)/);
+});
