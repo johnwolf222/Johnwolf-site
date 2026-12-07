@@ -1,4 +1,4 @@
-name: iPad orientation — semantic scroll preservation
+name: iPad orientation — synchronized resize and trace
 on:
   push:
     branches: [qa/ipad-rotation-dec07]
@@ -8,6 +8,10 @@ permissions:
   contents: read
 jobs:
   browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -33,8 +37,10 @@ jobs:
       - name: Install browser tooling
         run: |
           npm install --prefix "$RUNNER_TEMP/jwv-ipad" --no-audit --no-fund playwright@1.55.0
-          "$RUNNER_TEMP/jwv-ipad/node_modules/.bin/playwright" install --with-deps chromium webkit
+          "$RUNNER_TEMP/jwv-ipad/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
       - name: Exercise rotation, chapter bounds, scrolling and phone/desktop regressions
+        env:
+          JWV_ENGINE: ${{ matrix.engine }}
         run: |
           cat > "$RUNNER_TEMP/jwv-ipad/rotation.mjs" <<'JS'
           import {chromium,webkit} from 'playwright';
@@ -69,15 +75,15 @@ jobs:
             await page.evaluate(({selector,fraction})=>{const el=document.querySelector(selector),r=el.getBoundingClientRect(),root=document.documentElement;const old=root.style.scrollBehavior;root.style.scrollBehavior='auto';scrollTo(0,scrollY+r.top+r.height*fraction-innerHeight*.5);root.style.scrollBehavior=old},{selector,fraction});
             await page.waitForTimeout(700);
           }
-          for(const [name,engine] of [['chromium',chromium],['webkit',webkit]]){
+          for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n])=>n===process.env.JWV_ENGINE)){
             const browser=await engine.launch(name==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}:{});
             try{
               for(const [label,landscape,portrait] of [['air',{width:1180,height:820},{width:820,height:1180}],['classic',{width:1024,height:768},{width:768,height:1024}],['pro',{width:1366,height:1024},{width:1024,height:1366}]]){
                 const ctx=await browser.newContext({viewport:landscape,deviceScaleFactor:2,isMobile:true,hasTouch:true});
                 const page=await ctx.newPage(),errors=[];
-                page.on('pageerror',e=>errors.push(e.message));
+                page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE_ERROR',e.stack||e.message)});page.on('console',m=>{if(m.text().includes('[tablet-rotation]'))console.log(m.text())});
                 try{
-                  await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+                  await page.goto('http://127.0.0.1:5173/?rotation-debug=1',{waitUntil:'domcontentloaded'});
                   await page.waitForSelector(selector,{timeout:60000});await page.waitForTimeout(500);
                   await inspect(page,name+'-'+label+'-home-landscape',true);
                   await jump(page,'[data-story="2"]');
@@ -103,8 +109,8 @@ jobs:
               if(name==='chromium'){
                 for(const [label,viewport,mobile] of [['phone',{width:390,height:844},true],['desktop',{width:1440,height:900},false]]){
                   const ctx=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile});
-                  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
-                  try{await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});await page.waitForSelector(selector,{timeout:60000});await inspect(page,label+'-home',false);await jump(page,'[data-story="2"]');await inspect(page,label+'-about',false);assert.equal(errors.length,0,JSON.stringify(errors));}finally{await ctx.close()}
+                  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE_ERROR',e.stack||e.message)});page.on('console',m=>{if(m.text().includes('[tablet-rotation]'))console.log(m.text())});
+                  try{await page.goto('http://127.0.0.1:5173/?rotation-debug=1',{waitUntil:'domcontentloaded'});await page.waitForSelector(selector,{timeout:60000});await inspect(page,label+'-home',false);await jump(page,'[data-story="2"]');await inspect(page,label+'-about',false);assert.equal(errors.length,0,JSON.stringify(errors));}finally{await ctx.close()}
                 }
               }
             }finally{await browser.close();await writeFile('rotation-evidence/results.json',JSON.stringify(report,null,2));}
@@ -115,6 +121,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ipad-rotation-evidence
+          name: ipad-rotation-evidence-${{ matrix.engine }}
           path: rotation-evidence/
           retention-days: 7
