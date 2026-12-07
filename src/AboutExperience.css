@@ -413,3 +413,8 @@
     opacity: 1; transform: none; transition: none;
   }
 }
+
+/* Tablet rotation restores the semantic chapter; avoid competing native anchor correction. */
+@media (min-width: 701px) and (max-width: 1366px) and (any-pointer: coarse) {
+  html { overflow-anchor: none; }
+}
