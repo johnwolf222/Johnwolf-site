@@ -1,0 +1,72 @@
+name: Lossless asset delivery laboratory
+on:
+  push:
+    branches: [qa/asset-delivery-lab-dec07]
+    paths: ['.github/workflows/asset-delivery-lab.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  asset-lab:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --disable-pip-version-check Pillow==11.3.0
+      - name: Measure exact-pixel alternatives and original GLB resource composition
+        run: |
+          mkdir -p asset-lab
+          python - <<'PY'
+          from PIL import Image
+          from io import BytesIO
+          from pathlib import Path
+          import gzip,struct,json,hashlib
+          out=Path('asset-lab')
+          report=[]
+          def trial(name,source):
+              try:
+                  im=Image.open(BytesIO(source))
+                  im.load()
+                  opts={k:im.info[k] for k in ('icc_profile','exif') if im.info.get(k)}
+                  dst=BytesIO()
+                  im.convert('RGBA').save(dst,format='WEBP',lossless=True,method=6,exact=True,**opts)
+                  encoded=dst.getvalue()
+                  check=Image.open(BytesIO(encoded))
+                  check.load()
+                  same=check.size==im.size and check.convert('RGBA').tobytes()==im.convert('RGBA').tobytes() and all(check.info.get(k)==v for k,v in opts.items())
+                  result={'name':name,'format':im.format,'dimensions':list(im.size),'originalBytes':len(source),'losslessWebpBytes':len(encoded),'exactPixelsAndMetadata':same,'savedBytes':len(source)-len(encoded)}
+                  if same and len(encoded)<len(source)*.9:
+                      (out/(name+'.webp')).write_bytes(encoded)
+              except Exception as e:
+                  result={'name':name,'error':str(e)}
+              report.append(result)
+              print('IMAGE_TRIAL',json.dumps(result))
+          model=Path('public/about/head-interactive.glb').read_bytes()
+          assert hashlib.sha1(b'blob '+str(len(model)).encode()+b'\0'+model).hexdigest()=='42fa6e31d60018fba35e2d553ae7f67e0b10924f'
+          size,kind=struct.unpack_from('<II',model,12)
+          assert kind==0x4e4f534a
+          doc=json.loads(model[20:20+size])
+          bin_size,bin_kind=struct.unpack_from('<II',model,20+size)
+          assert bin_kind==0x004e4942
+          binary=model[28+size:28+size+bin_size]
+          packed=gzip.compress(model,compresslevel=9,mtime=0)
+          assert gzip.decompress(packed)==model
+          print('MODEL_PROFILE',json.dumps({'originalBytes':len(model),'gzipBytes':len(packed),'images':len(doc.get('images',[])),'extensions':doc.get('extensionsUsed',[]),'binaryBytes':len(binary)}))
+          for i,image in enumerate(doc.get('images',[])):
+              if 'bufferView' in image:
+                  v=doc['bufferViews'][image['bufferView']]
+                  if v.get('buffer',0)==0:
+                      start=v.get('byteOffset',0)
+                      trial('head-texture-'+str(i),binary[start:start+v['byteLength']])
+          trial('riches-gallery',Path('public/brands/riches-approved-vertical.png').read_bytes())
+          (out/'report.json').write_text(json.dumps({'modelBytes':len(model),'gzipBytes':len(packed),'images':report},indent=2))
+          PY
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: lossless-delivery-evidence
+          path: asset-lab/
+          retention-days: 7
