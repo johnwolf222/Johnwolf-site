@@ -1,7 +1,7 @@
 name: Animation and performance qualification
 on:
   push:
-    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07]
+    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07, qa/mobile-first-paint-dec07]
     paths:
       - '.github/workflows/animation-performance.yml'
       - 'src/**'
@@ -109,6 +109,13 @@ jobs:
                 start=await capture('home');await page.waitForTimeout(900);const next=await pose();
                 assert.equal(start.headCount,1,'persistent head count');assert.equal(start.cardCount,21,'paper count');
                 assert.ok(start.headReady||start.headFallback,'no head or fallback');
+                if(mobile){
+                  assert.ok(start.headReady,'mobile renderer must become fully interactive');
+                  const startup=await page.evaluate(()=>Object.fromEntries(['jw-mobile-head-paint-opportunity','jw-head-renderer-start','jw-head-first-frame'].map(name=>[name,performance.getEntriesByName(name).at(-1)?.startTime??null])));
+                  assert.ok(Object.values(startup).every(v=>v!==null),JSON.stringify(startup));
+                  assert.ok(startup['jw-mobile-head-paint-opportunity']<=startup['jw-head-renderer-start']&&startup['jw-head-renderer-start']<=startup['jw-head-first-frame'],JSON.stringify(startup));
+                  console.log('MOBILE_HEAD_STARTUP',JSON.stringify(startup));
+                }
                 assert.ok(next.cardPoses.some((p,i)=>p.transform!==start.cardPoses[i].transform||p.opacity!==start.cardPoses[i].opacity),'idle paper did not move');
                 return {start,next};
               });
