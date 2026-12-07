@@ -4,6 +4,12 @@ on:
     branches: [qa/production-qualification-dec07]
     paths:
       - '.github/workflows/animation-performance.yml'
+      - 'src/**'
+      - 'public/**'
+      - 'tests/**'
+      - 'scripts/**'
+      - 'package*.json'
+      - 'vite.config.js'
   workflow_dispatch:
 permissions:
   contents: read
@@ -84,7 +90,7 @@ jobs:
               const css=head?.style;
               const rect=e=>{const r=e?.getBoundingClientRect();return r?{x:r.x,y:r.y,width:r.width,height:r.height}:null;};
               const headCanvas=document.querySelector('.jw-new-home__head-canvas');
-              return {y:scrollY,viewport:{w:innerWidth,h:innerHeight},headCount:document.querySelectorAll('.jw-continuous-head').length,headReady:headCanvas?.classList.contains('is-ready')||false,headFallback:!!document.querySelector('.jw-new-home__head-fallback:not(.is-hidden)'),headX:parseFloat(css?.getPropertyValue('--jw-head-x')||'0'),headY:parseFloat(css?.getPropertyValue('--jw-head-shift')||'0'),headScale:parseFloat(css?.getPropertyValue('--jw-head-scale')||'1'),headVisibility:css?.visibility,headRect:rect(head),galleryInteractive:stage?.dataset.galleryInteractive,cardCount:cards.length,cardPoses:cards.map(c=>({phase:c.dataset.phase,x:c.dataset.motionX,y:c.dataset.motionY,z:c.dataset.motionZ})),canvasBackends:[...document.querySelectorAll('canvas')].map(c=>({className:c.className,backend:c.dataset.backend||null})),aboutTop:document.getElementById('about')?.getBoundingClientRect().top};
+              return {y:scrollY,viewport:{w:innerWidth,h:innerHeight},headCount:document.querySelectorAll('.jw-continuous-head').length,headReady:headCanvas?.classList.contains('is-ready')||false,headFallback:!!document.querySelector('.jw-new-home__head-fallback:not(.is-hidden)'),headX:parseFloat(css?.getPropertyValue('--jw-head-x')||'0'),headY:parseFloat(css?.getPropertyValue('--jw-head-shift')||'0'),headScale:parseFloat(css?.getPropertyValue('--jw-head-scale')||'1'),headVisibility:css?.visibility,headRect:rect(head),galleryInteractive:stage?.dataset.galleryInteractive,cardCount:cards.length,cardPoses:cards.map(c=>({phase:c.dataset.phase,transform:c.style.transform,opacity:c.style.opacity})),canvasBackends:[...document.querySelectorAll('canvas')].map(c=>({className:c.className,backend:c.dataset.backend||null})),aboutTop:document.getElementById('about')?.getBoundingClientRect().top};
             });
             const capture=async phase=>{const p=await pose();await page.screenshot({path:'motion-qa/'+name+'-'+phase+'.png',timeout:20000}).catch(()=>{});return p;};
             const gesture=async direction=>{
@@ -102,7 +108,7 @@ jobs:
                 start=await capture('home');await page.waitForTimeout(900);const next=await pose();
                 assert.equal(start.headCount,1,'persistent head count');assert.equal(start.cardCount,21,'paper count');
                 assert.ok(start.headReady||start.headFallback,'no head or fallback');
-                assert.ok(next.cardPoses.some((p,i)=>p.x!==start.cardPoses[i].x||p.y!==start.cardPoses[i].y),'idle paper did not move');
+                assert.ok(next.cardPoses.some((p,i)=>p.transform!==start.cardPoses[i].transform||p.opacity!==start.cardPoses[i].opacity),'idle paper did not move');
                 return {start,next};
               });
               await record(name+' forward native gesture and gallery landing',async()=>{
