@@ -1,0 +1,106 @@
+import {mkdir,writeFile} from 'node:fs/promises';
+import assert from 'node:assert/strict';
+import {randomUUID} from 'node:crypto';
+// Real-device sessions may incur charges. Never start automatically.
+assert.equal(process.env.JWV_REAL_DEVICE_APPROVED,'YES','Explicit approval and confirmed plan required');
+const username=process.env.BROWSERSTACK_USERNAME,key=process.env.BROWSERSTACK_ACCESS_KEY;
+assert.ok(username&&key,'Configure provider credentials securely, never commit them');
+const tunnel=process.env.BROWSERSTACK_LOCAL_IDENTIFIER;
+assert.ok(tunnel,'Start a private BrowserStack Local tunnel first');
+const matrix=JSON.parse(process.env.JWV_DEVICE_MATRIX||'[]');
+assert.ok(matrix.length>=2&&matrix.some(d=>d.browserName==='safari')&&matrix.some(d=>d.browserName==='chrome'),'Select exact available iPhone Safari and Android Chrome configurations');
+for(const d of matrix)assert.ok(d.deviceName&&d.osVersion&&['safari','chrome'].includes(d.browserName));
+const count=Number(process.env.JWV_PAIR_COUNT||5);
+assert.ok(Number.isInteger(count)&&count>=1&&count<=10);
+const base=process.env.JWV_BASE_URL||'http://localhost:5174/';
+const candidate=process.env.JWV_CANDIDATE_URL||'http://localhost:5175/';
+for(const url of [base,candidate])assert.ok(['localhost','127.0.0.1'].includes(new URL(url).hostname),'Only private locally served QA builds permitted');
+const out='real-mobile-evidence';
+await mkdir(out,{recursive:true});
+const auth='Basic '+Buffer.from(username+':'+key).toString('base64');
+const hub='https://hub.browserstack.com/wd/hub';
+const run=randomUUID();
+async function request(url,method='GET',body){
+ const res=await fetch(url,{method,headers:{Authorization:auth,'Content-Type':'application/json'},...(body?{body:JSON.stringify(body)}:{}),signal:AbortSignal.timeout(240000)});
+ if(!res.ok)throw Error('Provider HTTP '+res.status);
+ const data=await res.json();
+ if(data.value?.error)throw Error('WebDriver '+data.value.error);
+ return data;
+}
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const results=[];
+async function session(device,mode,i){
+ const name=device.deviceName+' '+mode+' '+(i+1);
+ const response=await request(hub+'/session','POST',{capabilities:{alwaysMatch:{
+   browserName:device.browserName,pageLoadStrategy:'normal',
+   'bstack:options':{deviceName:device.deviceName,osVersion:device.osVersion,realMobile:'true',local:true,localIdentifier:tunnel,projectName:'JWV mobile qualification',buildName:run,sessionName:name}
+ },firstMatch:[{}]}});
+ const id=response.value?.sessionId||response.sessionId;
+ assert.ok(id,'Missing provider session ID');
+ const path=hub+'/session/'+encodeURIComponent(id);
+ const cmd=async(s,method='GET',body)=>(await request(path+s,method,body)).value;
+ const evidence={device,mode,pair:i+1,sessionId:id};
+ const file=out+'/'+device.deviceName.replace(/[^a-z0-9]/gi,'-')+'-'+mode+'-'+i;
+ try{
+   const url=new URL(mode==='baseline'?base:candidate);
+   url.searchParams.set('jwv-device-qa','1');
+   await cmd('/url','POST',{url:url.href});
+   const deadline=Date.now()+180000;
+   while(Date.now()<deadline){
+     const ready=await cmd('/execute/sync','POST',{script:'return !!document.querySelector(".jw-new-home__head-canvas.is-ready") && !!window.__jwvDeviceQA?.probe;',args:[]});
+     if(ready)break;
+     await sleep(500);
+   }
+   evidence.startup=await cmd('/execute/sync','POST',{script:`return {ready:!!document.querySelector('.jw-new-home__head-canvas.is-ready'),headCount:document.querySelectorAll('.jw-continuous-head').length,timing:window.__jwvRealTiming||null,ua:navigator.userAgent,dpr:devicePixelRatio,viewport:[innerWidth,innerHeight],resources:performance.getEntriesByType('resource').filter(r=>/head.*(glb|webp|svg)/.test(r.name)).map(r=>({name:r.name,bytes:r.transferSize,start:r.startTime,end:r.responseEnd}))};`,args:[]});
+   assert.equal(evidence.startup.ready,true);
+   assert.equal(evidence.startup.headCount,1);
+   assert.ok(Number.isFinite(evidence.startup.timing?.ready),'Missing pre-navigation timing instrumentation');
+   await writeFile(file+'.png',Buffer.from(await cmd('/screenshot'),'base64'));
+   // Diagnostic executed only AFTER startup timings and screenshot collection.
+   evidence.gpu=await cmd('/execute/async','POST',{script:'const done=arguments[arguments.length-1]; if(!window.__jwvDeviceQA?.probe){done({pass:false,error:"missing GPU probe"});return;} window.__jwvDeviceQA.probe().then(done,e=>done({pass:false,error:String(e)}));',args:[]});
+   assert.equal(evidence.gpu.pass,true,'GPU texture diagnostic did not pass');
+   assert.doesNotMatch(evidence.gpu.renderer||'',/swiftshader|llvmpipe|software/i);
+ }catch(e){evidence.error=String(e.message||e);}
+ finally{
+   try{await cmd('','DELETE');}catch{evidence.cleanupFailed=true;}
+   try{
+     const details=await request('https://api.browserstack.com/automate/sessions/'+encodeURIComponent(id)+'.json');
+     const s=details.automation_session;
+     evidence.provider={device:s?.device,os:s?.os,osVersion:s?.os_version,hashedId:s?.hashed_id,status:s?.status};
+     assert.equal(s?.device,device.deviceName,'Provider device identity mismatch');
+     assert.equal(String(s?.os_version),String(device.osVersion),'Provider OS version mismatch');
+     assert.equal(s?.hashed_id,id,'Provider session identity mismatch');
+     assert.ok(device.browserName==='safari'?/ios/i.test(s?.os):/android/i.test(s?.os));
+   }catch(e){evidence.providerError=String(e.message||e);}
+   results.push(evidence);
+   await writeFile(file+'.json',JSON.stringify(evidence,null,2));
+   await writeFile(out+'/results.json',JSON.stringify(results,null,2));
+ }
+ return !evidence.error&&!evidence.providerError&&!evidence.cleanupFailed;
+}
+let passed=true;
+for(const device of matrix)for(let i=0;i<count;i++){
+ const order=i%2?['candidate','baseline']:['baseline','candidate'];
+ for(const mode of order){if(!await session(device,mode,i)){passed=false;break;}}
+ if(!passed)break;
+}
+const median=values=>{const a=[...values].sort((a,b)=>a-b),mid=Math.floor(a.length/2);return a.length%2?a[mid]:(a[mid-1]+a[mid])/2;};
+const summary={run,count,passed,devices:[]};
+for(const device of matrix){
+ const group=results.filter(r=>r.device.deviceName===device.deviceName&&r.device.osVersion===device.osVersion);
+ const modes={};
+ for(const mode of ['baseline','candidate']){
+   const rows=group.filter(r=>r.mode===mode&&!r.error&&!r.providerError);
+   const timings=rows.map(r=>r.startup.timing);
+   const lcp=timings.map(t=>t.lcp?.at(-1)?.time).filter(Number.isFinite);
+   const ready=timings.map(t=>t.ready).filter(Number.isFinite);
+   modes[mode]={count:rows.length,medianLcp:lcp.length===count?median(lcp):null,medianReady:ready.length===count?median(ready):null,
+     lcpRange:lcp.length?[Math.min(...lcp),Math.max(...lcp)]:null,readyRange:ready.length?[Math.min(...ready),Math.max(...ready)]:null};
+ }
+ summary.devices.push({device,modes});
+ if(modes.baseline.count!==count||modes.candidate.count!==count)summary.passed=false;
+}
+await writeFile(out+'/summary.json',JSON.stringify(summary,null,2));
+console.log('REAL_MOBILE_EVIDENCE',JSON.stringify(summary));
+if(!summary.passed)process.exitCode=1;
+// "passed" means the evidence collection succeeded, not release acceptance.
