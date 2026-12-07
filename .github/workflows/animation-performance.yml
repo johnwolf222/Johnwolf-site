@@ -1,7 +1,7 @@
 name: Animation and performance qualification
 on:
   push:
-    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07]
+    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07]
     paths:
       - '.github/workflows/animation-performance.yml'
       - 'src/**'
@@ -10,6 +10,7 @@ on:
       - 'scripts/**'
       - 'package*.json'
       - 'vite.config.js'
+      - 'index.html'
   workflow_dispatch:
 permissions:
   contents: read
