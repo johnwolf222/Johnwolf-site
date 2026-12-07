@@ -27,6 +27,26 @@ export const CHOICE_OF_TOOLS = [
 
 export default function ChoiceOfTools() {
   const [selectedIndex, setSelectedIndex] = useState(0);
+  const sectionRef = useRef(null);
+  const [artworkRequested, setArtworkRequested] = useState(false);
+  // Keep these nine later-section images off the initial Home network path.
+  // Prewarm the entire wheel before it becomes visible, including icons
+  // that are currently rotated out of view. The fixed button geometry stays.
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || typeof IntersectionObserver !== 'function') {
+      setArtworkRequested(true);
+      return;
+    }
+    const observer = new IntersectionObserver(entries => {
+      if (entries.some(entry => entry.isIntersecting)) {
+        setArtworkRequested(true);
+        observer.disconnect();
+      }
+    }, {rootMargin: '1200px 0px'});
+    observer.observe(section);
+    return () => observer.disconnect();
+  }, []);
   const [mobile, setMobile] = useState(() => window.matchMedia('(max-width: 600px)').matches);
   useEffect(() => {
     const query = window.matchMedia('(max-width: 600px)');
@@ -116,8 +136,9 @@ export default function ChoiceOfTools() {
   };
 
   return (
-    <section id="about-tools" className="jw-about-tools"
-      aria-labelledby="jw-about-tools-heading" data-active-tool={activeTool.id}>
+    <section ref={sectionRef} id="about-tools" className="jw-about-tools"
+      aria-labelledby="jw-about-tools-heading" data-active-tool={activeTool.id}
+      onFocusCapture={() => setArtworkRequested(true)}>
       <div className="jw-about-tools__glow" aria-hidden="true"/>
       <h3 id="jw-about-tools-heading" className="jw-about-tools__heading">
         <span>MY </span><span>CHOICE OF TOOLS</span>
@@ -165,7 +186,7 @@ export default function ChoiceOfTools() {
               if (performance.now() < suppressClickUntil.current) return;
               setSelectedIndex(index);
             }}>
-            <img className="jw-about-tools__logo" src={tool.src} alt=""
+            <img className="jw-about-tools__logo" src={artworkRequested ? tool.src : undefined} alt=""
               loading="eager" decoding="async" draggable={false}/>
           </button>;
         })}
