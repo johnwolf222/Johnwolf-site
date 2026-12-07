@@ -95,7 +95,7 @@ export function installMobileStoryFlow(section){
  if(typeof window==='undefined'||!section)return()=>{};
  const articles=[...section.querySelectorAll('.jw-about-message')];
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
- const enabled=()=>window.innerWidth<=800&&!isTabletStory()&&!reduced.matches;
+ const enabled=()=>window.innerWidth<=800&&!reduced.matches&&!isTabletStory();
  const entries=[];
  let head=null,raf=0,disposed=false,lastWidth=window.innerWidth,wasEnabled=enabled();
  const measureCanvas=document.createElement('canvas');
