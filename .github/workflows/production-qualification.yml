@@ -131,6 +131,7 @@ jobs:
                     return {scrollTop:el.scrollTop,cycleHeight:first?.offsetHeight,middleOffset:top,imagesPending:[...el.querySelectorAll('img')].filter(x=>!x.complete).length,videosPending:[...el.querySelectorAll('video')].filter(x=>x.readyState<1).length};
                   });
                   console.log('READER_OPENING',JSON.stringify({browser:name,index:i,label,...opening}));
+                  assert.ok(Math.abs(opening.middleOffset)<=3,'Reader introduction misaligned: '+JSON.stringify(opening));
                   await page.screenshot({path:out+name+'-case-'+i+'.png',timeout:15000});
                   try {
                     await dialog.locator('.jw-case-library-toggle').click({timeout:15000});
