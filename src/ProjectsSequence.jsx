@@ -527,7 +527,7 @@ export default function ProjectsSequence() {
     let lastPinStart = NaN;
     let lastPinEnd = NaN;
     let syncFrame = 0;
-    let viewportWidth = window.innerWidth, viewportHeight = stableStageHeight();
+    let viewportWidth = window.innerWidth, viewportHeight = window.innerHeight;
     let rotationDebug = new URLSearchParams(location.search).has('rotation-debug');
     const traceRotation = (phase, detail) => { if (rotationDebug) console.info('[tablet-rotation]', JSON.stringify({phase,...detail})); };
     let tabletViewport = isTabletStory();
@@ -634,7 +634,7 @@ export default function ProjectsSequence() {
     };
     const rememberReadingAnchor = () => {
       if (!isTabletStory() || rotationPending || viewportWidth !== window.innerWidth ||
-          viewportHeight !== stableStageHeight()) return;
+          viewportHeight !== window.innerHeight) return;
       const y = window.scrollY, center = window.innerHeight * .5;
       if (snapState === 'settled' && restingInGallery()) {
         stableReadingAnchor = { gallery: true };
@@ -701,7 +701,7 @@ export default function ProjectsSequence() {
       const dt = lastAnimationFrame ?
         Math.min(.25, Math.max(0, (now - lastAnimationFrame) / 1000)) : 0;
       lastAnimationFrame = now;
-      if (!rotationPending && (tabletViewport || isTabletStory()) && (viewportWidth !== window.innerWidth || viewportHeight !== stableStageHeight())) onResize();
+      if ((tabletViewport || isTabletStory()) && viewportWidth !== window.innerWidth) onResize();
       syncFromScroll();
       // Gallery focus changes only during an intentional drag or a finite
       // GSAP settle. There is NO idle/autoplay gallery advancement.
@@ -723,58 +723,57 @@ export default function ProjectsSequence() {
       // on that event can recalculate pin positions and cancel the gallery
       // landing mid-flight. Real rotation/width changes still refresh.
       const nextTablet = isTabletStory();
-      const actualResize = window.innerWidth !== viewportWidth || stableStageHeight() !== viewportHeight;
-      if ((nextTablet || tabletViewport) && actualResize) {
-        const anchor = stableReadingAnchor;
-        traceRotation('begin',{from:[viewportWidth,viewportHeight],to:[innerWidth,stableStageHeight()],scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||anchor?.progress||anchor?.gallery||null,fraction:anchor?.fraction});
-        viewportWidth = window.innerWidth; viewportHeight = stableStageHeight();
+      if (nextTablet || tabletViewport) {
+        const widthChanged = window.innerWidth !== viewportWidth;
+        // Browser chrome can change the height in several separate events.
+        // A tablet rotation is one width transition, not multiple restores.
+        if (!widthChanged && !rotationPending) { viewportHeight=window.innerHeight; return; }
+        viewportWidth = window.innerWidth;
+        viewportHeight = window.innerHeight;
         tabletViewport = nextTablet;
-        rotationPending = true;
-        cancelScrollTween();
-        touchOrigin = null;
-        queuedGalleryDeparture = null;
-        if (snapState === 'landing' || snapState === 'leaving') snapState = 'idle';
-        mobileOrbitPivot = null;
-        cancelAnimationFrame(rotationFrame);
-        // Native orientation layout and GSAP's automatic resize refresh
-        // finish on different frames. Preserve the old semantic anchor
-        // until both are settled; never use the old raw scroll offset.
+        if (!rotationPending) {
+          rotationPending = true;
+          document.documentElement.dataset.tabletRotating = 'true';
+          cancelScrollTween();
+          touchOrigin = null;
+          queuedGalleryDeparture = null;
+          if (snapState === 'landing' || snapState === 'leaving') snapState = 'idle';
+          mobileOrbitPivot = null;
+          traceRotation('begin',{scrollY,anchor:stableReadingAnchor?.node?.dataset.story||stableReadingAnchor?.node?.id||null});
+        }
+        const anchor = stableReadingAnchor;
         clearTimeout(rotationTimer);
-        const restoreAnchor = () => {
-          if (disposed) return;
-          let destination = window.scrollY;
-          if (anchor?.gallery) destination = galleryAnchor();
-          else if (anchor && Number.isFinite(anchor.progress))
-            destination = pinned.start + anchor.progress * (pinned.end-pinned.start);
-          else if (anchor?.node?.isConnected)
-            destination = docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
-          const root = document.documentElement, previous = root.style.scrollBehavior;
-          root.style.scrollBehavior = 'auto';
-          window.scrollTo({top: Math.max(0,destination), left: 0, behavior: 'instant'});
-          root.style.scrollBehavior = previous;
-          traceRotation('restore',{destination,actual:window.scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||null});
-          pinned.update();
-          lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
-          seekTravel(window.scrollY,pinned);
-        };
+        cancelAnimationFrame(rotationFrame);
         rotationTimer = window.setTimeout(() => {
           if (disposed) return;
-          ScrollTrigger.refresh();
-          measure();
-          restoreAnchor();
           rotationFrame = requestAnimationFrame(() => {
-            restoreAnchor();
-            rotationFrame = requestAnimationFrame(() => {
-              restoreAnchor();
-              rotationPending=false; rotationFrame=0; rotationTimer=0;
-              if (anchor?.gallery) markGallerySettled();
-              rememberReadingAnchor();
-            });
+            if (disposed) return;
+            ScrollTrigger.refresh();
+            measure();
+            let destination = window.scrollY;
+            if (anchor?.gallery) destination = galleryAnchor();
+            else if (anchor && Number.isFinite(anchor.progress))
+              destination = pinned.start + anchor.progress * (pinned.end-pinned.start);
+            else if (anchor?.node?.isConnected)
+              destination = docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
+            const root = document.documentElement, previous = root.style.scrollBehavior;
+            root.style.scrollBehavior = 'auto';
+            window.scrollTo({top: Math.max(0,destination), left: 0, behavior: 'instant'});
+            root.style.scrollBehavior = previous;
+            pinned.update();
+            lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
+            seekTravel(window.scrollY,pinned);
+            viewportWidth=window.innerWidth; viewportHeight=window.innerHeight;
+            rotationPending=false; rotationFrame=0; rotationTimer=0;
+            delete root.dataset.tabletRotating;
+            traceRotation('restore',{destination,actual:window.scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||null});
+            if (anchor?.gallery) markGallerySettled();
+            rememberReadingAnchor();
           });
-        }, 260);
+        }, 180);
         return;
       }
-      viewportWidth=window.innerWidth; viewportHeight=stableStageHeight(); tabletViewport=nextTablet;
+      viewportWidth=window.innerWidth; viewportHeight=window.innerHeight; tabletViewport=nextTablet;
       if (window.innerWidth === width && stableStageHeight() === height) return;
       const wasLanding = snapState === 'landing';
       const wasLeaving = snapState === 'leaving';
@@ -1156,6 +1155,7 @@ export default function ProjectsSequence() {
       cancelAnimationFrame(syncFrame);
       cancelAnimationFrame(rotationFrame);
       clearTimeout(rotationTimer);
+      delete document.documentElement.dataset.tabletRotating;
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
