@@ -4,6 +4,7 @@ import {fileURLToPath} from 'node:url';
 import {existsSync, mkdirSync, readFileSync, copyFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {prepareHeadTransport} from './scripts/prepare-head-transport.mjs';
+import {prepareCaseMediaDimensions} from './scripts/prepare-case-media-dimensions.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
 const target=join(root,'public/about/head-interactive.glb');
@@ -50,6 +51,7 @@ function qualifiedDelivery(){
 }
 export default defineConfig(()=>{
   ensureApprovedModel();
+  prepareCaseMediaDimensions(root);
   const delivery=qualifiedDelivery();
   const transport=prepareHeadTransport(root);
   return {
