@@ -8,6 +8,7 @@ import { installSurfaceRipple } from './about/ripple.js';
 import { installFloatingStory } from './about/floating-story.js';
 import { installOpticalRipple } from './about/optical-ripple.js';
 import { isMobileHeadTap } from './about/mobile-interactions.js';
+import { isTabletStory } from './about/tablet-layout.js';
 
 // The exact 20 MB, SHA-verified Candidate F head already used by /about.html.
 // Reuse the model and motion controller, not a generated or approximate portrait.
@@ -87,8 +88,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       ? [...aboutSection.querySelectorAll('.jw-about-line')] : [];
     // Both effects live in this exact existing renderer, not a second head.
     // The text-planes remain hidden until Section 3 is actually onscreen.
-    const floatingStory = aboutSection && !reducedRef.current &&
-      window.innerWidth > 800
+    let floatingStory = aboutSection && !reducedRef.current &&
+      window.innerWidth > 800 && !isTabletStory()
       ? installFloatingStory(scene, camera, host, aboutSection) : null;
     floatingStory?.setVisible(false);
     const opticalRipple = aboutSection && !reducedRef.current
@@ -132,14 +133,33 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     // with the title on first paint. Never recapture/replace CSS mask URLs here:
     // that GPU readback and image decode caused visible blinking.
 
+    const syncStoryMode = () => {
+      const useThree = aboutSection && !reducedRef.current && window.innerWidth > 800 && !isTabletStory();
+      if (useThree && !floatingStory) {
+        floatingStory = installFloatingStory(scene, camera, host, aboutSection);
+        if (loaded) floatingStory.prepare();
+        floatingStory.setVisible(false);
+      } else if (!useThree && floatingStory) {
+        floatingStory.dispose();
+        floatingStory = null;
+        aboutSection.classList.remove('jw-about-three-ready');
+        aboutSection.querySelectorAll('.jw-about-message').forEach(article => article.style.removeProperty('top'));
+        aboutSection.style.removeProperty('min-height');
+        aboutSection.dispatchEvent(new Event('jw-about-layout-change'));
+      }
+    };
+    let measuredWidth = 0, measuredHeight = 0;
     const measure = () => {
       if (!live) return;
       const width = Math.max(1, host.clientWidth);
       const height = Math.max(1, host.clientHeight);
+      if (width === measuredWidth && height === measuredHeight) { syncStoryMode(); return; }
+      measuredWidth = width; measuredHeight = height;
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
       opticalRipple?.resize();
+      syncStoryMode();
       if (loaded) { publishHeadAnchor(); publishVisibleHeadOrbit(); }
     };
     let headTouch = null;
@@ -386,7 +406,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       // phones/reduced-motion retain the exact source paragraphs as DOM
       // text, where a full-height CSS transform cannot clip the prose.
       const storyActive = aboutActive && floatingStory &&
-        window.innerWidth > 800 && !reducedRef.current;
+        window.innerWidth > 800 && !isTabletStory() && !reducedRef.current;
       if (storyActive) {
         floatingStory.update(dt);
         floatingStory.setVisible(true);
