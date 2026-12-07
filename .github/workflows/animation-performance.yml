@@ -1,7 +1,7 @@
 name: Animation and performance qualification
 on:
   push:
-    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07]
+    branches: [qa/production-qualification-dec07, qa/initial-load-dec07, qa/tools-media-priority-dec07, qa/critical-paint-dec07, qa/accessibility-refinement-dec07, qa/story-texture-demand-dec07, qa/mobile-ripple-demand-dec07]
     paths:
       - '.github/workflows/animation-performance.yml'
       - 'src/**'
@@ -109,6 +109,9 @@ jobs:
                 start=await capture('home');await page.waitForTimeout(900);const next=await pose();
                 assert.equal(start.headCount,1,'persistent head count');assert.equal(start.cardCount,21,'paper count');
                 assert.ok(start.headReady||start.headFallback,'no head or fallback');
+                if(mobile && process.env.GITHUB_REF_NAME==='qa/mobile-ripple-demand-dec07'){
+                  assert.equal(await page.locator('.jw-new-home__head-stage').getAttribute('data-optical-ripple'),'deferred');
+                }
                 assert.ok(next.cardPoses.some((p,i)=>p.transform!==start.cardPoses[i].transform||p.opacity!==start.cardPoses[i].opacity),'idle paper did not move');
                 return {start,next};
               });
@@ -126,6 +129,9 @@ jobs:
                 assert.ok(gallery,'gallery prerequisite failed');
                 await gesture(1);await page.waitForFunction(()=>Math.abs(document.getElementById('about').getBoundingClientRect().top)<100,null,{timeout:20000});
                 await page.waitForTimeout(500);about=await capture('about');assert.equal(about.headCount,1);assert.ok(about.y>gallery.y);
+                if(mobile && process.env.GITHUB_REF_NAME==='qa/mobile-ripple-demand-dec07'){
+                  assert.equal(await page.locator('.jw-new-home__head-stage').getAttribute('data-optical-ripple'),'ready');
+                }
                 return about;
               });
               await record(name+' reverse journey and Home restoration',async()=>{
