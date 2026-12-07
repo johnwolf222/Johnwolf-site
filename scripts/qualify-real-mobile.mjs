@@ -1,4 +1,4 @@
-import {mkdir,writeFile} from 'node:fs/promises';
+import {mkdir,writeFile,readFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
 import {randomUUID} from 'node:crypto';
 // Real-device sessions may incur charges. Never start automatically.
@@ -31,12 +31,37 @@ async function request(url,method='GET',body){
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const results=[];
+if(process.env.JWV_PRIOR_EVIDENCE){
+ const prior=JSON.parse(await readFile(process.env.JWV_PRIOR_EVIDENCE,'utf8'));
+ assert.equal(count,1,'Prior smoke evidence only supports one observation per mode');
+ assert.equal(prior.length,1);
+ const p=prior[0];
+ assert.equal(p.mode,'baseline');assert.equal(p.device.deviceName,'iPhone 13');assert.equal(p.device.osVersion,'18');
+ assert.equal(p.provider.hashedId,p.sessionId);assert.equal(p.provider.device,'iPhone 13');
+ assert.equal(p.gpu.pass,true);assert.equal(p.coldTransferVerified,true);assert.equal(p.startup.timing.contextLosses,0);
+ assert.ok(!p.error&&!p.providerError&&!p.cleanupFailed);
+ const verified=await request('https://api.browserstack.com/automate/sessions/'+encodeURIComponent(p.sessionId)+'.json');
+ assert.equal(verified.automation_session?.device,'iPhone 13');
+ assert.equal(verified.automation_session?.hashed_id,p.sessionId);
+ assert.ok(!/running|queued/i.test(String(verified.automation_session?.status)),'Prior session still active');
+ p.reusedFromRun=47935333654;p.providerFinalStatus=verified.automation_session?.status;
+ results.push(p);
+ await writeFile(out+'/results.json',JSON.stringify(results,null,2));
+ console.log('REUSED_VERIFIED_BASELINE',JSON.stringify({device:p.device,ready:p.startup.timing.ready,gpu:p.gpu.pass,status:p.providerFinalStatus}));
+}
+async function waitForRelease(){
+ const until=Date.now()+90000;
+ do{
+   const p=await request('https://api.browserstack.com/automate/plan.json');
+   assert.equal(p.automate_plan,'Free','Free plan required');
+   if(p.parallel_sessions_running===0&&p.queued_sessions===0)return;
+   await sleep(3000);
+ }while(Date.now()<until);
+ throw Error('Provider still reports active or queued sessions; stop without duplicate allocation');
+}
 async function session(device,mode,i){
  const name=device.deviceName+' '+mode+' '+(i+1);
- const plan=await request('https://api.browserstack.com/automate/plan.json');
- assert.equal(plan.automate_plan,'Free','Free plan required');
- assert.equal(plan.parallel_sessions_running,0,'Existing active session; stop rather than duplicate');
- assert.equal(plan.queued_sessions,0,'Existing queued session; stop rather than duplicate');
+ await waitForRelease();
  console.log('DEVICE_SESSION_REQUEST',JSON.stringify({name,device,mode,run}));
  const began=Date.now();
  let response;
@@ -105,11 +130,14 @@ async function session(device,mode,i){
 let passed=true;
 qualification: for(const device of matrix)for(let i=0;i<count;i++){
  const order=i%2?['candidate','baseline']:['baseline','candidate'];
- for(const mode of order){if(!await session(device,mode,i)){passed=false;break qualification;}}
+ for(const mode of order){
+   if(results.some(r=>r.device.deviceName===device.deviceName&&r.device.osVersion===device.osVersion&&r.mode===mode&&r.pair===i+1&&!r.error&&!r.providerError&&!r.cleanupFailed))continue;
+   if(!await session(device,mode,i)){passed=false;break qualification;}
+ }
  if(!passed)break;
 }
 const median=values=>{const a=[...values].sort((a,b)=>a-b),mid=Math.floor(a.length/2);return a.length%2?a[mid]:(a[mid-1]+a[mid])/2;};
-const summary={run,count,passed,devices:[]};
+const summary={run,count,passed,reusedPriorBaseline:results.some(r=>r.reusedFromRun),comparisonLimitation:'Single smoke sample per device/mode; reused baseline is not interleaved, and native LCP may be unavailable on Safari.',devices:[]};
 for(const device of matrix){
  const group=results.filter(r=>r.device.deviceName===device.deviceName&&r.device.osVersion===device.osVersion);
  const modes={};
