@@ -6,6 +6,7 @@ import WordHighlight from './WordHighlight.jsx';
 import './WordHighlight.css';
 
 import {installMobileStoryFlow} from './about/mobile-story-flow.js';
+import {isTabletStory} from './about/tablet-layout.js';
 
 // The words and four chapters are preserved from the original Design Is Life
 // about.html. The same Candidate F GLB continues from Home and Projects;
@@ -95,7 +96,7 @@ export default function AboutExperience() {
         lastLine + breathing + capabilityHeight + panelHeight);
       // Do not invalidate the entire page for unchanged ResizeObserver
       // measurements; changes of one pixel are visual no-ops.
-      if (Math.abs(required - lastFittedHeight) > 1) {
+      if (Math.abs(required - lastFittedHeight) > 1 || !section.style.minHeight) {
         lastFittedHeight = required;
         section.style.minHeight = required + 'px';
       }
@@ -103,7 +104,16 @@ export default function AboutExperience() {
     fitFallbackStory();
     const chapterObserver = new ResizeObserver(fitFallbackStory);
     if (lastChapter) chapterObserver.observe(lastChapter);
-    window.addEventListener('resize', fitFallbackStory, { passive: true });
+    let tabletFitFrame = 0;
+    const fitAfterResize = () => {
+      fitFallbackStory();
+      if (isTabletStory()) {
+        cancelAnimationFrame(tabletFitFrame);
+        tabletFitFrame = requestAnimationFrame(fitFallbackStory);
+      }
+    };
+    window.addEventListener('resize', fitAfterResize, { passive: true });
+    section.addEventListener('jw-about-layout-change', fitAfterResize);
     document.fonts?.ready.then(() => {
       if (section.isConnected) fitFallbackStory();
     });
@@ -159,7 +169,9 @@ export default function AboutExperience() {
       delete section.dataset.toolsInView;
       section.classList.remove('jw-about-mobile-reveal-ready');
       chapterObserver.disconnect();
-      window.removeEventListener('resize', fitFallbackStory);
+      window.removeEventListener('resize', fitAfterResize);
+      section.removeEventListener('jw-about-layout-change', fitAfterResize);
+      cancelAnimationFrame(tabletFitFrame);
       if (impactCleanup) window.clearTimeout(impactCleanup);
       window.removeEventListener('jw-about-impact', impact);
       section.classList.remove('jw-about-three-ready', 'jw-about-impact');
