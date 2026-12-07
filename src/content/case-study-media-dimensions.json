@@ -1,0 +1,284 @@
+{
+  "/brands/brewty/brand-film.mp4": {
+    "height": 1080,
+    "kind": "video",
+    "sha256": "292a743805ef17dc047d4b8c6f06d926b8ca7255afb49a8b9008f0770b94f2a6",
+    "width": 1920
+  },
+  "/brands/brewty/case-study-cover-2026.png": {
+    "height": 768,
+    "kind": "image",
+    "sha256": "12f66c27fe5a519c40ff117e4b11225d2347f234b564c8d2c2a5afec9e077e9b",
+    "width": 1376
+  },
+  "/brands/brewty/combined-artwork.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "61088700623655f1f0b596936fc1ecd16fdaca4007e8ab6b60583223ad4d8283",
+    "width": 1920
+  },
+  "/brands/brewty/packaging.webp": {
+    "height": 1536,
+    "kind": "image",
+    "sha256": "099423f516f35c83515030be5cae59d5fd91c1072b9dfed3440ed3566faae193",
+    "width": 1024
+  },
+  "/brands/brewty/steam-pattern-film.mp4": {
+    "height": 1080,
+    "kind": "video",
+    "sha256": "0189e1b9ebd69205dba7e716b2e10815cd159b5bf1a5f294b63709e51ddccdf6",
+    "width": 1920
+  },
+  "/brands/brewty/steam-pattern.webp": {
+    "height": 768,
+    "kind": "image",
+    "sha256": "b22dc2d0ed588282e4705c77aa7fc5441efc4fd8cc693cb2a75975b464b96678",
+    "width": 1376
+  },
+  "/brands/bring-love-back/better-half-color.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "f15c508e7de075ec372a1899d5b5381ca0c024a6b2c67e452cd8dd728abeaf9e",
+    "width": 1920
+  },
+  "/brands/bring-love-back/better-half-linework.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "b2fa2836713d5e760e889ed6900602fbe3afcc31064c012f6d57f896d3613c62",
+    "width": 1920
+  },
+  "/brands/bring-love-back/collection.mp4": {
+    "height": 720,
+    "kind": "video",
+    "sha256": "343b3ca5a5b26a97fe95b7f53566a93e605aad2df8f5ff2b3cf2e5b59bf186f2",
+    "width": 1280
+  },
+  "/brands/bring-love-back/cover.webp": {
+    "height": 941,
+    "kind": "image",
+    "sha256": "2589e202082ecdf02ea5567392ebaecdff572cb364ab28143e91a9eb0bfcf95a",
+    "width": 1672
+  },
+  "/brands/bring-love-back/crosswalk.webp": {
+    "height": 810,
+    "kind": "image",
+    "sha256": "48929f95b2551de166e42487adb3b791f55110e44f6a3e869532a6515b05fca1",
+    "width": 1440
+  },
+  "/brands/bring-love-back/heart-echo.webp": {
+    "height": 941,
+    "kind": "image",
+    "sha256": "6438b81dbecff12d3ff5a5ba625cc8f7bc8b21f8f02532241ef07a34a6ceed0c",
+    "width": 1672
+  },
+  "/brands/bring-love-back/heart.webp": {
+    "height": 810,
+    "kind": "image",
+    "sha256": "8f921be227cc4366d51600577f2a534e23b53f15377e17c5a11a5c6069e8c581",
+    "width": 1440
+  },
+  "/brands/bring-love-back/press.webp": {
+    "height": 810,
+    "kind": "image",
+    "sha256": "6a1a941b8562101d456053a426599e07236bb305119a7df4b9fc79d169e66191",
+    "width": 1440
+  },
+  "/brands/chick-muy-caliente/brand-personality.webp": {
+    "height": 1152,
+    "kind": "image",
+    "sha256": "4a94474f89157e110ca9bb41dbb5758e47e7c7b01e81615ce01a5a0d290bb6d2",
+    "width": 2048
+  },
+  "/brands/chick-muy-caliente/campaign-artwork.webp": {
+    "height": 462,
+    "kind": "image",
+    "sha256": "cfd76b5974650b77be73361176f6d5c482f260d8d503319753ef548c6589fac9",
+    "width": 901
+  },
+  "/brands/chick-muy-caliente/case-study-cover-2026.png": {
+    "height": 768,
+    "kind": "image",
+    "sha256": "7e4c4a200b3a9f0e000d04996aaced77e5a6d4b58d51851c42cd626f81b95b9a",
+    "width": 1376
+  },
+  "/brands/chick-muy-caliente/color-palette.webp": {
+    "height": 1152,
+    "kind": "image",
+    "sha256": "0300fa5f611b460dfdef5b81b420b7582a2afd923e377763146f6f490b480128",
+    "width": 2048
+  },
+  "/brands/chick-muy-caliente/logo-identity.webp": {
+    "height": 623,
+    "kind": "image",
+    "sha256": "33c588f3edf68ea9a2dd30eeaba0b844a192a3ce74718d44eae4df1db29b0cf7",
+    "width": 1090
+  },
+  "/brands/chick-muy-caliente/typography.webp": {
+    "height": 1152,
+    "kind": "image",
+    "sha256": "5b0d8a357465b72b92111675dad34eaec6e4c7fa5d2c1c609f4d443f69a23e0e",
+    "width": 2048
+  },
+  "/brands/chit-chat/microphone-doodles.webp": {
+    "height": 937,
+    "kind": "image",
+    "sha256": "4bb69a9673e734f1f672ad4c2115354e04817ae1fbc196420c1cbd65ee6e54d0",
+    "width": 1679
+  },
+  "/brands/chit-chat/podcast-hosts.webp": {
+    "height": 768,
+    "kind": "image",
+    "sha256": "34f5a0cb4af24876b6dd5d9b21e21d170e26ff990005cbe04e4475b03214915e",
+    "width": 1376
+  },
+  "/brands/chit-chat/speech-bubble-logo.webp": {
+    "height": 1494,
+    "kind": "image",
+    "sha256": "3f2d95c56f52e6cec2e2edbde087ab8ffd2c28c504369f82a60b04b8fa176fe9",
+    "width": 1542
+  },
+  "/brands/chit-chat/stories-cover.webp": {
+    "height": 804,
+    "kind": "image",
+    "sha256": "3b75f724c49529ee941cce1c56451899d29bf435cb72de4f14d190c1fc78122c",
+    "width": 1440
+  },
+  "/brands/inkzilla/case-study-cover-2026.png": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "d7c5e2a770003c9adecd029d857fccc8fa0d8fd3ebcf74dd72ffc3975a501a30",
+    "width": 1920
+  },
+  "/brands/inkzilla/inkzilla-film.mp4": {
+    "height": 720,
+    "kind": "video",
+    "sha256": "4173fb13d0021b66450e586fafde8087dcb19631cb53ff10f9aed8206044d326",
+    "width": 1280
+  },
+  "/brands/inkzilla/neon-sign.webp": {
+    "height": 768,
+    "kind": "image",
+    "sha256": "c8304a9924a01fc35b0c3a8e9174da0ed85ca02fa4a515667a333a2d19b59037",
+    "width": 1395
+  },
+  "/brands/inkzilla/primary-wordmark.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "b1f9f13d8aaa910a919ad41de8538d1cf847b07e00b16e299f57ff1db1bc6eb7",
+    "width": 1920
+  },
+  "/brands/inkzilla/tattoo-session.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "869df2d1e3592b4086bf18993fb5ad0bf36d951d13bbfc2588e69e347e63c618",
+    "width": 1920
+  },
+  "/brands/inkzilla/tattooed-hands.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "a6079550bc2c1aee92be738c1c7cfe8e64f2359194e32065b4ff037c5216b54a",
+    "width": 1920
+  },
+  "/brands/inkzilla/white-wordmark-portrait.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "7b80fa6d41d2b32873a65b8beff6df669481ba8b3913f73ffe863913551c531d",
+    "width": 1920
+  },
+  "/brands/nurush/green-identity.webp": {
+    "height": 810,
+    "kind": "image",
+    "sha256": "d1b6a9a0ee385551b5cce563c9c675c67a1612ee01ecc4d8b24159a31eba7d0d",
+    "width": 1440
+  },
+  "/brands/nurush/stories-cover.webp": {
+    "height": 810,
+    "kind": "image",
+    "sha256": "f3d72e0c7a08722dec3485aef5cf6221f45055594acfcb4702b20eccc875b455",
+    "width": 1440
+  },
+  "/brands/riches/case-study-cover-2026.png": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "a211fa47b9c49f6d6bb2e7c2748ce8b1be3d793ab7add6505c84cf45ed14b712",
+    "width": 1920
+  },
+  "/brands/riches/editorial-portrait.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "df17a5e2c46ebd967f19b40047db9ab0c6963a960e10668119d91b1bacdcd88c",
+    "width": 1350
+  },
+  "/brands/riches/image-overview.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "da6e2623873050658cb47b5dfc7af6fd9e976ecdf44dd07f7bd236102e582d6d",
+    "width": 1920
+  },
+  "/brands/riches/palette-overview.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "f956bdf4ea8a552598a9b709779fc38267ce9b29bae4c6850fb8c5cc1b793235",
+    "width": 1920
+  },
+  "/brands/riches/primary-mark.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "a733a129d2ca74d275fdb270fedfb7c070db4e35bacb9306e98f5862c3a48ab8",
+    "width": 1920
+  },
+  "/brands/riches/the-code.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "d794c3294ec7c015ce3997b6e0abbbfedd7da7f8b0bbf5b0c2497e4b895d71e0",
+    "width": 1920
+  },
+  "/brands/riches/the-mark.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "fdbf5b70e6c9f037519fec9722e4c5c1dec35d66eb6f7c2c28a6fd42ce646df7",
+    "width": 1920
+  },
+  "/brands/riches/the-palette.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "16700c2b1da1c6eda9b62e7fdf2ff41979f1cb072969ef9c4a1c4a720be4304f",
+    "width": 1920
+  },
+  "/brands/riches/typography.webp": {
+    "height": 1080,
+    "kind": "image",
+    "sha256": "214b35438c3f8257f214981e8184654503b3106c014d9e8c2609787c9a6b17b7",
+    "width": 1920
+  },
+  "/brands/suggested-solutions/cover.webp": {
+    "height": 941,
+    "kind": "image",
+    "sha256": "6aa1c28a2ca6185235785ec21eea2af4745794336f4cafb22771cf4560117852",
+    "width": 1672
+  },
+  "/brands/suggested-solutions/select-more.webp": {
+    "height": 768,
+    "kind": "image",
+    "sha256": "71a622d4ebab0867fa82d174be43733645f463dcc56ef40617711769ba962165",
+    "width": 1376
+  },
+  "/brands/suggested-solutions/tag-friends.webp": {
+    "height": 937,
+    "kind": "image",
+    "sha256": "d69d9da918af458e70e62ca81e0cc61eff782583c2a2be85e792c11aa0a985bf",
+    "width": 1679
+  },
+  "/brands/suggested-solutions/write-more.webp": {
+    "height": 768,
+    "kind": "image",
+    "sha256": "2cdaec8441b3c2755177fc5d39851e82d030308e249596d7d478e085b89132f1",
+    "width": 1376
+  },
+  "/logos/nurush.webp": {
+    "height": 311,
+    "kind": "image",
+    "sha256": "7175e3b740a30aa698ce30308dbbd16a8538a461edde2778dbc0c85927fa8c0b",
+    "width": 1000
+  }
+}
