@@ -528,6 +528,8 @@ export default function ProjectsSequence() {
     let lastPinEnd = NaN;
     let syncFrame = 0;
     let viewportWidth = window.innerWidth, viewportHeight = stableStageHeight();
+    let rotationDebug = new URLSearchParams(location.search).has('rotation-debug');
+    const traceRotation = (phase, detail) => { if (rotationDebug) console.info('[tablet-rotation]', JSON.stringify({phase,...detail})); };
     let tabletViewport = isTabletStory();
     let rotationFrame = 0, rotationTimer = 0, rotationPending = false, stableReadingAnchor = null;
     const galleryAnchor = () => galleryRestScrollY(docTop(section), height);
@@ -631,14 +633,14 @@ export default function ProjectsSequence() {
       }, 'sine.inOut');
     };
     const rememberReadingAnchor = () => {
-      if (!tabletViewport || rotationPending || viewportWidth !== window.innerWidth ||
+      if (!isTabletStory() || rotationPending || viewportWidth !== window.innerWidth ||
           viewportHeight !== stableStageHeight()) return;
       const y = window.scrollY, center = window.innerHeight * .5;
       if (snapState === 'settled' && restingInGallery()) {
         stableReadingAnchor = { gallery: true };
         return;
       }
-      if (y <= pinned.end) {
+      if (y <= pinned.end && aboutSection?.getBoundingClientRect().top > center) {
         stableReadingAnchor = { progress: clamp((y - pinned.start) / Math.max(1, pinned.end - pinned.start)) };
         return;
       }
@@ -699,6 +701,7 @@ export default function ProjectsSequence() {
       const dt = lastAnimationFrame ?
         Math.min(.25, Math.max(0, (now - lastAnimationFrame) / 1000)) : 0;
       lastAnimationFrame = now;
+      if (!rotationPending && (tabletViewport || isTabletStory()) && (viewportWidth !== window.innerWidth || viewportHeight !== stableStageHeight())) onResize();
       syncFromScroll();
       // Gallery focus changes only during an intentional drag or a finite
       // GSAP settle. There is NO idle/autoplay gallery advancement.
@@ -723,6 +726,7 @@ export default function ProjectsSequence() {
       const actualResize = window.innerWidth !== viewportWidth || stableStageHeight() !== viewportHeight;
       if ((nextTablet || tabletViewport) && actualResize) {
         const anchor = stableReadingAnchor;
+        traceRotation('begin',{from:[viewportWidth,viewportHeight],to:[innerWidth,stableStageHeight()],scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||anchor?.progress||anchor?.gallery||null,fraction:anchor?.fraction});
         viewportWidth = window.innerWidth; viewportHeight = stableStageHeight();
         tabletViewport = nextTablet;
         rotationPending = true;
@@ -748,6 +752,7 @@ export default function ProjectsSequence() {
           root.style.scrollBehavior = 'auto';
           window.scrollTo({top: Math.max(0,destination), left: 0, behavior: 'instant'});
           root.style.scrollBehavior = previous;
+          traceRotation('restore',{destination,actual:window.scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||null});
           pinned.update();
           lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
           seekTravel(window.scrollY,pinned);
@@ -1106,6 +1111,8 @@ export default function ProjectsSequence() {
     };
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
+    window.addEventListener('orientationchange', onResize);
+    window.visualViewport?.addEventListener('resize', onResize);
     window.addEventListener('wheel', onVerticalWheel,
       { passive: false, capture: true });
     // Wheel events must be heard over the artwork, captions AND controls.
@@ -1152,6 +1159,8 @@ export default function ProjectsSequence() {
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
+      window.removeEventListener('orientationchange', onResize);
+      window.visualViewport?.removeEventListener('resize', onResize);
       window.removeEventListener('wheel', onVerticalWheel, true);
       window.removeEventListener('wheel', onGalleryWheel, true);
       window.removeEventListener('touchstart', onTouchStart);
