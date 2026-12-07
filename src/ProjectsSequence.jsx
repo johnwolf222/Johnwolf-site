@@ -531,6 +531,15 @@ export default function ProjectsSequence() {
     let rotationDebug = new URLSearchParams(location.search).has('rotation-debug');
     const traceRotation = (phase, detail) => { if (rotationDebug) console.info('[tablet-rotation]', JSON.stringify({phase,...detail})); };
     let tabletViewport = isTabletStory();
+    // Tablet rotation is owned by the semantic restore below. Do not let
+    // GSAP's delayed global resize refresh restore a pre-rotation scroll Y.
+    let manualTabletRefresh = tabletViewport;
+    const configureTabletRefresh = enabled => {
+      ScrollTrigger.config({ autoRefreshEvents: enabled
+        ? 'visibilitychange,DOMContentLoaded,load'
+        : 'visibilitychange,DOMContentLoaded,load,resize' });
+    };
+    if (manualTabletRefresh) configureTabletRefresh(true);
     let rotationFrame = 0, rotationTimer = 0, rotationPending = false, stableReadingAnchor = null;
     const galleryAnchor = () => galleryRestScrollY(docTop(section), height);
     const restingInGallery = () =>
@@ -723,6 +732,10 @@ export default function ProjectsSequence() {
       // on that event can recalculate pin positions and cancel the gallery
       // landing mid-flight. Real rotation/width changes still refresh.
       const nextTablet = isTabletStory();
+      if (nextTablet !== manualTabletRefresh) {
+        manualTabletRefresh = nextTablet;
+        configureTabletRefresh(nextTablet);
+      }
       if (nextTablet || tabletViewport) {
         const widthChanged = window.innerWidth !== viewportWidth;
         // Browser chrome can change the height in several separate events.
@@ -748,6 +761,7 @@ export default function ProjectsSequence() {
           if (disposed) return;
           rotationFrame = requestAnimationFrame(() => {
             if (disposed) return;
+            ScrollTrigger.clearScrollMemory();
             ScrollTrigger.refresh();
             measure();
             let destination = window.scrollY;
@@ -1156,6 +1170,7 @@ export default function ProjectsSequence() {
       cancelAnimationFrame(rotationFrame);
       clearTimeout(rotationTimer);
       delete document.documentElement.dataset.tabletRotating;
+      if (manualTabletRefresh) configureTabletRefresh(false);
       observer.disconnect();
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
