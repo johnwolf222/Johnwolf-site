@@ -3,6 +3,7 @@ import {resolve, dirname, join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {existsSync, mkdirSync, readFileSync, copyFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {prepareHeadTransport} from './scripts/prepare-head-transport.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
 const target=join(root,'public/about/head-interactive.glb');
@@ -32,7 +33,11 @@ function ensureApprovedModel(){
   }
   console.warn('[about] Original approved 3D head missing. Set JOHN_WOLF_APPROVED_HEAD or copy web/public/head-interactive.glb from the original repository.');
 }
-export default defineConfig({
-  plugins:[{name:'approved-about-model',configResolved:ensureApprovedModel}],
-  build:{rollupOptions:{input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
+export default defineConfig(()=>{
+  ensureApprovedModel();
+  const transport=prepareHeadTransport(root);
+  return {
+    define:{__JW_HEAD_TRANSPORT__:JSON.stringify(transport)},
+    build:{rollupOptions:{input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
+  };
 });
