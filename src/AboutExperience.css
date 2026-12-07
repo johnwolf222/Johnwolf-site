@@ -338,7 +338,7 @@
   /* Animate only content entering the viewport, never the native scroll.
      Disable the reveal layer for reduced-motion devices below. */
   .jw-about-mobile-reveal-ready .jw-about-message {
-    opacity: .24;
+    opacity: .65; /* Preserve readable text contrast during the entrance. */
     transform: translate3d(0, 26px, 0);
     transition: opacity .46s ease, transform .52s cubic-bezier(.22,.78,.2,1);
   }
