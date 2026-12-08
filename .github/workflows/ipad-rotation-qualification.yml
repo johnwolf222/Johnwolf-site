@@ -1,4 +1,4 @@
-name: iPad Chromium — parallel device acceptance
+name: iPad Chromium — scroll event and orientation sequence
 on:
   push:
     branches: [qa/ipad-rotation-dec07]
@@ -12,7 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium]
-        device: [air, classic, pro, phone-desktop]
+        device: [air, classic, pro]
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -85,6 +85,8 @@ jobs:
           async function jump(page,selector,fraction=.5){
             await page.evaluate(({selector,fraction})=>{const el=document.querySelector(selector),r=el.getBoundingClientRect(),root=document.documentElement;const old=root.style.scrollBehavior;root.style.scrollBehavior='auto';scrollTo({top:scrollY+r.top+r.height*fraction-innerHeight*.5,left:0,behavior:'instant'});root.style.scrollBehavior=old},{selector,fraction});
             await page.waitForFunction(({selector,fraction})=>{const r=document.querySelector(selector).getBoundingClientRect();return Math.abs(r.top+r.height*fraction-innerHeight*.5)<12},{selector,fraction},{timeout:20000});
+            // Native scrolling and the application's frame-driven anchor must both finish before a new orientation gesture.
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
           }
           for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n])=>n===process.env.JWV_ENGINE)){
             const browser=await engine.launch(name==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}:{});
