@@ -236,7 +236,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     // Project each visible mesh's eight local bounding-box corners through
     // the actual head camera: no GPU readback, guesswork or canvas midpoint.
     const publishVisibleHeadOrbit = () => {
-      if (!geometry || window.innerWidth > 800) return;
+      if (!geometry || (window.innerWidth > 800 && !isTabletStory())) return;
       const layer = host.closest('.jw-continuous-head');
       if (!layer) return;
       geometry.updateWorldMatrix(true, true);
@@ -384,7 +384,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       // Re-measure the actual moving beanie/face every fourth frame while
       // About is visible. The rest of the website keeps its existing fast
       // one-time orbit and typography anchor measurements.
-      if (aboutActive && window.innerWidth <= 800 &&
+      if (aboutActive && (window.innerWidth <= 800 || isTabletStory()) &&
           // Once the final paragraph has passed, no wrapping text needs
           // new 3D mesh projections. The head's gaze and scroll pose still
           // update every frame through Capabilities, Tools and Contact.
