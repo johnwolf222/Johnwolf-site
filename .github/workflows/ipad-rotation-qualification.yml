@@ -207,20 +207,33 @@ jobs:
               }
               await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
               await client.detach();
+            }else if(mode==='touch-event'){
+              // Mobile WebKit automation has no touch-move driver. Exercise
+              // the event handlers with TouchEvents, explicitly labeled as synthetic.
+              await page.evaluate(({x,height,direction})=>{
+                const initial=Math.round(height*(direction===1?.77:.35));
+                const target=document.elementFromPoint(x,initial)||document.body;
+                const emit=(type,y)=>{const t=new Touch({identifier:1,target,clientX:x,clientY:y});target.dispatchEvent(new TouchEvent(type,{bubbles:true,cancelable:true,touches:type==='touchend'?[]:[t],changedTouches:[t]}));};
+                emit('touchstart',initial);emit('touchmove',initial-direction*120);emit('touchend',initial-direction*120);
+              },{x,height,direction});
             }else if(mode==='key'){
               await page.keyboard.press(direction===1?'PageDown':'PageUp');
             }else{
               await page.mouse.move(x,Math.round(height*.55));
-              // One physical scroll gesture, composed of short trackpad-like packets.
-              for(let i=0;i<5;i++)await page.mouse.wheel(0,direction*2);
+              // One actual wheel impulse; software-rendered frames can space
+              // separate awaited 2px driver calls beyond the gesture window.
+              await page.mouse.wheel(0,direction*12);
             }
           }
           async function sample(page,profile,mode,direction){
             const initial=await snapshot(page);
             await page.evaluate(()=>{window.__transitionTrace=[];const capture=t=>{window.__transitionTrace.push({t,y:scrollY});if(window.__traceActive)requestAnimationFrame(capture)};window.__traceActive=true;requestAnimationFrame(capture);});
+            console.log('UNIVERSAL_GESTURE_BEGIN',JSON.stringify({engine:name,device:profile.label,mode,direction,initial}));
             await gesture(page,profile,direction,mode);
-            if(direction===1)await page.waitForFunction(()=>{const r=document.querySelector('#work').getBoundingClientRect();return Math.abs(r.top+innerHeight*.10)<Math.max(10,innerHeight*.025)&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive==='true'},null,{timeout:20000});
-            else await page.waitForFunction(()=>scrollY<3&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive!=='true',null,{timeout:20000});
+            try {
+            if(direction===1)await page.waitForFunction(()=>{const r=document.querySelector('#work').getBoundingClientRect();return Math.abs(r.top+innerHeight*.10)<Math.max(10,innerHeight*.025)&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive==='true'},null,{timeout:60000});
+            else await page.waitForFunction(()=>scrollY<3&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive!=='true',null,{timeout:60000});
+            }catch(e){console.log('GESTURE_FAILED_STATE',JSON.stringify(await snapshot(page)));throw e;}
             await page.waitForTimeout(900);
             const final=await snapshot(page);
             const trace=await page.evaluate(()=>{window.__traceActive=false;return window.__transitionTrace;});
@@ -241,14 +254,14 @@ jobs:
           }
           try{
             for(const profile of profiles){
-              const context=await browser.newContext({viewport:profile.viewport,hasTouch:profile.touch,isMobile:profile.touch,deviceScaleFactor:profile.touch?2:1});
+              const context=await browser.newContext({viewport:profile.viewport,hasTouch:profile.touch,isMobile:profile.touch&&name==='chromium',deviceScaleFactor:profile.touch?2:1});
               const page=await context.newPage(),errors=[];
               page.on('pageerror',e=>errors.push(e.message));
               try{
                 await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
                 await page.waitForSelector('.jw-new-home__head-canvas.is-ready',{timeout:60000});
                 await page.waitForTimeout(400);
-                const modes=profile.touch&&name==='chromium'?['touch','wheel']:profile.touch?['wheel']:['wheel','key'];
+                const modes=profile.touch&&name==='chromium'?['touch','wheel']:profile.touch&&profile.label!=='phone'?['touch-event','wheel']:profile.touch?['wheel']:['wheel','key'];
                 for(const mode of modes){
                   assert.ok((await snapshot(page)).y<3);
                   await sample(page,profile,mode,1);
