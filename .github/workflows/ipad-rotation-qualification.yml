@@ -1,7 +1,7 @@
-name: iPad Chromium — scroll event and orientation sequence
+name: iPad text reshaping — rotation and ink verification
 on:
   push:
-    branches: [qa/ipad-rotation-dec07]
+    branches: [qa/ipad-text-reflow-dec07]
     paths: ['.github/workflows/ipad-rotation-qualification.yml']
   workflow_dispatch:
 permissions:
@@ -11,8 +11,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium]
+        engine: [chromium, webkit]
         device: [air, classic, pro]
+        include:
+          - engine: chromium
+            device: phone-desktop
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -56,13 +59,13 @@ jobs:
               const box=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
               const about=document.querySelector('#about'), chapters=[...about.querySelectorAll('.jw-about-message')];
               const lineBounds=n=>{const ranges=[];const walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);for(let t=walker.nextNode();t;t=walker.nextNode()){if(!t.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(t);for(const x of r.getClientRects())if(x.width>0&&x.height>0)ranges.push({left:x.left,right:x.right,top:x.top,bottom:x.bottom});}return ranges};
-              return {w:innerWidth,h:innerHeight,scrollY,tablet:matchMedia(query).matches,about:box(about),three:about.classList.contains('jw-about-three-ready'),source:about.dataset.storyHeightSource||null,chapters:chapters.map(n=>({rect:box(n),text:n.textContent,position:getComputedStyle(n).position,ranges:lineBounds(n),paragraphOpacity:[...n.querySelectorAll('p')].map(p=>getComputedStyle(p).opacity)})),tools:box(document.querySelector('#about-tools')),capabilities:box(document.querySelector('#about-capabilities')),intro:[...about.querySelectorAll('.jw-about-line')].flatMap(lineBounds),cards:document.querySelectorAll('.jw-projects-stage__card').length,heads:document.querySelectorAll('.jw-continuous-head').length,ready:!!document.querySelector('.jw-new-home__head-canvas.is-ready'),gallery:document.querySelector('.jw-projects-stage')?.dataset.galleryInteractive,models:performance.getEntriesByType('resource').filter(x=>/head-(qualified-64641f9d|interactive)\.glb/.test(x.name)).length};
+              return {w:innerWidth,h:innerHeight,scrollY,tablet:matchMedia(query).matches,about:box(about),three:about.classList.contains('jw-about-three-ready'),source:about.dataset.storyHeightSource||null,chapters:chapters.map(n=>{const ps=[...n.querySelectorAll(':scope > p')],active=n.classList.contains('jw-about-bilateral-active'),layer=n.querySelector('.jw-about-bilateral-layer'),visible=[...layer?.children||[]].filter(w=>getComputedStyle(w).opacity==='1'&&getComputedStyle(w).visibility==='visible');return {rect:box(n),text:ps.map(p=>p.textContent).join(' '),position:getComputedStyle(n).position,active,flow:n.classList.contains('jw-about-flow-active'),sourceInk:ps.flatMap(lineBounds),ranges:active?visible.flatMap(lineBounds):ps.flatMap(lineBounds),paragraphOpacity:ps.map(p=>getComputedStyle(p).opacity),painted:visible.map(w=>w.textContent).join(''),expected:ps.flatMap(p=>[...p.querySelectorAll('.jw-hover-word')]).map(w=>w.textContent).join(''),head:window.__jwvHeadEnvelope||null}}),tools:box(document.querySelector('#about-tools')),capabilities:box(document.querySelector('#about-capabilities')),intro:[...about.querySelectorAll('.jw-about-line')].flatMap(lineBounds),cards:document.querySelectorAll('.jw-projects-stage__card').length,heads:document.querySelectorAll('.jw-continuous-head').length,ready:!!document.querySelector('.jw-new-home__head-canvas.is-ready'),gallery:document.querySelector('.jw-projects-stage')?.dataset.galleryInteractive,models:performance.getEntriesByType('resource').filter(x=>/head-(qualified-64641f9d|interactive)\.glb/.test(x.name)).length};
             },tabletQuery);
             assert.equal(data.tablet,tablet,tag+' tablet classification');
             assert.equal(data.cards,21,tag+' cards');assert.equal(data.heads,1,tag+' head count');assert.ok(data.ready,tag+' head ready');assert.equal(data.models,1,tag+' model not reloaded');
             if(tablet){
               assert.equal(data.three,false,tag+' source text visible');assert.notEqual(data.source,'three',tag+' stale 3D height');
-              for(const c of data.chapters){assert.equal(c.position,'relative',tag+' document flow');assert.ok(c.text.length>20);assert.ok(c.rect.left>=-1&&c.rect.right<=data.w+1,tag+' chapter edges');assert.ok(c.paragraphOpacity.every(v=>+v>.95),tag+' paragraph opacity');assert.ok(c.ranges.every(r=>r.left>=-1&&r.right<=data.w+1&&r.top>=c.rect.top-3&&r.bottom<=c.rect.bottom+3),tag+' actual ink bounds');}
+              for(const c of data.chapters){assert.equal(c.position,'relative',tag+' document flow');assert.ok(c.text.length>20);assert.ok(c.rect.left>=-1&&c.rect.right<=data.w+1,tag+' chapter edges');assert.ok(c.flow,tag+' measured flow enabled');assert.ok(c.paragraphOpacity.every(v=>c.active?+v<.05:+v>.95),tag+' correct source visibility');if(c.active){assert.equal(c.painted,c.expected,tag+' every original word painted exactly once');assert.ok(c.head,tag+' actual head projection');assert.ok(c.ranges.length>0,tag+' visible reflow ink');}assert.ok(c.ranges.every(r=>r.left>=-1&&r.right<=data.w+1&&r.top>=c.rect.top-3&&r.bottom<=c.rect.bottom+3),tag+' actual ink bounds');}
               for(let i=1;i<data.chapters.length;i++)assert.ok(data.chapters[i].rect.top>=data.chapters[i-1].rect.bottom-1,tag+' chapter overlap');
               assert.ok(data.capabilities.top>=data.chapters.at(-1).rect.bottom-1,tag+' story-capabilities separation');
               assert.ok(data.tools.top>=data.capabilities.bottom-1,tag+' panels overlap');
@@ -70,7 +73,7 @@ jobs:
               assert.ok(data.intro.every(r=>r.left>=-1&&r.right<=data.w+1),tag+' intro ink bounds');
             }
             report.push({tag,...data,chapters:data.chapters.map(c=>({rect:c.rect,words:c.text.split(/\s+/).length,position:c.position,inkCount:c.ranges.length,paragraphOpacity:c.paragraphOpacity})),intro:data.intro.length});
-            console.log('ROTATION_PASS',tag,JSON.stringify({w:data.w,h:data.h,scrollY:data.scrollY,source:data.source,chapters:data.chapters.map(c=>c.rect),models:data.models}));
+            console.log('ROTATION_PASS',tag,JSON.stringify({w:data.w,h:data.h,scrollY:data.scrollY,source:data.source,chapters:data.chapters.map(c=>c.rect),models:data.models,reflow:data.chapters.map(c=>({active:c.active,ink:c.ranges.length,head:c.head}))}));
             return data;
           }
           async function rotate(page,viewport){
@@ -96,17 +99,23 @@ jobs:
                 const page=await ctx.newPage(),errors=[];
                 page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE_ERROR',e.stack||e.message)});page.on('console',m=>{if(m.text().includes('[tablet-rotation]'))console.log(m.text())});
                 try{
+                  await page.addInitScript(()=>document.addEventListener('jw-about-head-envelope',e=>{window.__jwvHeadEnvelope=e.detail},true));
                   await page.goto('http://127.0.0.1:5173/?rotation-debug=1',{waitUntil:'domcontentloaded'});
                   await page.waitForSelector(selector,{timeout:60000});await page.waitForTimeout(500);
                   await inspect(page,name+'-'+label+'-home-landscape',true);
                   await jump(page,'[data-story="2"]');
+                  await page.waitForFunction(()=>document.querySelector('.jw-about-bilateral-active'),{},{timeout:10000});
                   const before=await inspect(page,name+'-'+label+'-story-landscape',true);
+                  assert.ok(before.chapters.some(c=>c.active&&c.painted===c.expected),name+' landscape actual reshaping');
                   const frac=d=>(d.h*.5-d.chapters[1].rect.top)/d.chapters[1].rect.height;
                   await rotate(page,portrait);
+                  await page.waitForFunction(()=>document.querySelector('.jw-about-bilateral-active'),{},{timeout:10000});
                   const after=await inspect(page,name+'-'+label+'-story-portrait',true);
+                  assert.ok(after.chapters.some(c=>c.active&&c.painted===c.expected),name+' portrait actual reshaping');
                   assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
                   await rotate(page,landscape);
+                  await page.waitForFunction(()=>document.querySelector('.jw-about-bilateral-active'),{},{timeout:10000});
                   const back=await inspect(page,name+'-'+label+'-story-landscape-again',true);
                   assert.ok(Math.abs(frac(back)-frac(before))<.35,name+' '+label+' reverse rotation retained chapter position');
                   await jump(page,'#about-tools');await inspect(page,name+'-'+label+'-tools',true);
