@@ -933,10 +933,11 @@ export default function ProjectsSequence() {
         if (Math.abs(dy) > 12 &&
             Math.abs(dy) > Math.abs(dx) * 1.25) {
           if (touchOrigin.enteringHome) {
-            if (dy < -22 && event.cancelable && snapState === 'idle') {
+            // Keep the finger's gesture separate from the automatic scroll.
+            // Do not run the animation against an active native touch pan.
+            if (dy < -12 && event.cancelable && snapState === 'idle') {
               event.preventDefault();
-              touchOrigin = null;
-              startLanding();
+              touchOrigin.direction = 'about';
             }
             return;
           }
