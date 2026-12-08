@@ -1,0 +1,238 @@
+name: iPad About reinspection after real gallery entry
+on:
+  push:
+    branches: [qa/ipad-about-reinspection-dec07]
+    paths: ['.github/workflows/ipad-about-reinspection.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+        device: [air, classic, pro]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify artwork unchanged and build
+        run: |
+          git diff --exit-code 2cceca46517e7f73d9bcb783996a5519f6c0d86b HEAD -- public
+          git diff --exit-code 610c6f7aaccb7eba782a2fbb8eb981a9fe4062f5 HEAD -- src/AboutExperience.css src/about/bilateral-story-flow.js src/HomepageHead.jsx
+          npm ci
+          npm run build
+          mkdir -p rotation-evidence
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort >/tmp/jwv-ipad.log 2>&1 &
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          exit 1
+      - name: Install browser tooling
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-ipad" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/jwv-ipad/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
+      - name: Exercise rotation, chapter bounds, scrolling and phone/desktop regressions
+        env:
+          JWV_ENGINE: ${{ matrix.engine }}
+          JWV_DEVICE: ${{ matrix.device }}
+        run: |
+          cat > "$RUNNER_TEMP/jwv-ipad/rotation.mjs" <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          const report=[];
+          const selector='.jw-new-home__head-canvas.is-ready';
+          const tabletQuery='(min-width: 701px) and (max-width: 1366px) and (any-pointer: coarse)';
+          async function inspect(page,tag,tablet){
+            const data=await page.evaluate(query=>{
+              const box=n=>{const r=n.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};
+              const about=document.querySelector('#about'), chapters=[...about.querySelectorAll('.jw-about-message')];
+              const lineBounds=n=>{const ranges=[];const walker=document.createTreeWalker(n,NodeFilter.SHOW_TEXT);for(let t=walker.nextNode();t;t=walker.nextNode()){if(!t.textContent.trim())continue;const r=document.createRange();r.selectNodeContents(t);for(const x of r.getClientRects())if(x.width>0&&x.height>0)ranges.push({left:x.left,right:x.right,top:x.top,bottom:x.bottom});}return ranges};
+              return {w:innerWidth,h:innerHeight,scrollY,tablet:matchMedia(query).matches,about:box(about),three:about.classList.contains('jw-about-three-ready'),source:about.dataset.storyHeightSource||null,chapters:chapters.map(n=>{const ps=[...n.querySelectorAll(':scope > p')],active=n.classList.contains('jw-about-bilateral-active'),layer=n.querySelector('.jw-about-bilateral-layer'),visible=[...layer?.children||[]].filter(w=>getComputedStyle(w).opacity==='1'&&getComputedStyle(w).visibility==='visible');return {rect:box(n),text:ps.map(p=>p.textContent).join(' '),position:getComputedStyle(n).position,active,flow:n.classList.contains('jw-about-flow-active'),sourceInk:ps.flatMap(lineBounds),ranges:active?visible.flatMap(lineBounds):ps.flatMap(lineBounds),paragraphOpacity:ps.map(p=>getComputedStyle(p).opacity),painted:visible.map(w=>w.textContent).join(''),expected:ps.flatMap(p=>[...p.querySelectorAll('.jw-hover-word')]).map(w=>w.textContent).join(''),head:window.__jwvHeadEnvelope||null}}),tools:box(document.querySelector('#about-tools')),capabilities:box(document.querySelector('#about-capabilities')),intro:[...about.querySelectorAll('.jw-about-line')].flatMap(lineBounds),cards:document.querySelectorAll('.jw-projects-stage__card').length,heads:document.querySelectorAll('.jw-continuous-head').length,ready:!!document.querySelector('.jw-new-home__head-canvas.is-ready'),gallery:document.querySelector('.jw-projects-stage')?.dataset.galleryInteractive,models:performance.getEntriesByType('resource').filter(x=>/head-(qualified-64641f9d|interactive)\.glb/.test(x.name)).length};
+            },tabletQuery);
+            assert.equal(data.tablet,tablet,tag+' tablet classification');
+            assert.equal(data.cards,21,tag+' cards');assert.equal(data.heads,1,tag+' head count');assert.ok(data.ready,tag+' head ready');assert.equal(data.models,1,tag+' model not reloaded');
+            if(tablet){
+              assert.equal(data.three,false,tag+' source text visible');assert.notEqual(data.source,'three',tag+' stale 3D height');
+              for(const c of data.chapters){assert.equal(c.position,'relative',tag+' document flow');assert.ok(c.text.length>20);assert.ok(c.rect.left>=-1&&c.rect.right<=data.w+1,tag+' chapter edges');assert.ok(c.flow,tag+' measured flow enabled');const limit=.8*Math.min(1040,data.w-2*Math.min(82,Math.max(44,data.w*.06)));assert.ok(c.rect.width<=limit+1&&c.rect.width>=limit-2,tag+' narrower reading width');assert.ok(Math.abs((c.rect.left+c.rect.right)/2-data.w/2)<2,tag+' centered reading width');assert.ok(c.paragraphOpacity.every(v=>c.active?+v<.05:+v>.95),tag+' correct source visibility');if(c.active){assert.equal(c.painted,c.expected,tag+' every original word painted exactly once');assert.ok(c.head,tag+' actual head projection');assert.ok(c.ranges.length>0,tag+' visible reflow ink');}assert.ok(c.ranges.every(r=>r.left>=-1&&r.right<=data.w+1&&r.top>=c.rect.top-3&&r.bottom<=c.rect.bottom+3),tag+' actual ink bounds');}
+              for(let i=1;i<data.chapters.length;i++)assert.ok(data.chapters[i].rect.top>=data.chapters[i-1].rect.bottom-1,tag+' chapter overlap');
+              assert.ok(data.capabilities.top>=data.chapters.at(-1).rect.bottom-1,tag+' story-capabilities separation');
+              assert.ok(data.tools.top>=data.capabilities.bottom-1,tag+' panels overlap');
+              assert.ok(data.tools.bottom<=data.about.bottom+1,tag+' About ends after tools');
+              assert.ok(data.intro.every(r=>r.left>=-1&&r.right<=data.w+1),tag+' intro ink bounds');
+            }
+            report.push({tag,...data,chapters:data.chapters.map(c=>({rect:c.rect,words:c.text.split(/\s+/).length,position:c.position,inkCount:c.ranges.length,paragraphOpacity:c.paragraphOpacity})),intro:data.intro.length});
+            console.log('ROTATION_PASS',tag,JSON.stringify({w:data.w,h:data.h,scrollY:data.scrollY,source:data.source,chapters:data.chapters.map(c=>c.rect),models:data.models,reflow:data.chapters.map(c=>({active:c.active,ink:c.ranges.length,head:c.head}))}));
+            return data;
+          }
+          async function rotate(page,viewport){
+            // Register before changing the viewport; the dataset may still be
+            // absent until the first resize event arrives.
+            const restored=page.waitForEvent('console',{predicate:m=>m.text().includes('[tablet-rotation]')&&m.text().includes('"phase":"restore"'),timeout:15000});
+            await page.setViewportSize(viewport);
+            await restored;
+            await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});
+            await page.waitForTimeout(900);
+          }
+          async function jump(page,selector,fraction=.5){
+            await page.evaluate(({selector,fraction})=>{const el=document.querySelector(selector),r=el.getBoundingClientRect(),root=document.documentElement;const old=root.style.scrollBehavior;root.style.scrollBehavior='auto';scrollTo({top:scrollY+r.top+r.height*fraction-innerHeight*.5,left:0,behavior:'instant'});root.style.scrollBehavior=old},{selector,fraction});
+            await page.waitForFunction(({selector,fraction})=>{const r=document.querySelector(selector).getBoundingClientRect();return Math.abs(r.top+r.height*fraction-innerHeight*.5)<12},{selector,fraction},{timeout:20000});
+            // Native scrolling and the application's frame-driven anchor must both finish before a new orientation gesture.
+            await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+          }
+          async function verifyCrossing(page,tag){
+            // Position the actual source paragraph over the measured head,
+            // not the center of the article's intentionally reserved whitespace.
+            await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
+            const original=await page.evaluate(()=>scrollY);
+            try{
+              for(const offset of [0,-35,35,-70,70]){
+                await page.evaluate(offset=>{
+                  const h=window.__jwvHeadEnvelope;
+                  const p=document.querySelector('[data-story="2"] > p');
+                  const r=p.getBoundingClientRect();
+                  window.scrollTo({top:scrollY+r.top+r.height*.5-(h.top+h.bottom)*.5+offset,left:0,behavior:'instant'});
+                },offset);
+                await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))))));
+                const evidence=await inspect(page,tag+'-crossing-'+offset,true);
+                if(evidence.chapters.some(c=>c.active&&c.painted===c.expected&&c.ranges.some(r=>r.bottom>=c.head.top&&r.top<=c.head.bottom))){
+                  console.log('ACTUAL_TEXT_CROSSING_PASS',tag);
+                  return;
+                }
+              }
+              throw new Error(tag+' head crossing did not produce visible reshaped ink');
+            }finally{
+              await page.evaluate(y=>window.scrollTo({top:y,left:0,behavior:'instant'}),original);
+              await page.waitForFunction(y=>Math.abs(scrollY-y)<8,original,{timeout:20000});
+              await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+            }
+          }
+          async function swipe(page,direction){
+            const {width,height}=page.viewportSize();
+            const x=Math.round(width*.13),y=Math.round(height*(direction===1?.77:.35));
+            if(process.env.JWV_ENGINE==='chromium'){
+              const c=await page.context().newCDPSession(page);
+              await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
+              for(let i=1;i<=8;i++){await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-direction*i*22,id:1}]});await page.waitForTimeout(22);}
+              await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await c.detach();
+            }else{
+              await page.evaluate(({x,y,direction})=>{
+                const target=document.elementFromPoint(x,y)||document.body;
+                const emit=(type,y)=>{const t={identifier:1,target,clientX:x,clientY:y};const event=new Event(type,{bubbles:true,cancelable:true});Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[t]},changedTouches:{value:[t]}});target.dispatchEvent(event);};
+                emit('touchstart',y);emit('touchmove',y-direction*120);emit('touchend',y-direction*120);
+              },{x,y,direction});
+            }
+          }
+          async function enterAbout(page,tag){
+            await swipe(page,1);
+            await page.waitForFunction(()=>{const r=document.querySelector('#work').getBoundingClientRect();return Math.abs(r.top+innerHeight*.1)<Math.max(10,innerHeight*.025)&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive==='true'},null,{timeout:60000});
+            await page.waitForTimeout(850);
+            await inspect(page,tag+'-gallery',true);
+            await swipe(page,1);
+            await page.waitForFunction(()=>{const r=document.querySelector('#about').getBoundingClientRect();return Math.abs(r.top)<12&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive!=='true'},null,{timeout:60000});
+            await page.waitForTimeout(800);
+            const entry=await inspect(page,tag+'-about-entry',true);
+            assert.ok(Math.abs(entry.about.top)<12,'About stays at its landing');
+            await page.screenshot({path:'rotation-evidence/'+tag+'-about-entry.png'});
+            console.log('NATURAL_ABOUT_ENTRY_PASS',tag);
+          }
+          async function scanStory(page,tag){
+            const initial=await page.evaluate(()=>scrollY);
+            const bounds=await page.evaluate(()=>{const s=document.querySelector('[data-story="1"]'),e=document.querySelector('#about-tools');return {start:scrollY+s.getBoundingClientRect().top-innerHeight*.7,end:scrollY+e.getBoundingClientRect().top-innerHeight*.5,h:innerHeight}});
+            // Controlled sequential scroll samples, not direct deep links, in both directions.
+            const positions=[];for(let y=bounds.start;y<=bounds.end;y+=bounds.h*.42)positions.push(y);positions.push(bounds.end);
+            const checks=[];
+            for(const direction of [1,-1]){
+              for(const [i,y] of (direction===1?positions:[...positions].reverse()).entries()){
+                await page.evaluate(y=>window.scrollTo({top:y,left:0,behavior:'instant'}),y);
+                await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(r)))))));
+                const d=await inspect(page,tag+'-scan-'+direction+'-'+i,true);
+                const visible=d.chapters.filter(c=>c.rect.bottom>0&&c.rect.top<d.h);
+                const head=d.chapters[0]?.head;
+                for(const c of visible){
+                  if(c.active&&head){
+                    const ink=c.ranges.filter(r=>r.bottom>=head.top&&r.top<=head.bottom);
+                    // Record actual centerline occlusion independently of the layout's own checks.
+                    const cx=(head.left+head.right)/2,cy=(head.top+head.bottom)/2,rx=(head.right-head.left)/2,ry=(head.bottom-head.top)/2;
+                    const centerCollisions=ink.filter(r=>{const x=Math.max(r.left,Math.min(cx,r.right)),y=Math.max(r.top,Math.min(cy,r.bottom));return ((x-cx)/Math.max(1,rx))**2+((y-cy)/Math.max(1,ry))**2<.70});
+                    if(centerCollisions.length)console.log('ABOUT_INK_INSIDE_HEAD',JSON.stringify({tag,direction,i,scrollY:d.scrollY,head,collisions:centerCollisions}));
+                    checks.push({direction,i,active:true,collisions:centerCollisions.length});
+                  }
+                }
+                if(visible.some(c=>c.active)&&i%4===0)await page.screenshot({path:'rotation-evidence/'+tag+'-scan-'+direction+'-'+i+'.png'});
+              }
+            }
+            await page.evaluate(y=>window.scrollTo({top:y,left:0,behavior:'instant'}),initial);
+            assert.ok(checks.length>0,'scan must exercise actual reshaped text');
+            console.log('ABOUT_SCROLL_SCAN',JSON.stringify({tag,positions:positions.length,directions:2,activeSamples:checks.length,occlusionSamples:checks.filter(x=>x.collisions).length,collisions:checks.reduce((n,x)=>n+x.collisions,0)}));
+          }
+          for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n])=>n===process.env.JWV_ENGINE)){
+            const browser=await engine.launch(name==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}:{});
+            try{
+              for(const [label,landscape,portrait] of [['air',{width:1180,height:820},{width:820,height:1180}],['classic',{width:1024,height:768},{width:768,height:1024}],['pro',{width:1366,height:1024},{width:1024,height:1366}]].filter(([label])=>label===process.env.JWV_DEVICE)){
+                const ctx=await browser.newContext({viewport:landscape,deviceScaleFactor:2,isMobile:false,hasTouch:true});
+                const page=await ctx.newPage(),errors=[];
+                page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE_ERROR',e.stack||e.message)});page.on('console',m=>{if(m.text().includes('[tablet-rotation]'))console.log(m.text())});
+                try{
+                  await page.addInitScript(()=>document.addEventListener('jw-about-head-envelope',e=>{window.__jwvHeadEnvelope=e.detail},true));
+                  await page.goto('http://127.0.0.1:5173/?rotation-debug=1',{waitUntil:'domcontentloaded'});
+                  await page.waitForSelector(selector,{timeout:60000});await page.waitForTimeout(500);
+                  await inspect(page,name+'-'+label+'-home-landscape',true);
+                  await enterAbout(page,name+'-'+label+'-landscape');
+                  await scanStory(page,name+'-'+label+'-landscape');
+                  await jump(page,'[data-story="2"]');
+                  await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
+                  const before=await inspect(page,name+'-'+label+'-story-landscape',true);
+                  await verifyCrossing(page,name+'-'+label+'-landscape');
+                  await jump(page,'[data-story="2"]',(before.h*.5-before.chapters[1].rect.top)/before.chapters[1].rect.height);
+                  const frac=d=>(d.h*.5-d.chapters[1].rect.top)/d.chapters[1].rect.height;
+                  await rotate(page,portrait);
+                  await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
+                  const after=await inspect(page,name+'-'+label+'-story-portrait',true);
+                  assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
+                  await verifyCrossing(page,name+'-'+label+'-portrait');
+                  await scanStory(page,name+'-'+label+'-portrait');
+                  await jump(page,'[data-story="2"]',frac(before));
+                  await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
+                  await rotate(page,landscape);
+                  await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
+                  const back=await inspect(page,name+'-'+label+'-story-landscape-again',true);
+                  assert.ok(Math.abs(frac(back)-frac(before))<.35,name+' '+label+' reverse rotation retained chapter position');
+                  await verifyCrossing(page,name+'-'+label+'-landscape-return');
+                  await jump(page,'#about-tools');await inspect(page,name+'-'+label+'-tools',true);
+                  await rotate(page,portrait);
+                  const tools=await inspect(page,name+'-'+label+'-tools-portrait',true);
+                  assert.ok(tools.tools.top<=tools.h*.5&&tools.tools.bottom>=tools.h*.5,name+' '+label+' retained tools');
+                  await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-tools-portrait.png'});
+                  await page.evaluate(()=>{const root=document.documentElement,old=root.style.scrollBehavior;root.style.scrollBehavior='auto';window.scrollTo({top:0,left:0,behavior:'instant'});root.style.scrollBehavior=old;});
+                  await page.waitForFunction(()=>window.scrollY<8,{},{timeout:20000});const home=await inspect(page,name+'-'+label+'-return-home',true);assert.ok(home.scrollY<8);
+                  assert.equal(errors.length,0,JSON.stringify(errors));
+                }finally{await ctx.close();}
+              }
+              if(process.env.JWV_DEVICE==='phone-desktop'){
+                for(const [label,viewport,mobile] of [['phone',{width:390,height:844},true],['desktop',{width:1440,height:900},false]]){
+                  const ctx=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile});
+                  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE_ERROR',e.stack||e.message)});page.on('console',m=>{if(m.text().includes('[tablet-rotation]'))console.log(m.text())});
+                  try{await page.goto('http://127.0.0.1:5173/?rotation-debug=1',{waitUntil:'domcontentloaded'});await page.waitForSelector(selector,{timeout:60000});await inspect(page,label+'-home',false);await jump(page,'[data-story="2"]');await inspect(page,label+'-about',false);assert.equal(errors.length,0,JSON.stringify(errors));}finally{await ctx.close()}
+                }
+              }
+            }finally{await browser.close();await writeFile('rotation-evidence/results.json',JSON.stringify(report,null,2));}
+          }
+          console.log('IPAD_ROTATION_QUALIFIED',report.length);
+          JS
+          node "$RUNNER_TEMP/jwv-ipad/rotation.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ipad-rotation-evidence-${{ matrix.engine }}-${{ matrix.device }}
+          path: rotation-evidence/
+          retention-days: 7
