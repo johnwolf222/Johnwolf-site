@@ -135,9 +135,8 @@ export default function ProjectsSequence() {
     let dragOrigin = 0;
     let dragTarget = 0;
     let loopTween = null;
-    // Native scroll controls the paper orbit until the returning train
-    // enters at TRAIN_START. Then one finite scroll tween completes the
-    // landing and places the visitor at the gallery's resting position.
+    // Native touch scrolling and deliberate wheel/key input start one
+    // finite scroll tween near Home, then land at the gallery's resting position.
     // The NEXT independent downward gesture enters Section 3 (About).
     let scrollTween = null;
     let snapState = 'idle'; // idle | landing | settled | leaving
@@ -590,6 +589,7 @@ export default function ProjectsSequence() {
     };
     const markGallerySettled = () => {
       snapState = 'settled';
+      verticalGestureRef.current = initialGalleryVerticalState();
       // Fixed short landing grace. Never extend it for each trackpad
       // momentum packet: that previously trapped visitors in Section 2.
       exitReadyAt = performance.now() + 220;
@@ -610,6 +610,7 @@ export default function ProjectsSequence() {
       if (snapState === 'landing') return;
       if (snapState === 'settled' && restingInGallery()) return;
       snapState = 'landing';
+      verticalGestureRef.current = initialGalleryVerticalState();
       const viewports = Math.abs(galleryAnchor() - window.scrollY) /
         Math.max(1, height);
       // One scroll clock controls ALL approved head/cards/text poses.
@@ -691,7 +692,7 @@ export default function ProjectsSequence() {
         Math.max(pinned.end - pinned.start, 1));
       travel.progress = exact;
       render();
-      // A quick mobile landing may begin inside Home's pinned scroll.
+      // A single gesture on any device may begin inside Home's pinned scroll.
       // After passing the gallery it must NEVER rearm on the way to About.
       const fromHome = mayAutoLandFromHome(
         previous, y, pinned.end, aboutTop, height);
