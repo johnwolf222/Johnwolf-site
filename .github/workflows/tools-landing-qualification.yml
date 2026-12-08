@@ -12,6 +12,7 @@ jobs:
       fail-fast: false
       matrix:
         engine: [chromium, webkit]
+        profile: [desktop, tablet-portrait, tablet-landscape, phone]
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -42,6 +43,7 @@ jobs:
       - name: Verify actual scroll-controller geometry and release
         env:
           ENGINE: ${{ matrix.engine }}
+          PROFILE: ${{ matrix.profile }}
         run: |
           cat > "$RUNNER_TEMP/jwv-tools/check.mjs" <<'JS'
           import {chromium,webkit} from 'playwright';
@@ -61,11 +63,16 @@ jobs:
             window.scrollTo({top:scrollY+r.top-target-offset,left:0,behavior:'instant'});
           },offset);
           async function landed(page,label){
-            await page.waitForFunction(()=>{
+            try{await page.waitForFunction(()=>{
               const r=document.querySelector('#about-tools').getBoundingClientRect();
               const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
               return Math.abs(r.top-target)<7;
-            },null,{timeout:12000});
+            },null,{timeout:12000});}catch(error){
+              console.log('TOOLS_LANDING_TIMEOUT',label,JSON.stringify(await measure(page)));
+              console.log('TOOLS_TRACE',JSON.stringify(await page.evaluate(()=>window.__toolsTrace)));
+              await page.screenshot({path:'tools-evidence/'+label+'-failure.png'}).catch(()=>{});
+              throw error;
+            }
             await page.waitForTimeout(850);
             const m=await measure(page);
             assert.ok(Math.abs(m.top-m.target)<7,label+' stable alignment '+JSON.stringify(m));
@@ -74,11 +81,24 @@ jobs:
             await page.screenshot({path:'tools-evidence/'+label+'.png'});
           }
           try{
-            for(const [name,width,height,mobile] of [['desktop',1440,900,false],['tablet-portrait',820,1180,true],['tablet-landscape',1180,820,true],['phone',390,844,true]]){
+            for(const [name,width,height,mobile] of [['desktop',1440,900,false],['tablet-portrait',820,1180,true],['tablet-landscape',1180,820,true],['phone',390,844,true]].filter(p=>p[0]===process.env.PROFILE)){
               const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
               const page=await ctx.newPage(),errors=[];
               page.on('pageerror',e=>errors.push(e.message));
               try{
+                await page.addInitScript(()=>{
+                  window.__toolsTrace=[];
+                  let previous=0;
+                  window.addEventListener('scroll',()=>{
+                    const r=document.querySelector('#about-tools')?.getBoundingClientRect();
+                    const c=document.querySelector('#about-capabilities')?.getBoundingClientRect();
+                    if(!r||!c)return;
+                    const now=performance.now();
+                    if(now-previous<80)return;previous=now;
+                    window.__toolsTrace.push({t:Math.round(now),y:scrollY,top:r.top,h:r.height,cap:c.top,vh:innerHeight,behavior:document.documentElement.style.scrollBehavior});
+                    if(window.__toolsTrace.length>180)window.__toolsTrace.shift();
+                  },{passive:true});
+                });
                 await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
                 await page.waitForSelector('.jw-new-home__head-canvas.is-ready',{timeout:60000});
                 await page.waitForTimeout(700);
@@ -86,7 +106,9 @@ jobs:
                 await page.waitForTimeout(900);
                 // Controlled native scroll positions simulate the end of a
                 // gesture; no CSS overrides or direct calls to the controller.
+                console.log('TOOLS_APPROACH',name,JSON.stringify(await measure(page)));
                 await move(page,-80);
+                console.log('TOOLS_REQUESTED_OVERSHOOT',name,JSON.stringify(await measure(page)));
                 await landed(page,name+'-forward-overshoot');
                 await move(page,-100);
                 await page.waitForTimeout(900);
@@ -110,6 +132,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tools-landing-evidence-${{ matrix.engine }}
+          name: tools-landing-evidence-${{ matrix.engine }}-${{ matrix.profile }}
           path: tools-evidence/
           retention-days: 7
