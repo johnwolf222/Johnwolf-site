@@ -1,7 +1,7 @@
-name: iPad narrower reading measure — stable viewport rotation
+name: Universal automatic Home-Projects transition and rotation qualification
 on:
   push:
-    branches: [qa/ipad-narrow-text-dec07]
+    branches: [qa/universal-auto-transition-dec07]
     paths: ['.github/workflows/ipad-rotation-qualification.yml']
   workflow_dispatch:
 permissions:
@@ -16,6 +16,8 @@ jobs:
         include:
           - engine: chromium
             device: phone-desktop
+          - engine: webkit
+            device: phone-desktop
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -29,6 +31,7 @@ jobs:
       - name: Verify artwork unchanged and build
         run: |
           git diff --exit-code 2cceca46517e7f73d9bcb783996a5519f6c0d86b HEAD -- public
+          git diff --exit-code 610c6f7aaccb7eba782a2fbb8eb981a9fe4062f5 HEAD -- src/AboutExperience.css src/about/bilateral-story-flow.js src/HomepageHead.jsx
           npm ci
           npm run build
           mkdir -p rotation-evidence
@@ -158,7 +161,7 @@ jobs:
                   assert.equal(errors.length,0,JSON.stringify(errors));
                 }finally{await ctx.close();}
               }
-              if(name==='chromium'&&process.env.JWV_DEVICE==='phone-desktop'){
+              if(process.env.JWV_DEVICE==='phone-desktop'){
                 for(const [label,viewport,mobile] of [['phone',{width:390,height:844},true],['desktop',{width:1440,height:900},false]]){
                   const ctx=await browser.newContext({viewport,isMobile:mobile,hasTouch:mobile});
                   const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE_ERROR',e.stack||e.message)});page.on('console',m=>{if(m.text().includes('[tablet-rotation]'))console.log(m.text())});
@@ -170,6 +173,94 @@ jobs:
           console.log('IPAD_ROTATION_QUALIFIED',report.length);
           JS
           node "$RUNNER_TEMP/jwv-ipad/rotation.mjs"
+      - name: Verify one gesture drives the entire forward and reverse transition
+        env:
+          JWV_ENGINE: ${{ matrix.engine }}
+          JWV_DEVICE: ${{ matrix.device }}
+        run: |
+          cat > "$RUNNER_TEMP/jwv-ipad/universal.mjs" <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          const name=process.env.JWV_ENGINE, device=process.env.JWV_DEVICE;
+          const sizes={air:{width:820,height:1180},classic:{width:768,height:1024},pro:{width:1366,height:1024}};
+          const profiles=device==='phone-desktop'?[
+            {label:'phone',viewport:{width:390,height:844},touch:true},
+            {label:'desktop',viewport:{width:1440,height:900},touch:false}
+          ]:[{label:device,viewport:sizes[device],touch:true}];
+          const engine=name==='chromium'?chromium:webkit;
+          const browser=await engine.launch(name==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}:{});
+          const results=[];
+          const snapshot=page=>page.evaluate(()=>{
+            const work=document.querySelector('#work'), home=document.querySelector('#home'), head=document.querySelector('.jw-continuous-head'), stage=document.querySelector('.jw-projects-stage');
+            return {y:scrollY,homeTop:home.getBoundingClientRect().top,workTop:work.getBoundingClientRect().top,h:innerHeight,interactive:stage.dataset.galleryInteractive,heads:document.querySelectorAll('.jw-continuous-head').length,cards:document.querySelectorAll('.jw-projects-stage__card').length,headX:parseFloat(head.style.getPropertyValue('--jw-head-x'))||0,headShift:parseFloat(head.style.getPropertyValue('--jw-head-shift'))||0,headScale:parseFloat(head.style.getPropertyValue('--jw-head-scale'))||1,models:performance.getEntriesByType('resource').filter(x=>/head-(qualified-64641f9d|interactive)\.glb/.test(x.name)).length};
+          });
+          async function gesture(page,profile,direction,mode){
+            const {width,height}=profile.viewport, x=Math.round(width*.13);
+            if(mode==='touch'){
+              const client=await page.context().newCDPSession(page);
+              const initial=Math.round(height*(direction===1?.77:.35));
+              await client.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:initial}]});
+              for(let i=1;i<=8;i++){
+                await client.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:initial-direction*i*22}]});
+                await page.waitForTimeout(22);
+              }
+              await client.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+              await client.detach();
+            }else if(mode==='key'){
+              await page.keyboard.press(direction===1?'PageDown':'PageUp');
+            }else{
+              await page.mouse.move(x,Math.round(height*.55));
+              // One physical scroll gesture, composed of short trackpad-like packets.
+              for(let i=0;i<5;i++)await page.mouse.wheel(0,direction*2);
+            }
+          }
+          async function sample(page,profile,mode,direction){
+            const initial=await snapshot(page);
+            await page.evaluate(()=>{window.__transitionTrace=[];const capture=t=>{window.__transitionTrace.push({t,y:scrollY});if(window.__traceActive)requestAnimationFrame(capture)};window.__traceActive=true;requestAnimationFrame(capture);});
+            await gesture(page,profile,direction,mode);
+            if(direction===1)await page.waitForFunction(()=>{const r=document.querySelector('#work').getBoundingClientRect();return Math.abs(r.top+innerHeight*.10)<Math.max(10,innerHeight*.025)&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive==='true'},null,{timeout:20000});
+            else await page.waitForFunction(()=>scrollY<3&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive!=='true',null,{timeout:20000});
+            await page.waitForTimeout(900);
+            const final=await snapshot(page);
+            const trace=await page.evaluate(()=>{window.__traceActive=false;return window.__transitionTrace;});
+            assert.equal(final.heads,1);assert.equal(final.cards,21);assert.equal(final.models,1);
+            if(direction===1){assert.equal(final.interactive,'true');assert.ok(Math.abs(final.workTop+final.h*.1)<Math.max(10,final.h*.025));}
+            else{assert.ok(final.y<3,'Home return persists after landing');assert.ok(Math.abs(final.headX)<1&&Math.abs(final.headShift)<1&&Math.abs(final.headScale-1)<.01,'original centered head restored');}
+            const distance=Math.abs(final.y-initial.y);
+            assert.ok(distance>final.h*3,'complete pin journey');
+            const fractions=trace.map(p=>direction*(p.y-initial.y)/distance);
+            for(const p of [.15,.35,.55,.75,.90])assert.ok(fractions.some(x=>Math.abs(x-p)<.13),'transition contains intermediate frame '+p);
+            let backwards=0;for(let i=1;i<trace.length;i++)if(direction*(trace[i].y-trace[i-1].y)<-8)backwards++;
+            assert.ok(backwards<=1,'no major backward jumps: '+backwards);
+            const moving=trace.filter((p,i)=>i>0&&Math.abs(p.y-trace[i-1].y)>1);
+            assert.ok(moving.length>10,'continuous animated motion rather than an instant jump');
+            assert.ok(moving.at(-1).t-moving[0].t>=2000,'cinematic timing preserved');
+            const result={engine:name,device:profile.label,mode,direction,initial,final,frames:moving.length,elapsed:moving.at(-1).t-moving[0].t};
+            results.push(result);console.log('UNIVERSAL_GESTURE_PASS',JSON.stringify(result));
+          }
+          try{
+            for(const profile of profiles){
+              const context=await browser.newContext({viewport:profile.viewport,hasTouch:profile.touch,isMobile:profile.touch,deviceScaleFactor:profile.touch?2:1});
+              const page=await context.newPage(),errors=[];
+              page.on('pageerror',e=>errors.push(e.message));
+              try{
+                await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+                await page.waitForSelector('.jw-new-home__head-canvas.is-ready',{timeout:60000});
+                await page.waitForTimeout(400);
+                const modes=profile.touch&&name==='chromium'?['touch','wheel']:profile.touch?['wheel']:['wheel','key'];
+                for(const mode of modes){
+                  assert.ok((await snapshot(page)).y<3);
+                  await sample(page,profile,mode,1);
+                  await sample(page,profile,mode,-1);
+                }
+                assert.equal(errors.length,0,JSON.stringify(errors));
+              }finally{await context.close();}
+            }
+          }finally{await browser.close();await writeFile('rotation-evidence/universal-gestures.json',JSON.stringify(results,null,2));}
+          console.log('UNIVERSAL_TRANSITION_QUALIFIED',results.length);
+          JS
+          node "$RUNNER_TEMP/jwv-ipad/universal.mjs"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
