@@ -426,7 +426,7 @@
   .jw-about-message.jw-about-flow-active,
   .jw-about-message.jw-about-flow-active.story-left,
   .jw-about-message.jw-about-flow-active.story-right {
-    width: 100%; max-width: clamp(560px, 72vw, 760px); align-self: center;
+    width: 80%; max-width: 832px; align-self: center;
     text-align: left; overflow-anchor: none;
   }
   .jw-about-message.jw-about-flow-active > p {
