@@ -1,0 +1,119 @@
+name: Tools landing qualification
+on:
+  push:
+    branches: [fix/tools-soft-landing-dec08]
+    paths: ['.github/workflows/tools-landing-qualification.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  tools:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Preserve unrelated source and qualify geometry
+        run: |
+          git diff --exit-code a4fe71137c4fa3f30c53666692d9c41b4a3eb5c8 HEAD -- public src ':!src/about/section-boundary-snap.js' package.json package-lock.json
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import {recoverToolsLanding} from './src/about/section-boundary-snap.js';
+          for(const h of [520,768,820,900,1024,1180]){
+            const near=Math.min(h*.10,90);
+            assert.equal(recoverToolsLanding(-near,h,false,1),-near);
+            assert.equal(recoverToolsLanding(near,h,false,-1),near);
+            assert.equal(recoverToolsLanding(-near,h,true,1),null);
+            assert.equal(recoverToolsLanding(-h*.3,h,false,1),null);
+            assert.equal(recoverToolsLanding(h*.3,h,false,-1),null);
+            assert.equal(recoverToolsLanding(2,h,false,1),null);
+          }
+          console.log('TOOLS_GEOMETRY_PASS 36');
+          JS
+          npm ci
+          npm run build
+          mkdir -p tools-evidence
+          ./node_modules/.bin/vite preview --host 127.0.0.1 --port 5173 --strictPort >/tmp/jwv-tools.log 2>&1 &
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:5173/ >/dev/null; then exit 0; fi
+            sleep 1
+          done
+          cat /tmp/jwv-tools.log
+          exit 1
+      - name: Install isolated browser
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-tools" --no-audit --no-fund playwright@1.55.0
+          "$RUNNER_TEMP/jwv-tools/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
+      - name: Verify resting alignment, overshoot, departures and reverse entry
+        env:
+          ENGINE: ${{ matrix.engine }}
+        run: |
+          cat > "$RUNNER_TEMP/jwv-tools/check.mjs" <<'JS'
+          import {chromium,webkit} from 'playwright';
+          import assert from 'node:assert/strict';
+          import {writeFile} from 'node:fs/promises';
+          const engine=process.env.ENGINE;
+          const browser=await ({chromium,webkit})[engine].launch({headless:true,...(engine==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}: {})});
+          const results=[];
+          const profiles=[{name:'phone',width:390,height:844,touch:true},{name:'classic-portrait',width:768,height:1024,touch:true},{name:'classic-landscape',width:1024,height:768,touch:true},{name:'air-landscape',width:1180,height:820,touch:true},{name:'desktop',width:1440,height:900,touch:false}];
+          try{
+            for(const profile of profiles){
+              const page=await browser.newPage({viewport:{width:profile.width,height:profile.height},hasTouch:profile.touch});
+              const errors=[];page.on('pageerror',e=>errors.push(e.message));
+              try{
+                await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+                await page.locator('.jw-new-home__head-canvas.is-ready').waitFor({timeout:60000});
+                await page.evaluate(()=>document.fonts.ready);
+                const snapshot=()=>page.evaluate(()=>{
+                  const r=document.querySelector('#about-tools').getBoundingClientRect();
+                  const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
+                  return {top:r.top,height:r.height,target,delta:r.top-target,y:scrollY,viewport:innerHeight,heads:document.querySelectorAll('.jw-continuous-head').length};
+                });
+                const seek=offset=>page.evaluate(offset=>{
+                  const r=document.querySelector('#about-tools').getBoundingClientRect();
+                  const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
+                  scrollTo({top:scrollY+r.top-target-offset,left:0,behavior:'instant'});
+                },offset);
+                const rest=async(label,expected=0)=>{
+                  await page.waitForTimeout(1100);
+                  const s=await snapshot();results.push({engine,profile:profile.name,label,...s});
+                  console.log('TOOLS_CHECK',JSON.stringify(results.at(-1)));
+                  assert.ok(Math.abs(s.delta-expected)<9,label+': '+JSON.stringify(s));
+                  assert.equal(s.heads,1);
+                };
+                const rearm=async()=>{await seek(profile.height*.95);await page.waitForTimeout(600);};
+                await rearm();await seek(90);await rest('forward landing');
+                await seek(-55);await rest('forward departure remains free',-55);
+                await rearm();await seek(-55);await rest('small forward overshoot recovery');
+                // A long departure clears the previous visit. Reverse through
+                // the same Tools opening, not a second independent pin.
+                await seek(-profile.height*.78);await page.waitForTimeout(650);
+                await seek(-60);await rest('reverse landing');
+                await seek(55);await rest('reverse departure remains free',55);
+                await rearm();await seek(90);
+                await page.waitForTimeout(275);
+                // A new wheel input must cancel an in-flight settle.
+                await page.evaluate(()=>window.dispatchEvent(new WheelEvent('wheel',{deltaY:-40,bubbles:true,cancelable:true})));
+                await seek(55);await rest('interrupted settle does not pull back',55);
+                assert.deepEqual(errors,[]);
+                await page.screenshot({path:'tools-evidence/'+engine+'-'+profile.name+'.png'});
+              }finally{await page.close();}
+            }
+          }finally{await browser.close();await writeFile('tools-evidence/results.json',JSON.stringify(results,null,2));}
+          JS
+          node "$RUNNER_TEMP/jwv-tools/check.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tools-landing-${{ matrix.engine }}
+          path: tools-evidence/
+          retention-days: 7
