@@ -196,7 +196,8 @@ export function installMobileStoryFlow(section){
  };
  function render(){
   raf=0;
-  if(disposed||!enabled()||!head){
+  if(disposed||!enabled()||!head||(isTabletStory()&&
+   (document.documentElement.dataset.tabletRotating||head.viewportWidth!==innerWidth||head.viewportHeight!==innerHeight))){
    for(const e of entries)hide(e);
    return;
   }
