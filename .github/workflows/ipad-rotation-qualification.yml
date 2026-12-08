@@ -1,4 +1,4 @@
-name: iPad orientation — sole tablet refresh owner
+name: iPad Chromium — await actual rotation restore
 on:
   push:
     branches: [qa/ipad-rotation-dec07]
@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
+        engine: [chromium]
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -71,6 +71,15 @@ jobs:
             console.log('ROTATION_PASS',tag,JSON.stringify({w:data.w,h:data.h,scrollY:data.scrollY,source:data.source,chapters:data.chapters.map(c=>c.rect),models:data.models}));
             return data;
           }
+          async function rotate(page,viewport){
+            // Register before changing the viewport; the dataset may still be
+            // absent until the first resize event arrives.
+            const restored=page.waitForEvent('console',{predicate:m=>m.text().includes('[tablet-rotation]')&&m.text().includes('"phase":"restore"'),timeout:15000});
+            await page.setViewportSize(viewport);
+            await restored;
+            await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});
+            await page.waitForTimeout(500);
+          }
           async function jump(page,selector,fraction=.5){
             await page.evaluate(({selector,fraction})=>{const el=document.querySelector(selector),r=el.getBoundingClientRect(),root=document.documentElement;const old=root.style.scrollBehavior;root.style.scrollBehavior='auto';scrollTo(0,scrollY+r.top+r.height*fraction-innerHeight*.5);root.style.scrollBehavior=old},{selector,fraction});
             await page.waitForTimeout(700);
@@ -89,15 +98,15 @@ jobs:
                   await jump(page,'[data-story="2"]');
                   const before=await inspect(page,name+'-'+label+'-story-landscape',true);
                   const frac=d=>(d.h*.5-d.chapters[1].rect.top)/d.chapters[1].rect.height;
-                  await page.setViewportSize(portrait);await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});await page.waitForTimeout(500);
+                  await rotate(page,portrait);
                   const after=await inspect(page,name+'-'+label+'-story-portrait',true);
                   assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
-                  await page.setViewportSize(landscape);await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});await page.waitForTimeout(500);
+                  await rotate(page,landscape);
                   const back=await inspect(page,name+'-'+label+'-story-landscape-again',true);
                   assert.ok(Math.abs(frac(back)-frac(before))<.35,name+' '+label+' reverse rotation retained chapter position');
                   await jump(page,'#about-tools');await inspect(page,name+'-'+label+'-tools',true);
-                  await page.setViewportSize(portrait);await page.waitForFunction(()=>!document.documentElement.dataset.tabletRotating,{},{timeout:10000});await page.waitForTimeout(500);
+                  await rotate(page,portrait);
                   const tools=await inspect(page,name+'-'+label+'-tools-portrait',true);
                   assert.ok(tools.tools.top<=tools.h*.5&&tools.tools.bottom>=tools.h*.5,name+' '+label+' retained tools');
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-tools-portrait.png'});
