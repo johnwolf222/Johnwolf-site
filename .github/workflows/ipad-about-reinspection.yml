@@ -26,7 +26,7 @@ jobs:
       - name: Verify artwork unchanged and build
         run: |
           git diff --exit-code 2cceca46517e7f73d9bcb783996a5519f6c0d86b HEAD -- public
-          git diff --exit-code 610c6f7aaccb7eba782a2fbb8eb981a9fe4062f5 HEAD -- src/AboutExperience.css src/about/bilateral-story-flow.js src/HomepageHead.jsx
+          git diff --exit-code qa/universal-auto-transition-dec07 HEAD -- src/ProjectsSequence.jsx src/GalleryLoopMotion.js src/about/bilateral-story-flow.js src/HomepageHead.jsx src/AboutExperience.jsx
           npm ci
           npm run build
           mkdir -p rotation-evidence
@@ -131,6 +131,25 @@ jobs:
               },{x,y,direction});
             }
           }
+          async function verifyOpener(page,tag){
+            await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,null,{timeout:20000});
+            await page.waitForTimeout(600);
+            const data=await page.evaluate(()=>{
+              const section=document.querySelector('#about'), lines=[...section.querySelectorAll('.jw-about-line')];
+              const ink=lines.map(n=>{const r=document.createRange();r.selectNodeContents(n);return {text:n.textContent,rects:[...r.getClientRects()].filter(r=>r.width>0&&r.height>0).map(r=>({left:r.left,right:r.right,top:r.top,bottom:r.bottom}))};});
+              return {head:window.__jwvHeadEnvelope,ink,w:innerWidth,h:innerHeight,top:section.getBoundingClientRect().top,opacity:getComputedStyle(section.querySelector('.jw-about-statement')).opacity};
+            });
+            const bottom=Math.max(...data.ink.flatMap(n=>n.rects.map(r=>r.bottom)));
+            const top=Math.min(...data.ink.flatMap(n=>n.rects.map(r=>r.top)));
+            console.log('OPENER_INK_MEASUREMENT',JSON.stringify({tag,bottom,top,head:data.head,viewport:[data.w,data.h],lines:data.ink.map(n=>n.text)}));
+            await page.screenshot({path:'rotation-evidence/'+tag+'-opener.png'});
+            assert.equal(data.ink.length,3,'three original lines retained');
+            assert.equal(data.ink.map(n=>n.text.trim()).join(' '),'Now I can’t speak for everyone... But at least for me, Design is life!');
+            assert.ok(data.ink.every(n=>n.rects.length>0&&n.rects.every(r=>r.left>=-1&&r.right<=data.w+1)),'all opener ink fits horizontally');
+            assert.ok(top>=70&&bottom+12<=data.head.top,'every opener line clears actual head and header');
+            assert.ok(+data.opacity>.98,'opener visible');
+            console.log('ABOUT_OPENER_CLEAR_PASS',tag);
+          }
           async function enterAbout(page,tag){
             await swipe(page,1);
             await page.waitForFunction(()=>{const r=document.querySelector('#work').getBoundingClientRect();return Math.abs(r.top+innerHeight*.1)<Math.max(10,innerHeight*.025)&&document.querySelector('.jw-projects-stage').dataset.galleryInteractive==='true'},null,{timeout:60000});
@@ -142,6 +161,7 @@ jobs:
             const entry=await inspect(page,tag+'-about-entry',true);
             assert.ok(Math.abs(entry.about.top)<12,'About stays at its landing');
             await page.screenshot({path:'rotation-evidence/'+tag+'-about-entry.png'});
+            await verifyOpener(page,tag);
             console.log('NATURAL_ABOUT_ENTRY_PASS',tag);
           }
           async function scanStory(page,tag){
@@ -165,6 +185,7 @@ jobs:
                     const centerCollisions=ink.filter(r=>{const x=Math.max(r.left,Math.min(cx,r.right)),y=Math.max(r.top,Math.min(cy,r.bottom));return ((x-cx)/Math.max(1,rx))**2+((y-cy)/Math.max(1,ry))**2<.70});
                     if(centerCollisions.length)console.log('ABOUT_INK_INSIDE_HEAD',JSON.stringify({tag,direction,i,scrollY:d.scrollY,head,collisions:centerCollisions}));
                     checks.push({direction,i,active:true,collisions:centerCollisions.length});
+                    assert.equal(centerCollisions.length,0,'body text must not be obscured by head');
                   }
                 }
                 if(visible.some(c=>c.active)&&i%4===0)await page.screenshot({path:'rotation-evidence/'+tag+'-scan-'+direction+'-'+i+'.png'});
@@ -199,6 +220,9 @@ jobs:
                   const after=await inspect(page,name+'-'+label+'-story-portrait',true);
                   assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
                   await verifyCrossing(page,name+'-'+label+'-portrait');
+                  await page.evaluate(()=>{const n=document.querySelector('#about');window.scrollTo({top:scrollY+n.getBoundingClientRect().top,left:0,behavior:'instant'});});
+                  await page.waitForFunction(()=>Math.abs(document.querySelector('#about').getBoundingClientRect().top)<12,null,{timeout:20000});
+                  await verifyOpener(page,name+'-'+label+'-portrait');
                   await scanStory(page,name+'-'+label+'-portrait');
                   await jump(page,'[data-story="2"]',frac(before));
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
