@@ -62,6 +62,8 @@ export function homeGalleryTransitionDuration(distanceViewports, mobile = false)
 
 /** Section 2 is one resting viewport; landing is a finite scroll snap. */
 export const GALLERY_LANDING_VH = .10;
+// Shared early trigger for native touch scrolling on every screen size.
+export const HOME_AUTO_LAND_PHASE = .018;
 
 export function galleryRestScrollY(sectionTop, viewportHeight) {
   return sectionTop + viewportHeight * GALLERY_LANDING_VH;
