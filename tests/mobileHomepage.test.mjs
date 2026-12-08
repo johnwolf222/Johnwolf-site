@@ -140,9 +140,9 @@ test('natural section boundaries preserve the existing direction-specific geomet
   assert.match(source,/consumed\.has\(node\),scrollDirection/);
   assert.match(source,/top < 0 && direction >= 0/);
 });
-test('a first mobile swipe starts the complete 21-card transition, reverse is preserved', () => {
+test('a first gesture on every device starts the complete 21-card transition, reverse is preserved', () => {
   const seq = read('../src/ProjectsSequence.jsx');
-  assert.match(seq, /width <= 700 \? \.018 : TRAIN_START/);
+  assert.match(seq, /HOME_AUTO_LAND_PHASE, 1\.001\)/);
   assert.match(seq, /const duration = homeGalleryTransitionDuration\(/);
   assert.match(seq, /markGallerySettled, 'sine\.inOut'/);
   assert.match(seq, /const returnViewports = Math\.abs\(window\.scrollY - pinned\.start\)/);
@@ -150,7 +150,7 @@ test('a first mobile swipe starts the complete 21-card transition, reverse is pr
   assert.match(seq, /next === 'about'\) leaveForAbout\(\)/);
   assert.match(seq, /next === 'home'\) leaveForHome\(\)/);
   assert.match(seq, /animatePageTo\(pinned\.start, duration,/);
-  assert.match(seq, /returnViewports, width <= 700/);
+  assert.match(seq, /returnViewports, true/);
   assert.match(seq, /pinSpacing: true/);
 });
 
