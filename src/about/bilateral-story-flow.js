@@ -95,9 +95,9 @@ export function installMobileStoryFlow(section){
  if(typeof window==='undefined'||!section)return()=>{};
  const articles=[...section.querySelectorAll('.jw-about-message')];
  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)');
- const enabled=()=>window.innerWidth<=800&&!reduced.matches&&!isTabletStory();
+ const enabled=()=>(window.innerWidth<=800&&!reduced.matches)||(isTabletStory()&&!reduced.matches);
  const entries=[];
- let head=null,raf=0,disposed=false,lastWidth=window.innerWidth,wasEnabled=enabled();
+ let head=null,raf=0,disposed=false,lastWidth=window.innerWidth,lastHeight=window.innerHeight,wasEnabled=enabled();
  const measureCanvas=document.createElement('canvas');
  const measureContext=measureCanvas.getContext('2d');
  function setup(){
@@ -240,8 +240,8 @@ export function installMobileStoryFlow(section){
   head=h;schedule();
  };
  const onResize=()=>{
-  if(innerWidth!==lastWidth||enabled()!==wasEnabled){
-   lastWidth=innerWidth;setup();
+  if(innerWidth!==lastWidth||(isTabletStory()&&innerHeight!==lastHeight)||enabled()!==wasEnabled){
+   lastWidth=innerWidth;lastHeight=innerHeight;head=null;setup();
   }
   schedule();
  };
