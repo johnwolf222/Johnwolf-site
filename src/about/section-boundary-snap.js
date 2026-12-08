@@ -3,7 +3,7 @@
  * Home/Projects still own their pinned, reversible 3D choreography.
  * These landings never prevent native scrolling or trap a reading viewport.
  */
-import {mobileToolLandingDelta,toolSnapDelta} from './tools-soft-snap.js';
+import {mobileToolLandingDelta,mobileToolLandingTarget,toolSnapDelta} from './tools-soft-snap.js';
 export function sectionBoundaryDelta(top, viewportHeight, consumed = false,
   direction = 0) {
   if (consumed || !Number.isFinite(top) ||
@@ -115,20 +115,31 @@ export function installSectionBoundarySnap() {
     const mobile=window.innerWidth<=800;
     const candidates=targets.map(({node,id})=>{
       const rect=node.getBoundingClientRect();
-      const delta=id==='about-tools'
+      const isTools=id==='about-tools';
+      // A naturally aligned Tools visit is already settled. Do not catch
+      // the next deliberate departure as if it were a first arrival.
+      const target=isTools?(mobile?mobileToolLandingTarget(rect.height,viewport):0):null;
+      if(isTools&&target!==null&&Math.abs(rect.top-target)<7)consumed.add(node);
+      const delta=isTools
         ? mobile
           ? mobileToolLandingDelta(rect.top,rect.height,viewport,
             consumed.has(node),scrollDirection)
-          : toolSnapDelta(rect.top,viewport,
-            consumed.has(node),scrollDirection)
+          : (toolSnapDelta(rect.top,viewport,
+            consumed.has(node),scrollDirection) ??
+            // A modest momentum overshoot is still an arrival. The original
+            // direction-specific helper rejected every desktop overshoot.
+            naturalSectionLandingDelta(rect.top,viewport,
+              consumed.has(node),scrollDirection))
         : naturalSectionLandingDelta(rect.top,viewport,
             consumed.has(node),scrollDirection);
-      return {node,delta};
+      return {node,delta,isTools,target};
     }).filter(candidate=>candidate.delta!==null);
     candidates.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
     if(!candidates.length)return;
-    const {node,delta}=candidates[0];
-    consumed.add(node);
+    const {node,delta,isTools,target}=candidates[0];
+    // An interrupted Tools tween is not a completed visit. Allow a later
+    // nearby rest to finish the landing; keep other section policies intact.
+    if(!isTools)consumed.add(node);
     const start=window.scrollY;
     const duration=Math.min(480,Math.max(235,Math.abs(delta)*1.07));
     const began=performance.now();
@@ -138,10 +149,16 @@ export function installSectionBoundarySnap() {
     const tick=now=>{
       if(disposed)return;
       const t=Math.min(1,(now-began)/duration);
-      const destination=start+delta*ease(t);
+      // Track the live Tools edge if About finishes measuring mid-tween.
+      const liveDelta=isTools&&target!==null
+        ? window.scrollY+node.getBoundingClientRect().top-target-start : delta;
+      const destination=start+liveDelta*ease(t);
       window.scrollTo(0,destination);
       if(t<1)frame=requestAnimationFrame(tick);
-      else{frame=0;restoreBehavior();}
+      else{
+        if(isTools&&target!==null&&Math.abs(node.getBoundingClientRect().top-target)<7)consumed.add(node);
+        frame=0;restoreBehavior();
+      }
     };
     frame=requestAnimationFrame(tick);
   }
