@@ -144,6 +144,9 @@ jobs:
             await page.screenshot({path:'rotation-evidence/'+tag+'-about-entry.png'});
             console.log('NATURAL_ABOUT_ENTRY_PASS',tag);
           }
+          // Baseline run 47964781892: 2014 frames, zero missing/head collision frames;
+          // Chromium 57 word-box intersections, WebKit zero. Isolate interpolation
+          // in browser-only control without modifying any runtime source.
           async function scanMovingInk(page,tag){
             const result=await page.evaluate(async()=>{
               const chapters=[...document.querySelectorAll('#about .jw-about-message')];
@@ -152,7 +155,7 @@ jobs:
               const end=scrollY+last.bottom-innerHeight*.4;
               const original=scrollY,root=document.documentElement,old=root.style.scrollBehavior;
               root.style.scrollBehavior='auto';
-              const report={frames:0,activeFrames:0,missingFrames:0,overlapFrames:0,headCollisionFrames:0,examples:[]};
+              const report={frames:0,activeFrames:0,missingFrames:0,overlapFrames:0,headCollisionFrames:0,targetOverlapFrames:0,textRangeOverlapFrames:0,interpolatingOverlapFrames:0,examples:[]};
               const expected=chapters.map(c=>[...c.querySelectorAll(':scope > p .jw-hover-word')].map(n=>n.textContent).join(''));
               const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
               const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
@@ -166,7 +169,7 @@ jobs:
                     scrollTo({top:a+(b-a)*i/steps,left:0,behavior:'instant'});
                     await next();
                     report.frames++;
-                    let active=false,missing=false,collisions=false,occluded=false;
+                    let active=false,missing=false,collisions=false,occluded=false,targetCollision=false,textCollision=false,interpolatingCollision=false;
                     const head=window.__jwvHeadEnvelope;
                     for(const [index,c] of chapters.entries()){
                       const cr=c.getBoundingClientRect();
@@ -175,14 +178,28 @@ jobs:
                       const nodes=[...c.querySelectorAll('.jw-about-bilateral-word')].filter(n=>getComputedStyle(n).opacity==='1'&&getComputedStyle(n).visibility==='visible');
                       const painted=nodes.map(n=>n.textContent).join('');
                       if(painted!==expected[index])missing=true;
-                      const words=nodes.map(n=>({word:n.textContent,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight);
+                      const words=nodes.map(n=>{
+                        const r=n.getBoundingClientRect(),range=document.createRange();
+                        range.selectNodeContents(n);
+                        const ink=range.getBoundingClientRect();
+                        const computed=new DOMMatrixReadOnly(getComputedStyle(n).transform==='none'?undefined:getComputedStyle(n).transform);
+                        const target=new DOMMatrixReadOnly(n.style.transform||undefined);
+                        const dx=target.m41-computed.m41,dy=target.m42-computed.m42;
+                        return {word:n.textContent,r,ink,dx,dy,target:{left:r.left+dx,right:r.right+dx,top:r.top+dy,bottom:r.bottom+dy}};
+                      }).filter(({r})=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight);
                       for(let j=0;j<words.length;j++){
-                        const {r,word}=words[j];
+                        const {r,word,ink,target,dx,dy}=words[j];
                         for(let k=j+1;k<words.length;k++){
                           const q=words[k].r;
                           if(overlap(r,q)>Math.min(r.width*r.height,q.width*q.height)*.12){
                             collisions=true;
-                            if(report.examples.length<12)report.examples.push({kind:'word-overlap',chapter:index+1,word,other:words[k].word,y:scrollY,direction});
+                            const other=words[k];
+                            const targetArea=overlap(target,other.target),inkArea=overlap(ink,other.ink);
+                            const interpolating=Math.max(Math.abs(dx),Math.abs(dy),Math.abs(other.dx),Math.abs(other.dy))>.5;
+                            if(targetArea>Math.min(r.width*r.height,q.width*q.height)*.12)targetCollision=true;
+                            if(inkArea>Math.min(ink.width*ink.height,other.ink.width*other.ink.height)*.12)textCollision=true;
+                            if(interpolating)interpolatingCollision=true;
+                            if(report.examples.length<12)report.examples.push({kind:'word-overlap',chapter:index+1,word,other:other.word,y:scrollY,direction,targetArea,inkArea,interpolating,dx,dy,otherDx:other.dx,otherDy:other.dy});
                           }
                         }
                         if(head&&head.viewportWidth===innerWidth&&head.viewportHeight===innerHeight){
@@ -198,6 +215,9 @@ jobs:
                     if(active)report.activeFrames++;
                     if(missing)report.missingFrames++;
                     if(collisions)report.overlapFrames++;
+                    if(targetCollision)report.targetOverlapFrames++;
+                    if(textCollision)report.textRangeOverlapFrames++;
+                    if(interpolatingCollision)report.interpolatingOverlapFrames++;
                     if(occluded)report.headCollisionFrames++;
                   }
                 }
@@ -208,6 +228,13 @@ jobs:
             assert.ok(result.activeFrames>10,'moving scan must exercise reshaped body text');
             // Diagnostic counts are evidence, not a claim that CSS box intersection equals visible ink collision.
             await writeFile('rotation-evidence/'+tag+'-moving-ink.json',JSON.stringify(result,null,2));
+          }
+          async function scanInterpolationControl(page,tag){
+            const style=await page.addStyleTag({content:'.jw-about-bilateral-word { transition-duration: 0s !important; transition-delay: 0s !important; }'});
+            try {
+              await page.waitForTimeout(220);
+              await scanMovingInk(page,tag+'-no-interpolation-control');
+            } finally {await style.evaluate(n=>n.remove());}
           }
           async function scanStory(page,tag){
             const initial=await page.evaluate(()=>scrollY);
@@ -255,6 +282,7 @@ jobs:
                   await enterAbout(page,name+'-'+label+'-landscape');
                   await scanStory(page,name+'-'+label+'-landscape');
                   await scanMovingInk(page,name+'-'+label+'-landscape');
+                  if(name==='chromium')await scanInterpolationControl(page,name+'-'+label+'-landscape');
                   await jump(page,'[data-story="2"]');
                   await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
                   const before=await inspect(page,name+'-'+label+'-story-landscape',true);
@@ -268,6 +296,7 @@ jobs:
                   await verifyCrossing(page,name+'-'+label+'-portrait');
                   await scanStory(page,name+'-'+label+'-portrait');
                   await scanMovingInk(page,name+'-'+label+'-portrait');
+                  if(name==='chromium')await scanInterpolationControl(page,name+'-'+label+'-portrait');
                   await jump(page,'[data-story="2"]',frac(before));
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
                   await rotate(page,landscape);
