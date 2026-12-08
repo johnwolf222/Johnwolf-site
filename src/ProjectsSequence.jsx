@@ -780,6 +780,7 @@ export default function ProjectsSequence() {
             viewportWidth=window.innerWidth; viewportHeight=window.innerHeight;
             rotationPending=false; rotationFrame=0; rotationTimer=0;
             delete root.dataset.tabletRotating;
+            aboutSection?.dispatchEvent(new Event('jw-tablet-rotation-restored'));
             traceRotation('restore',{destination,actual:window.scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||null});
             if (anchor?.gallery) markGallerySettled();
             rememberReadingAnchor();
