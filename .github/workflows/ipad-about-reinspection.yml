@@ -119,12 +119,11 @@ jobs:
           async function swipe(page,direction){
             const {width,height}=page.viewportSize();
             const x=Math.round(width*.13),y=Math.round(height*(direction===1?.77:.35));
-            if(process.env.JWV_ENGINE==='chromium'){
-              const c=await page.context().newCDPSession(page);
-              await c.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y,id:1}]});
-              for(let i=1;i<=8;i++){await c.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:y-direction*i*22,id:1}]});await page.waitForTimeout(22);}
-              await c.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});await c.detach();
-            }else{
+            {
+              // Preserve coarse-pointer media classification throughout reading.
+              // Native Chromium touch emulation detaching its CDP session can
+              // reset the emulated pointer type; input handler tests are synthetic.
+
               await page.evaluate(({x,y,direction})=>{
                 const target=document.elementFromPoint(x,y)||document.body;
                 const emit=(type,y)=>{const t={identifier:1,target,clientX:x,clientY:y};const event=new Event(type,{bubbles:true,cancelable:true});Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[t]},changedTouches:{value:[t]}});target.dispatchEvent(event);};
@@ -179,7 +178,7 @@ jobs:
             const browser=await engine.launch(name==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}:{});
             try{
               for(const [label,landscape,portrait] of [['air',{width:1180,height:820},{width:820,height:1180}],['classic',{width:1024,height:768},{width:768,height:1024}],['pro',{width:1366,height:1024},{width:1024,height:1366}]].filter(([label])=>label===process.env.JWV_DEVICE)){
-                const ctx=await browser.newContext({viewport:landscape,deviceScaleFactor:2,isMobile:false,hasTouch:true});
+                const ctx=await browser.newContext({viewport:landscape,deviceScaleFactor:2,isMobile:true,hasTouch:true});
                 const page=await ctx.newPage(),errors=[];
                 page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE_ERROR',e.stack||e.message)});page.on('console',m=>{if(m.text().includes('[tablet-rotation]'))console.log(m.text())});
                 try{
