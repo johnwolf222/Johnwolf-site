@@ -541,6 +541,12 @@ export default function ProjectsSequence() {
     };
     if (manualTabletRefresh) configureTabletRefresh(true);
     let rotationFrame = 0, rotationTimer = 0, rotationPending = false, stableReadingAnchor = null;
+    let rotationInterrupted = false;
+    // Never keep correcting a rotation after a visitor starts a new gesture.
+    const interruptRotation = event => {
+      if (rotationPending && (event.type !== 'keydown' ||
+        ['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key))) rotationInterrupted = true;
+    };
     const galleryAnchor = () => galleryRestScrollY(docTop(section), height);
     const restingInGallery = () =>
       travel.progress >= TRAIN_END - .0001 &&
@@ -738,14 +744,16 @@ export default function ProjectsSequence() {
       }
       if (nextTablet || tabletViewport) {
         const widthChanged = window.innerWidth !== viewportWidth;
+        const heightChanged = window.innerHeight !== viewportHeight;
         // Browser chrome can change the height in several separate events.
         // A tablet rotation is one width transition, not multiple restores.
-        if (!widthChanged && !rotationPending) { viewportHeight=window.innerHeight; return; }
+        if (!widthChanged && (!rotationPending || !heightChanged)) { viewportHeight=window.innerHeight; return; }
         viewportWidth = window.innerWidth;
         viewportHeight = window.innerHeight;
         tabletViewport = nextTablet;
         if (!rotationPending) {
           rotationPending = true;
+          rotationInterrupted = false;
           document.documentElement.dataset.tabletRotating = 'true';
           cancelScrollTween();
           touchOrigin = null;
@@ -764,26 +772,49 @@ export default function ProjectsSequence() {
             ScrollTrigger.clearScrollMemory();
             ScrollTrigger.refresh();
             measure();
+            // A native viewport/ScrollTrigger restoration can still arrive
+            // after the first scrollTo, particularly when a large tablet
+            // reverses orientation. Keep the same semantic anchor until
+            // the resized page settles; do not fight a new user gesture.
+            const root = document.documentElement;
+            const started = performance.now();
+            let stableSince = started;
             let destination = window.scrollY;
-            if (anchor?.gallery) destination = galleryAnchor();
-            else if (anchor && Number.isFinite(anchor.progress))
-              destination = pinned.start + anchor.progress * (pinned.end-pinned.start);
-            else if (anchor?.node?.isConnected)
-              destination = docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
-            const root = document.documentElement, previous = root.style.scrollBehavior;
-            root.style.scrollBehavior = 'auto';
-            window.scrollTo({top: Math.max(0,destination), left: 0, behavior: 'instant'});
-            root.style.scrollBehavior = previous;
-            pinned.update();
-            lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
-            seekTravel(window.scrollY,pinned);
-            viewportWidth=window.innerWidth; viewportHeight=window.innerHeight;
-            rotationPending=false; rotationFrame=0; rotationTimer=0;
-            delete root.dataset.tabletRotating;
-            aboutSection?.dispatchEvent(new Event('jw-tablet-rotation-restored'));
-            traceRotation('restore',{destination,actual:window.scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||null});
-            if (anchor?.gallery) markGallerySettled();
-            rememberReadingAnchor();
+            const target = () => {
+              if (anchor?.gallery) return galleryAnchor();
+              if (anchor && Number.isFinite(anchor.progress))
+                return pinned.start + anchor.progress * (pinned.end-pinned.start);
+              if (anchor?.node?.isConnected)
+                return docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
+              return window.scrollY;
+            };
+            const finish = () => {
+              pinned.update();
+              lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
+              seekTravel(window.scrollY,pinned);
+              viewportWidth=window.innerWidth; viewportHeight=window.innerHeight;
+              rotationPending=false; rotationFrame=0; rotationTimer=0;
+              delete root.dataset.tabletRotating;
+              aboutSection?.dispatchEvent(new Event('jw-tablet-rotation-restored'));
+              traceRotation('restore',{destination,actual:window.scrollY,anchor:anchor?.node?.dataset.story||anchor?.node?.id||null});
+              if (anchor?.gallery && !rotationInterrupted) markGallerySettled();
+              rememberReadingAnchor();
+            };
+            const settle = now => {
+              if (disposed) return;
+              destination = Math.max(0, Math.min(target(), document.documentElement.scrollHeight-window.innerHeight));
+              if (!rotationInterrupted && Math.abs(window.scrollY-destination)>2) {
+                stableSince=now;
+                window.scrollTo({top:destination,left:0,behavior:'instant'});
+                pinned.update();
+                seekTravel(window.scrollY,pinned);
+              }
+              if (rotationInterrupted || now-started>=700 ||
+                  (now-started>=360 && now-stableSince>=160)) {
+                finish();
+              } else rotationFrame=requestAnimationFrame(settle);
+            };
+            settle(started);
           });
         }, 180);
         return;
@@ -1123,6 +1154,8 @@ export default function ProjectsSequence() {
         snapState = 'idle';
       });
     };
+    for (const event of ['pointerdown','touchstart','wheel','keydown'])
+      window.addEventListener(event, interruptRotation, {passive:true,capture:true});
     window.addEventListener('scroll', onScroll, { passive: true });
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
@@ -1173,6 +1206,8 @@ export default function ProjectsSequence() {
       delete document.documentElement.dataset.tabletRotating;
       if (manualTabletRefresh) configureTabletRefresh(false);
       observer.disconnect();
+      for (const event of ['pointerdown','touchstart','wheel','keydown'])
+        window.removeEventListener(event, interruptRotation, true);
       window.removeEventListener('scroll', onScroll);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
