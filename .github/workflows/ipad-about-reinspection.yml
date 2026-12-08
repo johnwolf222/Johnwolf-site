@@ -144,6 +144,71 @@ jobs:
             await page.screenshot({path:'rotation-evidence/'+tag+'-about-entry.png'});
             console.log('NATURAL_ABOUT_ENTRY_PASS',tag);
           }
+          async function scanMovingInk(page,tag){
+            const result=await page.evaluate(async()=>{
+              const chapters=[...document.querySelectorAll('#about .jw-about-message')];
+              const start=scrollY+chapters[0].getBoundingClientRect().top-innerHeight*.7;
+              const last=chapters.at(-1).getBoundingClientRect();
+              const end=scrollY+last.bottom-innerHeight*.4;
+              const original=scrollY,root=document.documentElement,old=root.style.scrollBehavior;
+              root.style.scrollBehavior='auto';
+              const report={frames:0,activeFrames:0,missingFrames:0,overlapFrames:0,headCollisionFrames:0,examples:[]};
+              const expected=chapters.map(c=>[...c.querySelectorAll(':scope > p .jw-hover-word')].map(n=>n.textContent).join(''));
+              const next=()=>new Promise(resolve=>requestAnimationFrame(resolve));
+              const overlap=(a,b)=>Math.max(0,Math.min(a.right,b.right)-Math.max(a.left,b.left))*Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top));
+              try {
+                for(const direction of [1,-1]){
+                  const a=direction===1?start:end,b=direction===1?end:start;
+                  scrollTo({top:a,left:0,behavior:'instant'});
+                  await next();await next();
+                  const steps=Math.max(45,Math.ceil(Math.abs(b-a)/18));
+                  for(let i=0;i<=steps;i++){
+                    scrollTo({top:a+(b-a)*i/steps,left:0,behavior:'instant'});
+                    await next();
+                    report.frames++;
+                    let active=false,missing=false,collisions=false,occluded=false;
+                    const head=window.__jwvHeadEnvelope;
+                    for(const [index,c] of chapters.entries()){
+                      const cr=c.getBoundingClientRect();
+                      if(cr.bottom<0||cr.top>innerHeight||!c.classList.contains('jw-about-bilateral-active'))continue;
+                      active=true;
+                      const nodes=[...c.querySelectorAll('.jw-about-bilateral-word')].filter(n=>getComputedStyle(n).opacity==='1'&&getComputedStyle(n).visibility==='visible');
+                      const painted=nodes.map(n=>n.textContent).join('');
+                      if(painted!==expected[index])missing=true;
+                      const words=nodes.map(n=>({word:n.textContent,r:n.getBoundingClientRect()})).filter(({r})=>r.width>0&&r.height>0&&r.bottom>0&&r.top<innerHeight);
+                      for(let j=0;j<words.length;j++){
+                        const {r,word}=words[j];
+                        for(let k=j+1;k<words.length;k++){
+                          const q=words[k].r;
+                          if(overlap(r,q)>Math.min(r.width*r.height,q.width*q.height)*.12){
+                            collisions=true;
+                            if(report.examples.length<12)report.examples.push({kind:'word-overlap',chapter:index+1,word,other:words[k].word,y:scrollY,direction});
+                          }
+                        }
+                        if(head&&head.viewportWidth===innerWidth&&head.viewportHeight===innerHeight){
+                          const cx=(head.left+head.right)/2,cy=(head.top+head.bottom)/2,rx=(head.right-head.left)/2,ry=(head.bottom-head.top)/2;
+                          const x=Math.max(r.left,Math.min(cx,r.right)),y=Math.max(r.top,Math.min(cy,r.bottom));
+                          if(((x-cx)/Math.max(rx,1))**2+((y-cy)/Math.max(ry,1))**2<.70){
+                            occluded=true;
+                            if(report.examples.length<12)report.examples.push({kind:'head-overlap',chapter:index+1,word,y:scrollY,direction});
+                          }
+                        }
+                      }
+                    }
+                    if(active)report.activeFrames++;
+                    if(missing)report.missingFrames++;
+                    if(collisions)report.overlapFrames++;
+                    if(occluded)report.headCollisionFrames++;
+                  }
+                }
+              }finally{scrollTo({top:original,left:0,behavior:'instant'});root.style.scrollBehavior=old;}
+              return report;
+            });
+            console.log('MOVING_BODY_INK_SCAN',JSON.stringify({tag,...result}));
+            assert.ok(result.activeFrames>10,'moving scan must exercise reshaped body text');
+            // Diagnostic counts are evidence, not a claim that CSS box intersection equals visible ink collision.
+            await writeFile('rotation-evidence/'+tag+'-moving-ink.json',JSON.stringify(result,null,2));
+          }
           async function scanStory(page,tag){
             const initial=await page.evaluate(()=>scrollY);
             const bounds=await page.evaluate(()=>{const s=document.querySelector('[data-story="1"]'),e=document.querySelector('#about-tools');return {start:scrollY+s.getBoundingClientRect().top-innerHeight*.7,end:scrollY+e.getBoundingClientRect().top-innerHeight*.5,h:innerHeight}});
@@ -189,6 +254,7 @@ jobs:
                   await inspect(page,name+'-'+label+'-home-landscape',true);
                   await enterAbout(page,name+'-'+label+'-landscape');
                   await scanStory(page,name+'-'+label+'-landscape');
+                  await scanMovingInk(page,name+'-'+label+'-landscape');
                   await jump(page,'[data-story="2"]');
                   await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
                   const before=await inspect(page,name+'-'+label+'-story-landscape',true);
@@ -201,6 +267,7 @@ jobs:
                   assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
                   await verifyCrossing(page,name+'-'+label+'-portrait');
                   await scanStory(page,name+'-'+label+'-portrait');
+                  await scanMovingInk(page,name+'-'+label+'-portrait');
                   await jump(page,'[data-story="2"]',frac(before));
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
                   await rotate(page,landscape);
