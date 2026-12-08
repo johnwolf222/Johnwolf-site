@@ -26,7 +26,9 @@ jobs:
       - name: Verify artwork unchanged and build
         run: |
           git diff --exit-code 2cceca46517e7f73d9bcb783996a5519f6c0d86b HEAD -- public
-          git diff --exit-code e74eaf29f405317dce39296aa380e6e936f74e6a HEAD -- src/ProjectsSequence.jsx src/GalleryLoopMotion.js src/about/bilateral-story-flow.js src/HomepageHead.jsx src/AboutExperience.jsx
+          git diff --exit-code e74eaf29f405317dce39296aa380e6e936f74e6a HEAD -- src ':!src/about/bilateral-story-flow.js'
+          git diff --exit-code e74eaf29f405317dce39296aa380e6e936f74e6a HEAD -- package.json package-lock.json
+          node qa/about-word-interpolation-reproduction.mjs
           npm ci
           npm run build
           mkdir -p rotation-evidence
@@ -226,8 +228,11 @@ jobs:
             });
             console.log('MOVING_BODY_INK_SCAN',JSON.stringify({tag,...result}));
             assert.ok(result.activeFrames>10,'moving scan must exercise reshaped body text');
-            // Diagnostic counts are evidence, not a claim that CSS box intersection equals visible ink collision.
+            // Test the actual candidate runtime without overriding CSS.
             await writeFile('rotation-evidence/'+tag+'-moving-ink.json',JSON.stringify(result,null,2));
+            assert.equal(result.missingFrames,0,'all body words preserved');
+            assert.equal(result.overlapFrames,0,'no intersecting word boxes during reflow');
+            assert.equal(result.headCollisionFrames,0,'body words clear head envelope');
           }
           async function scanInterpolationControl(page,tag){
             const style=await page.addStyleTag({content:'.jw-about-bilateral-word { transition-duration: 0s !important; transition-delay: 0s !important; }'});
@@ -282,7 +287,7 @@ jobs:
                   await enterAbout(page,name+'-'+label+'-landscape');
                   await scanStory(page,name+'-'+label+'-landscape');
                   await scanMovingInk(page,name+'-'+label+'-landscape');
-                  if(name==='chromium')await scanInterpolationControl(page,name+'-'+label+'-landscape');
+                  // Candidate is measured directly, without a test-only CSS override.
                   await jump(page,'[data-story="2"]');
                   await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
                   const before=await inspect(page,name+'-'+label+'-story-landscape',true);
@@ -296,7 +301,7 @@ jobs:
                   await verifyCrossing(page,name+'-'+label+'-portrait');
                   await scanStory(page,name+'-'+label+'-portrait');
                   await scanMovingInk(page,name+'-'+label+'-portrait');
-                  if(name==='chromium')await scanInterpolationControl(page,name+'-'+label+'-portrait');
+                  // Candidate is measured directly, without a test-only CSS override.
                   await jump(page,'[data-story="2"]',frac(before));
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
                   await rotate(page,landscape);
