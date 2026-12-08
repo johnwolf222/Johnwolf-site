@@ -241,7 +241,7 @@ export function installMobileStoryFlow(section){
  };
  const onResize=()=>{
   if(innerWidth!==lastWidth||(isTabletStory()&&innerHeight!==lastHeight)||enabled()!==wasEnabled){
-   lastWidth=innerWidth;lastHeight=innerHeight;head=null;setup();
+   lastWidth=innerWidth;lastHeight=innerHeight;setup();
   }
   schedule();
  };
