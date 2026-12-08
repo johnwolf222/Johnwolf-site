@@ -1,0 +1,191 @@
+name: Live production visitor qualification after tablet reflow release
+# Verified deployment a4fe71137c4fa3f30c53666692d9c41b4a3eb5c8.
+# Run 47969080689: six groups passed; 2014 frames, 1565 active; zero word,
+# missing-text or head intersections. Production promotion verified on both domains.
+# Reuse prior visitor audit without merging its divergent application source.
+on:
+  push:
+    branches: [qa/ipad-about-reinspection-dec07]
+    paths: ['.github/workflows/live-production-visitor-check.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: jwv-live-production-visitor-check
+  cancel-in-progress: false
+jobs:
+  live:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a4fe71137c4fa3f30c53666692d9c41b4a3eb5c8
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Verify pinned source and public domains
+        run: |
+          test "$(git rev-parse HEAD)" = a4fe71137c4fa3f30c53666692d9c41b4a3eb5c8
+          for host in johnwolfvision.com www.johnwolfvision.com; do
+            curl -fsSL --max-time 30 --retry 1 -o /tmp/jwv-response.html -w '%{http_code} %{url_effective}\n' "https://$host/"
+            grep -q 'johnwolfvision.com' /tmp/jwv-response.html
+          done
+      - name: Install isolated browser and accessibility tools
+        run: |
+          npm install --prefix "$RUNNER_TEMP/jwv-audit" --no-audit --no-fund playwright@1.55.0 axe-core@4.10.3
+          "$RUNNER_TEMP/jwv-audit/node_modules/.bin/playwright" install --with-deps chromium firefox webkit
+      - name: Check live production visitor journey (no submissions)
+        env:
+          BASE_URL: https://johnwolfvision.com
+        run: |
+          mkdir -p production-qa
+          cat > "$RUNNER_TEMP/jwv-audit/audit.mjs" <<'JS'
+          import {chromium, firefox, webkit} from 'playwright';
+          import {readFile,writeFile} from 'node:fs/promises';
+          import {createRequire} from 'node:module';
+          import assert from 'node:assert/strict';
+          const require=createRequire(import.meta.url);
+          const base=new URL(process.env.BASE_URL);
+          const out='production-qa/';
+          const results=[];
+          const record=async(name,fn)=>{
+            try{const detail=await fn();results.push({name,status:'PASS',detail});}
+            catch(e){results.push({name,status:'FAIL',detail:String(e.message)});}
+            console.log(JSON.stringify(results.at(-1)));
+          };
+          const data=JSON.parse(await readFile('src/content/approved-case-studies.json','utf8'));
+          const assets=[...new Set(data.studies.flatMap(s=>[s.cover,s.tileCover,...s.sections.flatMap(x=>[x.src,x.before,x.after,x.poster,...(x.srcs||[])])]).filter(x=>typeof x==='string'&&x.startsWith('/')))];
+          for(const path of ['/', '/about.html', '/robots.txt','/sitemap.xml','/about/head-interactive.glb',...assets]){
+            await record('HTTP '+path,async()=>{
+              const r=await fetch(new URL(path,base),{headers:{Range:'bytes=0-1023'},signal:AbortSignal.timeout(20000)});
+              const type=r.headers.get('content-type')||'';
+              assert.ok(r.ok,'HTTP '+r.status);
+              if(path!=='/'&&path!=='/about.html')assert.ok(!type.includes('text/html'),'HTML fallback instead of requested asset');
+              await r.body?.cancel();
+              return {status:r.status,type};
+            });
+          }
+          for(const [name,engine,options] of [
+            ['chromium-desktop',chromium,{viewport:{width:1440,height:900}}],
+            ['chromium-phone',chromium,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}],
+            ['webkit-phone',webkit,{viewport:{width:390,height:844},isMobile:true,hasTouch:true}],
+            ['firefox-desktop',firefox,{viewport:{width:1440,height:900}}]
+          ]){
+            let browser, page;
+            const errors=[],failed=[];
+            try{
+              browser=await engine.launch({headless:true,...(engine===chromium?{args:['--use-gl=angle','--use-angle=swiftshader']}: {})});
+              page=await browser.newPage({...options,reducedMotion:'reduce'});
+              page.on('pageerror',e=>errors.push(e.message));
+              page.on('response',r=>{if(r.url().startsWith(base.origin+'/')&&r.status()>=400)failed.push({url:r.url(),status:r.status()});});
+              await record(name+' homepage',async()=>{
+                const r=await page.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+                assert.ok(r?.ok(),'Navigation did not return success');
+                await page.locator('#home').waitFor({state:'attached',timeout:30000});
+                assert.ok(await page.title());
+                assert.equal(await page.locator('link[rel=canonical]').getAttribute('href'),'https://johnwolfvision.com/');
+                for(const id of ['home','work','about','contact'])assert.equal(await page.locator('#'+id).count(),1,id);
+                await page.screenshot({path:out+name+'-home.png',timeout:15000});
+                return await page.evaluate(()=>({title:document.title,description:document.querySelector('meta[name=description]')?.content,canonical:document.querySelector('link[rel=canonical]')?.href||null,viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,navigation:performance.getEntriesByType('navigation').map(n=>({domContentLoaded:n.domContentLoadedEventEnd,transferSize:n.transferSize}))}));
+              });
+              await record(name+' case study library and eight readers',async()=>{
+                await page.locator('.header a[href="#work"]').click({timeout:15000});
+                const all=page.locator('.jw-case-open-all');
+                await all.click({timeout:25000});
+                const dialog=page.locator('.jw-case-reader');
+                await dialog.waitFor({state:'visible',timeout:15000});
+                const tiles=dialog.locator('button.jw-case-tile');
+                assert.equal(await tiles.count(),data.studies.length,'case study count');
+                for(let i=0;i<data.studies.length;i++){
+                  await tiles.nth(i).click({timeout:15000});
+                  const reader=dialog.locator('.jw-case-scroll');
+                  await reader.waitFor({state:'visible',timeout:15000});
+                  const label=await dialog.getAttribute('aria-label');
+                  assert.ok(label?.includes('case study'),'reader label');
+                  // Measure actual initial position after media dimensions settle,
+                  // without seeking, clicking or otherwise moving the reader.
+                  await reader.evaluate(async el=>{
+                    const media=[...el.querySelectorAll('img,video')];
+                    await Promise.race([Promise.all(media.map(m=>{
+                      if(m.tagName==='IMG'&&m.complete||m.tagName==='VIDEO'&&m.readyState>=1)return Promise.resolve();
+                      return new Promise(resolve=>{
+                        const done=()=>resolve();
+                        m.addEventListener(m.tagName==='IMG'?'load':'loadedmetadata',done,{once:true});
+                        m.addEventListener('error',done,{once:true});
+                      });
+                    })),new Promise(resolve=>setTimeout(resolve,8000))]);
+                  });
+                  await page.waitForTimeout(250);
+                  const opening=await reader.evaluate(el=>{
+                    const cycles=[...el.querySelectorAll('.jw-case-cycle')];
+                    const first=cycles[0],middle=cycles[1];
+                    const top=middle?.getBoundingClientRect().top-el.getBoundingClientRect().top;
+                    return {scrollTop:el.scrollTop,cycleHeight:first?.offsetHeight,middleOffset:top,imagesPending:[...el.querySelectorAll('img')].filter(x=>!x.complete).length,videosPending:[...el.querySelectorAll('video')].filter(x=>x.readyState<1).length};
+                  });
+                  console.log('READER_OPENING',JSON.stringify({browser:name,index:i,label,...opening}));
+                  assert.ok(Math.abs(opening.middleOffset)<=3,'Reader introduction misaligned: '+JSON.stringify(opening));
+                  await page.screenshot({path:out+name+'-case-'+i+'.png',timeout:15000});
+                  try {
+                    await dialog.locator('.jw-case-library-toggle').click({timeout:15000});
+                  } catch(error) {
+                    await page.screenshot({path:out+name+'-library-timeout-'+i+'.png',timeout:10000}).catch(()=>{});
+                    throw error;
+                  }
+                  await tiles.first().waitFor({state:'visible',timeout:15000});
+                }
+                await dialog.getByRole('button',{name:'Close case study'}).click();
+                await dialog.waitFor({state:'hidden',timeout:15000});
+                return {readers:data.studies.length};
+              });
+              await record(name+' Contact form (no submission)',async()=>{
+                // Isolate contact qualification from any previous reader failure.
+                await page.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+                await page.locator('#home').waitFor({state:'attached',timeout:30000});
+                await page.locator('.header a[href="#contact"]').click({timeout:15000});
+                const tab=page.locator('#contact').getByRole('button',{name:'Start a Project',exact:true});
+                await tab.click({timeout:15000});
+                const dialog=page.locator('#contact-project-drawer');
+                await dialog.waitFor({state:'visible'});
+                await dialog.locator('[name=name]').fill('Local QA fixture');
+                await dialog.locator('[name=email]').fill('qa@example.invalid');
+                await dialog.locator('[name=projectType]').selectOption('Logo design');
+                await dialog.locator('[name=message]').fill('Validation only. Never submit.');
+                await dialog.locator('input[type=file]').setInputFiles({name:'qa.txt',mimeType:'text/plain',buffer:Buffer.from('QA only')});
+                assert.equal(await dialog.locator('.contact-files__selected li').count(),1);
+                const b=await dialog.locator('.contact-submit').boundingBox();
+                assert.ok(b&&b.y>=0&&b.y+b.height<=options.viewport.height+2,'Submit outside viewport');
+                await page.screenshot({path:out+name+'-contact.png'});
+                await dialog.getByRole('button',{name:'Close project form'}).click();
+                await dialog.waitFor({state:'hidden'});
+                return {submitted:false};
+              });
+              await record(name+' accessibility scan',async()=>{
+                await page.goto(base.href,{waitUntil:'domcontentloaded',timeout:45000});
+                await page.locator('#home').waitFor({state:'attached'});
+                await page.addScriptTag({path:require.resolve('axe-core/axe.min.js')});
+                const audit=await page.evaluate(async()=>await window.axe.run());
+                const violations=audit.violations.map(v=>({id:v.id,impact:v.impact,help:v.help,nodes:v.nodes.map(n=>n.target)}));
+                await writeFile(out+name+'-axe.json',JSON.stringify(violations,null,2));
+                assert.equal(violations.filter(v=>['critical','serious'].includes(v.impact)||v.id==='heading-order').length,0,JSON.stringify(violations));
+                return {violations:violations.length};
+              });
+              await record(name+' browser errors and failed same-origin requests',async()=>{
+                assert.equal(errors.length+failed.length,0,JSON.stringify({errors,failed}));
+                return {errors,failed};
+              });
+            }catch(e){await record(name+' browser launch',async()=>{throw e;});}
+            finally{await browser?.close();}
+          }
+          await writeFile(out+'results.json',JSON.stringify(results,null,2));
+          console.log('SUMMARY',JSON.stringify({passed:results.filter(x=>x.status==='PASS').length,failed:results.filter(x=>x.status==='FAIL').length}));
+          if(results.some(x=>x.status==='FAIL'))process.exitCode=1;
+          JS
+          node "$RUNNER_TEMP/jwv-audit/audit.mjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-production-qualification-evidence
+          path: production-qa/
+          retention-days: 7
