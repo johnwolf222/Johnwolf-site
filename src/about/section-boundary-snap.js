@@ -3,7 +3,7 @@
  * Home/Projects still own their pinned, reversible 3D choreography.
  * These landings never prevent native scrolling or trap a reading viewport.
  */
-import {mobileToolLandingDelta,toolSnapDelta} from './tools-soft-snap.js';
+import {mobileToolLandingDelta,mobileToolLandingTarget,toolSnapDelta} from './tools-soft-snap.js';
 export function sectionBoundaryDelta(top, viewportHeight, consumed = false,
   direction = 0) {
   if (consumed || !Number.isFinite(top) ||
@@ -55,6 +55,16 @@ export function rearmNaturalLanding(id,top,viewportHeight,availableAfterTop) {
   const remaining=Math.max(0,Number.isFinite(availableAfterTop)?availableAfterTop:0);
   const past=Math.max(36,Math.min(viewportHeight*.42,remaining*.60));
   return top>viewportHeight*.77||top<-past;
+}
+
+/** A small inertial overshoot is recoverable only before a landing is consumed.
+ * Use the same rest-only bounds as the other sections; never pin Tools.
+ */
+export function recoverToolsLanding(top, viewport, consumed, direction) {
+  if(consumed||!Number.isFinite(top)||!Number.isFinite(viewport)||viewport<=0)
+    return null;
+  if(Math.abs(top)<7||Math.abs(top)>Math.min(viewport*.15,120))return null;
+  return naturalSectionLandingDelta(top,viewport,consumed,direction);
 }
 
 export function naturalSectionTargets() {
@@ -115,12 +125,21 @@ export function installSectionBoundarySnap() {
     const mobile=window.innerWidth<=800;
     const candidates=targets.map(({node,id})=>{
       const rect=node.getBoundingClientRect();
+      if(id==='about-tools'){
+        const target=mobile
+          ? mobileToolLandingTarget(rect.height,viewport)
+          : 0;
+        // A naturally aligned resting viewport also counts as one visit.
+        // Subsequent input must take the visitor onward, not pull them back.
+        if(target!==null&&Math.abs(rect.top-target)<7)consumed.add(node);
+      }
       const delta=id==='about-tools'
         ? mobile
           ? mobileToolLandingDelta(rect.top,rect.height,viewport,
             consumed.has(node),scrollDirection)
-          : toolSnapDelta(rect.top,viewport,
-            consumed.has(node),scrollDirection)
+          : (toolSnapDelta(rect.top,viewport,
+            consumed.has(node),scrollDirection) ??
+            recoverToolsLanding(rect.top,viewport,consumed.has(node),scrollDirection))
         : naturalSectionLandingDelta(rect.top,viewport,
             consumed.has(node),scrollDirection);
       return {node,delta};
