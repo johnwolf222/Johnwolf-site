@@ -146,6 +146,9 @@ export function installMobileStoryFlow(section){
       node.style.fontStyle=computed.fontStyle;
       node.style.lineHeight=computed.lineHeight;
       node.style.color=computed.color;
+      // Tablet reflow commits the entire measured arrangement on each frame.
+      // Independent CSS tweens can cross otherwise disjoint word targets.
+      if(isTabletStory())node.style.transitionDuration='0ms';
       layer.appendChild(node);
       return node;
      };
@@ -175,12 +178,13 @@ export function installMobileStoryFlow(section){
   e.active=false;e.article.classList.remove('jw-about-bilateral-active');
   e.layer.style.visibility='hidden';
  };
- const place=(node,x,y,token,lineHeight)=>{
+ const place=(node,x,y,token,lineHeight,atomic)=>{
   if(!node)return;
   const key=x.toFixed(1)+','+y.toFixed(1);
   const old=token.previous.get(node);
   if(old!==key){
-   if(old){
+   if(atomic)node.style.transitionDuration='0ms';
+   else if(old){
     const [previousX,previousY]=old.split(',').map(Number);
     const entering=node.style.opacity!=='1';
     // Reposition newly exposed split halves instantly; NEVER sweep ink
@@ -201,6 +205,7 @@ export function installMobileStoryFlow(section){
    for(const e of entries)hide(e);
    return;
   }
+  const atomic=isTabletStory();
   for(const e of entries){
    const r=e.article.getBoundingClientRect();
    if(r.bottom<head.top-16||r.top>head.bottom+16){hide(e);continue;}
@@ -220,7 +225,7 @@ export function installMobileStoryFlow(section){
     for(const [part,node] of [
      ['whole',token.whole],['first',token.first],['last',token.last]]){
      if(!node)continue;
-     if(p[part])place(node,p[part].x,p[part].y,token,e.lineHeight);
+     if(p[part])place(node,p[part].x,p[part].y,token,e.lineHeight,atomic);
      else node.style.opacity='0';
     }
    }
