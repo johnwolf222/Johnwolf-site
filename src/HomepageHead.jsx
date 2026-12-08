@@ -160,7 +160,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       renderer.setSize(width, height, false);
       opticalRipple?.resize();
       syncStoryMode();
-      if (loaded) { publishHeadAnchor(); publishVisibleHeadOrbit(); }
+      if (loaded) { lastAboutEnvelope = null; publishHeadAnchor(); publishVisibleHeadOrbit(); }
     };
     let headTouch = null;
     let activeTouchId = null;
@@ -275,6 +275,9 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
           }));
         }
       }
+      // Tablet prose consumes only the head envelope; keep the original
+      // Home and Projects orbit behavior untouched on wider screens.
+      if (window.innerWidth > 800) return;
       // Store the face's LOCAL offset from its own GLB canvas center.
       // Unlike the old window.innerHeight-based subtraction this remains
       // invariant if Safari grows its visual viewport, or Projects scales
