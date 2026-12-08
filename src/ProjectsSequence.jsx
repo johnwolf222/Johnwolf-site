@@ -21,7 +21,7 @@ import {
   initialGalleryWheelState, galleryWheelGesture,
   initialGalleryVerticalState, galleryVerticalExitGesture,
   gallerySnapDuration, gallerySwipeDirection,
-  homeGalleryTransitionDuration,
+  homeGalleryTransitionDuration, HOME_AUTO_LAND_PHASE,
 } from './GalleryLoopMotion.js';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -618,7 +618,7 @@ export default function ProjectsSequence() {
       // remaining viewport distance (~4.2s for a complete phone trip),
       // with gentle acceleration/deceleration rather than a sharp whip.
       const duration = homeGalleryTransitionDuration(
-        viewports, width <= 700);
+        viewports, true);
       animatePageTo(galleryAnchor(), duration,
         markGallerySettled, 'sine.inOut');
     };
@@ -631,7 +631,7 @@ export default function ProjectsSequence() {
       const returnViewports = Math.abs(window.scrollY - pinned.start) /
         Math.max(1, height);
       const duration = homeGalleryTransitionDuration(
-        returnViewports, width <= 700);
+        returnViewports, true);
       animatePageTo(pinned.start, duration, () => {
         snapState = 'idle';
       }, 'sine.inOut');
@@ -697,9 +697,9 @@ export default function ProjectsSequence() {
         previous, y, pinned.end, aboutTop, height);
       const approachingGallery = fromHome && (
         shouldAutoLand(exact, previous, y, snapState,
-          width <= 700 ? .018 : TRAIN_START, 1.001) ||
+          HOME_AUTO_LAND_PHASE, 1.001) ||
         (snapState === 'idle' && !Number.isFinite(previous) &&
-          exact >= (width <= 700 ? .018 : TRAIN_START))
+          exact >= HOME_AUTO_LAND_PHASE)
       );
       if (approachingGallery) {
         startLanding();
@@ -838,6 +838,15 @@ export default function ProjectsSequence() {
       }
       render();
     };
+    let verticalIntentDirection = 0;
+    const deliberateVertical = (dx, dy, now) => {
+      const direction = Math.sign(dy);
+      if (direction !== verticalIntentDirection) verticalGestureRef.current = initialGalleryVerticalState();
+      verticalIntentDirection = direction;
+      const result = galleryVerticalExitGesture(verticalGestureRef.current, dx, Math.abs(dy), now);
+      verticalGestureRef.current = result.state;
+      return result.exit;
+    };
     const onVerticalWheel = event => {
       // The portaled case-study reader owns its own scroll surface.
       // Never intercept its native mouse-wheel or trackpad gestures.
@@ -850,7 +859,9 @@ export default function ProjectsSequence() {
         verticalGestureRef.current = initialGalleryVerticalState();
         return;
       }
-      if (snapState !== 'settled' || !restingInGallery()) {
+      if (event.ctrlKey || event.metaKey || rotationPending) return;
+      const enteringHome = snapState === 'idle' && window.scrollY >= pinned.start - 2 && window.scrollY < pinned.end;
+      if (!enteringHome && (snapState !== 'settled' || !restingInGallery())) {
         verticalGestureRef.current = initialGalleryVerticalState();
         return;
       }
@@ -866,11 +877,16 @@ export default function ProjectsSequence() {
         verticalGestureRef.current = initialGalleryVerticalState();
         return;
       }
-      if (event.cancelable) event.preventDefault();
       const now = performance.now();
+      if (enteringHome) {
+        if (dy <= 0) { verticalGestureRef.current = initialGalleryVerticalState(); return; }
+        if (event.cancelable) event.preventDefault();
+        if (deliberateVertical(dx, dy, now)) startLanding();
+        return;
+      }
+      if (event.cancelable) event.preventDefault();
       if (dy < 0) {
-        verticalGestureRef.current = initialGalleryVerticalState();
-        if (now >= exitReadyAt && dy <= -8) leaveForHome();
+        if (now >= exitReadyAt && deliberateVertical(dx, dy, now)) leaveForHome();
         return;
       }
       if (now < exitReadyAt) {
@@ -880,10 +896,7 @@ export default function ProjectsSequence() {
         verticalGestureRef.current = initialGalleryVerticalState();
         return;
       }
-      const result = galleryVerticalExitGesture(
-        verticalGestureRef.current, dx, dy, now);
-      verticalGestureRef.current = result.state;
-      if (result.exit) leaveForAbout();
+      if (deliberateVertical(dx, dy, now)) leaveForAbout();
     };
     const onTouchStart = event => {
       if (document.querySelector('.jw-case-reader')) {
@@ -953,6 +966,10 @@ export default function ProjectsSequence() {
       }
       if (event.target?.closest?.(
           'input, textarea, select, button, a, [contenteditable]')) return;
+      if (snapState === 'idle' && !rotationPending && window.scrollY >= pinned.start - 2 && window.scrollY < pinned.end &&
+          (event.key === 'ArrowDown' || event.key === 'PageDown' || (event.key === ' ' && !event.shiftKey))) {
+        event.preventDefault(); startLanding(); return;
+      }
       if (snapState !== 'settled' || !restingInGallery()) return;
       event.preventDefault();
       if (performance.now() >= exitReadyAt) {
