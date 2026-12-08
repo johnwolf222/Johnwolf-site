@@ -216,6 +216,11 @@ jobs:
                 const emit=(type,y)=>{const t={identifier:1,target,clientX:x,clientY:y};const event=new Event(type,{bubbles:true,cancelable:true});Object.defineProperties(event,{touches:{value:type==='touchend'?[]:[t]},changedTouches:{value:[t]}});target.dispatchEvent(event);};
                 emit('touchstart',initial);emit('touchmove',initial-direction*120);emit('touchend',initial-direction*120);
               },{x,height,direction});
+            }else if(mode==='wheel-event'){
+              // Hybrid coarse-pointer gesture handler: Chromium touch
+              // emulation may turn mouse input into touch. Explicitly test
+              // a burst of small wheel deltas without that driver conflict.
+              await page.evaluate(direction=>{for(let i=0;i<5;i++){const e=new WheelEvent('wheel',{deltaY:direction*2,bubbles:true,cancelable:true});window.dispatchEvent(e);if(!e.defaultPrevented)throw new Error('wheel impulse not claimed');}},direction);
             }else if(mode==='key'){
               await page.keyboard.press(direction===1?'PageDown':'PageUp');
             }else{
@@ -255,21 +260,24 @@ jobs:
           }
           try{
             for(const profile of profiles){
-              const context=await browser.newContext({viewport:profile.viewport,hasTouch:profile.touch,isMobile:profile.label==='phone'&&name==='chromium',deviceScaleFactor:profile.touch?2:1});
+              const coarse=profile.touch&&name==='chromium'&&profile.label!=='phone';
+              const variants=coarse?[{touch:true,modes:['touch','wheel-event']},{touch:false,modes:['wheel','key']}]:[{touch:profile.touch,modes:profile.label==='phone'&&name==='chromium'?['touch']:profile.touch&&profile.label!=='phone'?['touch-event','wheel']:profile.touch?['wheel']:['wheel','key']}];
+              for(const variant of variants){
+              const context=await browser.newContext({viewport:profile.viewport,hasTouch:variant.touch,isMobile:profile.label==='phone'&&name==='chromium',deviceScaleFactor:variant.touch?2:1});
               const page=await context.newPage(),errors=[];
               page.on('pageerror',e=>errors.push(e.message));
               try{
                 await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
                 await page.waitForSelector('.jw-new-home__head-canvas.is-ready',{timeout:60000});
                 await page.waitForTimeout(400);
-                const modes=profile.label==='phone'&&name==='chromium'?['touch']:profile.touch&&name==='chromium'?['touch','wheel']:profile.touch&&profile.label!=='phone'?['touch-event','wheel']:profile.touch?['wheel']:['wheel','key'];
-                for(const mode of modes){
+                for(const mode of variant.modes){
                   assert.ok((await snapshot(page)).y<3);
                   await sample(page,profile,mode,1);
                   await sample(page,profile,mode,-1);
                 }
                 assert.equal(errors.length,0,JSON.stringify(errors));
               }finally{await context.close();}
+              }
             }
           }finally{await browser.close();await writeFile('rotation-evidence/universal-gestures.json',JSON.stringify(results,null,2));}
           console.log('UNIVERSAL_TRANSITION_QUALIFIED',results.length);
