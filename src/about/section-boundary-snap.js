@@ -132,15 +132,16 @@ export function installSectionBoundarySnap() {
               consumed.has(node),scrollDirection))
         : naturalSectionLandingDelta(rect.top,viewport,
             consumed.has(node),scrollDirection);
-      return {node,delta,isTools,target};
+      return {node,id,delta,isTools,target};
     }).filter(candidate=>candidate.delta!==null);
     candidates.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
     if(!candidates.length)return;
-    const {node,delta,isTools,target}=candidates[0];
+    const {node,id,delta,isTools,target}=candidates[0];
     // An interrupted Tools tween is not a completed visit. Allow a later
     // nearby rest to finish the landing; keep other section policies intact.
     if(!isTools)consumed.add(node);
     const start=window.scrollY;
+    let lastCommandedY=start;
     const duration=Math.min(480,Math.max(235,Math.abs(delta)*1.07));
     const began=performance.now();
     previousBehavior=root.style.scrollBehavior;
@@ -148,12 +149,27 @@ export function installSectionBoundarySnap() {
     const ease=t=>t*t*(3-2*t);
     const tick=now=>{
       if(disposed)return;
+      // A native or programmatic scroll may advance the viewport while a
+      // Capabilities settle is still in flight (including delayed frames).
+      // Never let that stale destination pull a Tools arrival back a page.
+      if(id==='about-capabilities'&&Math.abs(window.scrollY-lastCommandedY)>24){
+        const tools=targets.find(candidate=>candidate.id==='about-tools')?.node;
+        const r=tools?.getBoundingClientRect();
+        if(r&&r.top<viewport*.62&&r.bottom>viewport*.35){
+          frame=0;restoreBehavior();
+          scrollDirection=Math.sign(window.scrollY-lastCommandedY);
+          lastScrollY=window.scrollY;
+          consumed.delete(node);
+          queue();return;
+        }
+      }
       const t=Math.min(1,(now-began)/duration);
       // Track the live Tools edge if About finishes measuring mid-tween.
       const liveDelta=isTools&&target!==null
         ? window.scrollY+node.getBoundingClientRect().top-target-start : delta;
       const destination=start+liveDelta*ease(t);
       window.scrollTo(0,destination);
+      lastCommandedY=window.scrollY;
       if(t<1)frame=requestAnimationFrame(tick);
       else{
         if(isTools&&target!==null&&Math.abs(node.getBoundingClientRect().top-target)<7)consumed.add(node);
