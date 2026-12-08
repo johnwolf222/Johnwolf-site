@@ -1,4 +1,7 @@
 name: Tools landing and release qualification
+# Run 48126345204: seven profiles returned to Capabilities after requested
+# Tools overshoot. Keep the exact same arrival and release assertions; qualify
+# the stale-tween cancellation with the new deterministic regression.
 on:
   push:
     branches: [qa/tools-landing-dec08]
