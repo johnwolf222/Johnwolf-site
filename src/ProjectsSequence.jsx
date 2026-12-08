@@ -904,13 +904,19 @@ export default function ProjectsSequence() {
         touchOrigin = null;
         return;
       }
+      // On tablets, use explicit touch intent as well as native scroll.
+      // A pinned WebGL surface can consume native panning before it moves
+      // enough to cross the Home threshold. Leave the approved phone path alone.
+      if (event.touches.length !== 1 || rotationPending) { touchOrigin = null; return; }
+      const enteringHome = width > 700 && snapState === 'idle' &&
+        window.scrollY >= pinned.start - 2 && window.scrollY < pinned.end;
       // Capture a distinct second swipe even before the first landing ends.
-      if (snapState !== 'landing' &&
+      if (!enteringHome && snapState !== 'landing' &&
           (snapState !== 'settled' || !restingInGallery())) return;
       const point = event.touches[0];
       if (point) touchOrigin = {
         x: point.clientX, y: point.clientY, direction: null,
-        beganLanding: snapState === 'landing',
+        beganLanding: snapState === 'landing', enteringHome,
       };
     };
     const onTouchMove = event => {
@@ -919,12 +925,21 @@ export default function ProjectsSequence() {
         touchOrigin = null;
         return;
       }
+      if (event.touches.length !== 1) { touchOrigin = null; return; }
       const point = event.touches[0];
       if (touchOrigin && point) {
         const dx = point.clientX - touchOrigin.x;
         const dy = point.clientY - touchOrigin.y;
         if (Math.abs(dy) > 12 &&
             Math.abs(dy) > Math.abs(dx) * 1.25) {
+          if (touchOrigin.enteringHome) {
+            if (dy < -22 && event.cancelable && snapState === 'idle') {
+              event.preventDefault();
+              touchOrigin = null;
+              startLanding();
+            }
+            return;
+          }
           touchOrigin.direction = dy < 0 ? 'about' : 'home';
           if (event.cancelable) event.preventDefault();
         }
@@ -941,9 +956,14 @@ export default function ProjectsSequence() {
       }
       const origin = touchOrigin;
       touchOrigin = null;
-      if (!origin || !origin.direction) return;
+      if (!origin) return;
       const point = event.changedTouches[0];
       const dy = point ? point.clientY - origin.y : 0;
+      if (origin.enteringHome) {
+        if (snapState === 'idle' && dy < -22 && Math.abs(dy) > Math.abs(point.clientX-origin.x)*1.25) startLanding();
+        return;
+      }
+      if (!origin.direction) return;
       if (Math.abs(dy) < 22 ||
           (dy < 0 ? 'about' : 'home') !== origin.direction) return;
       if (origin.beganLanding && snapState === 'landing') {
@@ -1185,10 +1205,12 @@ export default function ProjectsSequence() {
     // a different overlay receives the event.
     window.addEventListener('wheel', onGalleryWheel,
       { passive: false, capture: true });
-    window.addEventListener('touchstart', onTouchStart, { passive: true });
+    window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
     window.addEventListener('touchmove', onTouchMove,
       { passive: false, capture: true });
-    window.addEventListener('touchend', onTouchEnd, { passive: true });
+    window.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
+    const onTouchCancel = () => { touchOrigin = null; };
+    window.addEventListener('touchcancel', onTouchCancel, { passive: true, capture: true });
     window.addEventListener('keydown', onScrollKey);
     document.addEventListener('click', navigateToGallery);
     document.addEventListener('click', navigatePastGallery);
@@ -1232,9 +1254,10 @@ export default function ProjectsSequence() {
       window.visualViewport?.removeEventListener('resize', onResize);
       window.removeEventListener('wheel', onVerticalWheel, true);
       window.removeEventListener('wheel', onGalleryWheel, true);
-      window.removeEventListener('touchstart', onTouchStart);
+      window.removeEventListener('touchstart', onTouchStart, true);
       window.removeEventListener('touchmove', onTouchMove, true);
-      window.removeEventListener('touchend', onTouchEnd);
+      window.removeEventListener('touchend', onTouchEnd, true);
+      window.removeEventListener('touchcancel', onTouchCancel, true);
       window.removeEventListener('keydown', onScrollKey);
       document.removeEventListener('click', navigateToGallery);
       document.removeEventListener('click', navigatePastGallery);
