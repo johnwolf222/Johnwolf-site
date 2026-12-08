@@ -27,7 +27,7 @@ import {
   initialGalleryWheelState, galleryWheelGesture,
   initialGalleryVerticalState, galleryVerticalExitGesture,
   gallerySnapDuration, gallerySwipeDirection,
-  homeGalleryTransitionDuration,
+  homeGalleryTransitionDuration, HOME_AUTO_LAND_PHASE,
 } from '../src/GalleryLoopMotion.js';
 
 const FEATURED = [9, 7, 5, 11, 2, 1, 10];
@@ -569,7 +569,7 @@ test('Section 2 waits after auto-landing and the next scroll enters About', () =
   assert.doesNotMatch(css, /740svh|3500px/,
     'gallery must no longer require seven viewports of scrolling');
   assert.match(source, /shouldAutoLand\(exact, previous, y, snapState,/);
-  assert.match(source, /TRAIN_START, 1\.001\)/);
+  assert.match(source, /HOME_AUTO_LAND_PHASE, 1\.001\)/);
   assert.match(source, /const fromHome = mayAutoLandFromHome\(/,
     'auto-landing must originate inside the pinned Home transition');
   assert.match(source, /const approachingGallery = fromHome && \(/,
@@ -1785,7 +1785,7 @@ test('Home to Projects gives the 21-paper choreography time to be appreciated', 
     import.meta.url), 'utf8');
   assert.match(seq, /animatePageTo\(galleryAnchor\(\), duration,\s*markGallerySettled, 'sine\.inOut'\)/);
   assert.match(seq, /animatePageTo\(pinned\.start, duration, \(\) =>/);
-  assert.match(seq, /homeGalleryTransitionDuration\(\s*returnViewports, width <= 700\)/);
+  assert.match(seq, /homeGalleryTransitionDuration\(\s*returnViewports, true\)/);
   // No scene path or ScrollTrigger distances are changed by this timing.
   assert.match(seq, /pinSpacing: true/);
   assert.match(seq, /homeMotion = createHomePaperMotion\(width, height\)/);
@@ -1807,4 +1807,16 @@ test('Tools keeps desktop landing while mobile settles a compact screen with one
   assert.match(source,/const mobile=window\.matchMedia\('\(max-width: 800px\)'\)\.matches;/);
   assert.match(source,/const onScrollEnd=\(\)=>/);
   assert.match(source,/window\.addEventListener\('touchstart', onTouchStart, \{ passive: true \}\)/);
+});
+
+
+test('all device classes share the early automatic landing phase and symmetric full travel timing', () => {
+  assert.equal(HOME_AUTO_LAND_PHASE,.018);
+  assert.equal(shouldAutoLand(.0179,0,100,'idle',HOME_AUTO_LAND_PHASE,1.001),false);
+  assert.equal(shouldAutoLand(.018,0,100,'idle',HOME_AUTO_LAND_PHASE,1.001),true);
+  const seq=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+  assert.match(seq,/homeGalleryTransitionDuration\(\s*viewports, true\)/);
+  assert.match(seq,/homeGalleryTransitionDuration\(\s*returnViewports, true\)/);
+  assert.match(seq,/if \(deliberateVertical\(dx, dy, now\)\) startLanding\(\)/);
+  assert.match(seq,/deliberateVertical\(dx, dy, now\)\) leaveForHome\(\)/);
 });
