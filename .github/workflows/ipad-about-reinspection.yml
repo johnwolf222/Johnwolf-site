@@ -26,7 +26,7 @@ jobs:
       - name: Verify artwork unchanged and build
         run: |
           git diff --exit-code 2cceca46517e7f73d9bcb783996a5519f6c0d86b HEAD -- public
-          git diff --exit-code qa/universal-auto-transition-dec07 HEAD -- src/ProjectsSequence.jsx src/GalleryLoopMotion.js src/about/bilateral-story-flow.js src/HomepageHead.jsx src/AboutExperience.jsx
+          git diff --exit-code e74eaf29f405317dce39296aa380e6e936f74e6a HEAD -- src/ProjectsSequence.jsx src/GalleryLoopMotion.js src/about/bilateral-story-flow.js src/HomepageHead.jsx src/AboutExperience.jsx
           npm ci
           npm run build
           mkdir -p rotation-evidence
