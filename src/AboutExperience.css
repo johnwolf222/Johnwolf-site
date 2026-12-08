@@ -418,3 +418,30 @@
 @media (min-width: 701px) and (max-width: 1366px) and (any-pointer: coarse) {
   html { overflow-anchor: none; }
 }
+
+/* Restore the existing measured, two-sided mobile typography on tablets.
+   Keep the native tablet section sizing and rotation anchor; never clip text
+   into the 3D renderer's fixed aspect-ratio artboard. */
+@media (min-width: 701px) and (max-width: 1366px) and (any-pointer: coarse) {
+  .jw-about-message.jw-about-flow-active,
+  .jw-about-message.jw-about-flow-active.story-left,
+  .jw-about-message.jw-about-flow-active.story-right {
+    width: 100%; max-width: 1040px; align-self: center;
+    text-align: left; overflow-anchor: none;
+  }
+  .jw-about-message.jw-about-flow-active > p {
+    position: static; width: auto; height: auto; opacity: 1;
+    overflow: visible; clip-path: none; pointer-events: auto;
+    margin-bottom: .85em; overflow-wrap: normal; word-break: normal; hyphens: none;
+  }
+  .jw-about-message.jw-about-bilateral-active > p { opacity: 0; pointer-events: none; }
+  .jw-about-bilateral-layer { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: visible; }
+  #root .about.jw-about-experience .jw-about-message .jw-hover-word.jw-about-bilateral-word {
+    position: absolute; display: inline-block; left: 0; top: 0;
+    white-space: nowrap; pointer-events: auto; transform: translate3d(0,0,0);
+    transition: transform .18s cubic-bezier(.22,.75,.2,1); opacity: 0;
+    will-change: transform;
+  }
+  #root .about.jw-about-experience .jw-about-message .jw-head-splittable { display: inline; white-space: nowrap; }
+  .jw-about-footer { bottom: calc(max(100svh, 440px) + 100svh + 7px); }
+}
