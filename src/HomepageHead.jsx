@@ -266,6 +266,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
           right: rect.left + (maxX * .5 + .5) * rect.width,
           top: rect.top + (.5 - maxY * .5) * rect.height,
           bottom: rect.top + (.5 - minY * .5) * rect.height,
+          viewportWidth: window.innerWidth,
+          viewportHeight: window.innerHeight,
         };
         if (!lastAboutEnvelope || Object.keys(envelope).some(
             key => Math.abs(envelope[key] - lastAboutEnvelope[key]) > .6)) {
@@ -292,6 +294,12 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       layer.style.setProperty('--jw-visible-head-orbit-y',
         ((cy - surfaceCenterY) / scale).toFixed(3) + 'px');
     };
+    const refreshTabletEnvelope = () => {
+      if (!live || !loaded || !isTabletStory()) return;
+      lastAboutEnvelope = null;
+      publishVisibleHeadOrbit();
+    };
+    aboutSection?.addEventListener('jw-tablet-rotation-restored', refreshTabletEnvelope);
     // The typography uses the *projected model center and top*, not the
     // 16:9 artboard midpoint. Publish only on load and resize: following every
     // animated nod would make mobile text jitter alongside the head.
@@ -540,6 +548,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       stop();
       triggerRef.current = null;
       resizer.disconnect();
+      aboutSection?.removeEventListener('jw-tablet-rotation-restored', refreshTabletEnvelope);
       window.removeEventListener('jw-about-color', onAboutColor);
       floatingStory?.dispose();
       opticalRipple?.dispose();
