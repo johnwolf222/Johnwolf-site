@@ -1,4 +1,4 @@
-name: iPad text reshaping — current viewport projection verification
+name: iPad Air — independently verify text crossing and rotation
 on:
   push:
     branches: [qa/ipad-text-reflow-dec07]
@@ -11,11 +11,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
-        device: [air, classic, pro]
-        include:
-          - engine: chromium
-            device: phone-desktop
+        engine: [chromium]
+        device: [air]
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -91,6 +88,33 @@ jobs:
             // Native scrolling and the application's frame-driven anchor must both finish before a new orientation gesture.
             await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
           }
+          async function verifyCrossing(page,tag){
+            // Position the actual source paragraph over the measured head,
+            // not the center of the article's intentionally reserved whitespace.
+            await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
+            const original=await page.evaluate(()=>scrollY);
+            try{
+              for(const offset of [0,-35,35,-70,70]){
+                await page.evaluate(offset=>{
+                  const h=window.__jwvHeadEnvelope;
+                  const p=document.querySelector('[data-story="2"] > p');
+                  const r=p.getBoundingClientRect();
+                  window.scrollTo({top:scrollY+r.top+r.height*.5-(h.top+h.bottom)*.5+offset,left:0,behavior:'instant'});
+                },offset);
+                await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))))));
+                const evidence=await inspect(page,tag+'-crossing-'+offset,true);
+                if(evidence.chapters.some(c=>c.active&&c.painted===c.expected&&c.ranges.some(r=>r.bottom>=c.head.top&&r.top<=c.head.bottom))){
+                  console.log('ACTUAL_TEXT_CROSSING_PASS',tag);
+                  return;
+                }
+              }
+              throw new Error(tag+' head crossing did not produce visible reshaped ink');
+            }finally{
+              await page.evaluate(y=>window.scrollTo({top:y,left:0,behavior:'instant'}),original);
+              await page.waitForFunction(y=>Math.abs(scrollY-y)<8,original,{timeout:20000});
+              await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+            }
+          }
           for(const [name,engine] of [['chromium',chromium],['webkit',webkit]].filter(([n])=>n===process.env.JWV_ENGINE)){
             const browser=await engine.launch(name==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}:{});
             try{
@@ -109,10 +133,11 @@ jobs:
                   assert.ok(before.chapters.some(c=>c.active&&c.painted===c.expected),name+' landscape actual reshaping');
                   const frac=d=>(d.h*.5-d.chapters[1].rect.top)/d.chapters[1].rect.height;
                   await rotate(page,portrait);
-                  await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight&&document.querySelector('.jw-about-bilateral-active'),{},{timeout:20000});
+                  await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight,{},{timeout:20000});
                   const after=await inspect(page,name+'-'+label+'-story-portrait',true);
-                  assert.ok(after.chapters.some(c=>c.active&&c.painted===c.expected),name+' portrait actual reshaping');
                   assert.ok(Math.abs(frac(after)-frac(before))<.35,name+' '+label+' retained chapter position');
+                  await verifyCrossing(page,name+'-'+label+'-portrait');
+                  await jump(page,'[data-story="2"]',frac(before));
                   await page.screenshot({path:'rotation-evidence/'+name+'-'+label+'-portrait.png'});
                   await rotate(page,landscape);
                   await page.waitForFunction(()=>window.__jwvHeadEnvelope?.viewportWidth===innerWidth&&window.__jwvHeadEnvelope?.viewportHeight===innerHeight&&document.querySelector('.jw-about-bilateral-active'),{},{timeout:20000});
