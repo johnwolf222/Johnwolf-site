@@ -394,10 +394,13 @@ test('all post-Projects sections share one cancellable native scroll owner',()=>
   const about=read('../src/AboutExperience.jsx');
   assert.doesNotMatch(about,/installToolsSoftSnap\(/,
     'Tools must not run a second competing scroll aligner');
-  assert.match(boundaries,/mobileToolLandingDelta\(rect\.top,rect\.height,viewport,/,
+  assert.match(boundaries,/mobileToolLandingTarget\(rect\.height,viewport\)/,
     'mobile Tools retains its navigation-header clearance');
-  assert.match(boundaries,/toolSnapDelta\(rect\.top,viewport,/,
+  assert.match(boundaries,/mobileToolLandingTarget\(rect\.height,viewport\) \?\? 0 : 0/,
     'desktop Tools retains its approved full-screen alignment');
+  assert.match(boundaries,/naturalSectionLandingDelta\(offset,viewport,/,
+    'Tools and the other sections use the same landing policy');
+  assert.doesNotMatch(boundaries,/mobileToolLandingDelta\(|toolSnapDelta\(/);
   assert.deepEqual(naturalSectionTargets(),
     ['about','about-capabilities','about-tools','contact']);
   assert.match(boundaries,/window\.addEventListener\('scroll',onScroll,\{passive:true\}\)/);
@@ -697,8 +700,8 @@ test('Contact re-arms before the bottom of the document on every viewport',()=>{
   assert.equal(rearmNaturalLanding('contact',NaN,844,400),false);
   assert.equal(rearmNaturalLanding('contact',800,844,400),true);
   const source=read('../src/about/section-boundary-snap.js');
-  assert.match(source,/rearmNaturalLanding\(id,rect\.top,viewport,/);
-  assert.match(source,/root\.scrollHeight-viewport-\(y\+rect\.top\)/);
+  assert.match(source,/rearmNaturalLanding\(id,rect\.top-target,viewport,/);
+  assert.match(source,/root\.scrollHeight-viewport-\(y\+rect\.top-target\)/);
 });
 
 test('mobile About chapters use a compact reserve without crowding the floating head',async()=>{
