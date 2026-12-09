@@ -1547,8 +1547,9 @@ test('tools soft-snap never intercepts scrolling, cancels immediately and cleans
   const controller=readFileSync(new URL('../src/about/section-boundary-snap.js',import.meta.url),'utf8');
   assert.doesNotMatch(about,/installToolsSoftSnap\(/,
     'Tools has no independent scroll owner that can fight the other sections');
-  assert.match(controller,/mobileToolLandingDelta\(rect\.top,rect\.height,viewport,/);
-  assert.match(controller,/toolSnapDelta\(rect\.top,viewport,/);
+  assert.match(controller,/mobileToolLandingTarget\(rect\.height,viewport\)/);
+  assert.match(controller,/naturalSectionLandingDelta\(offset,viewport,/);
+  assert.doesNotMatch(controller,/mobileToolLandingDelta\(|toolSnapDelta\(/);
   assert.match(controller,/window\.removeEventListener\('scroll',onScroll\)/,
     'the consolidated snap owner must release its listeners');
   assert.match(source, /window\.addEventListener\('wheel', userInput, \{ passive: true, capture: true \}\)/);
