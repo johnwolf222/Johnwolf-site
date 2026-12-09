@@ -57,6 +57,13 @@ export function rearmNaturalLanding(id,top,viewportHeight,availableAfterTop) {
   return top>viewportHeight*.77||top<-past;
 }
 
+// Detect a boundary crossed during one native gesture, even if its momentum
+// carries the viewport beyond the normal near-edge settling window.
+export function crossedSectionLanding(previous,current) {
+  return Number.isFinite(previous)&&Number.isFinite(current)&&
+    ((previous>0&&current<=0)||(previous<0&&current>=0));
+}
+
 export function naturalSectionTargets() {
   return ['about','about-capabilities','about-tools','contact'];
 }
@@ -75,6 +82,16 @@ export function installSectionBoundarySnap() {
   let touching=false,timer=0,frame=0,lastInput=0;
   let lastScrollY=window.scrollY,scrollDirection=0;
   let previousBehavior=null,disposed=false;
+  let pendingToolsArrival=false;
+  const toolsNode=targets.find(candidate=>candidate.id==='about-tools')?.node;
+  function toolsOffset(){
+    if(!toolsNode)return null;
+    const r=toolsNode.getBoundingClientRect();
+    const target=window.innerWidth<=800
+      ? mobileToolLandingTarget(r.height,window.innerHeight) ?? 0 : 0;
+    return r.top-target;
+  }
+  let previousToolsOffset=toolsOffset();
 
   function restoreBehavior(){
     if(previousBehavior===null)return;
@@ -121,11 +138,18 @@ export function installSectionBoundarySnap() {
         ? mobileToolLandingTarget(rect.height,viewport) ?? 0 : 0;
       const offset=rect.top-target;
       if(isTools&&Math.abs(offset)<7)consumed.add(node);
-      const delta=naturalSectionLandingDelta(offset,viewport,
-        consumed.has(node),scrollDirection);
+      const delta=isTools&&pendingToolsArrival&&!consumed.has(node)
+        ? offset : naturalSectionLandingDelta(offset,viewport,
+          consumed.has(node),scrollDirection);
       return {node,id,delta,isTools,target};
     }).filter(candidate=>candidate.delta!==null);
-    candidates.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
+    if(pendingToolsArrival&&toolsNode&&consumed.has(toolsNode)){
+      pendingToolsArrival=false;
+      return;
+    }
+    candidates.sort((a,b)=>
+      (pendingToolsArrival?Number(b.isTools)-Number(a.isTools):0)||
+      Math.abs(a.delta)-Math.abs(b.delta));
     if(!candidates.length)return;
     const {node,id,delta,isTools,target}=candidates[0];
     // An interrupted Tools tween is not a completed visit. Allow a later
@@ -163,7 +187,10 @@ export function installSectionBoundarySnap() {
       lastCommandedY=window.scrollY;
       if(t<1)frame=requestAnimationFrame(tick);
       else{
-        if(isTools&&target!==null&&Math.abs(node.getBoundingClientRect().top-target)<7)consumed.add(node);
+        if(isTools&&target!==null&&Math.abs(node.getBoundingClientRect().top-target)<7){
+          consumed.add(node);
+          pendingToolsArrival=false;
+        }
         frame=0;restoreBehavior();
       }
     };
@@ -173,7 +200,13 @@ export function installSectionBoundarySnap() {
     const y=window.scrollY;
     if(Math.abs(y-lastScrollY)>.5&&!frame)
       scrollDirection=Math.sign(y-lastScrollY);
+    const moved=Math.abs(y-lastScrollY)>.5;
     lastScrollY=y;
+    const currentToolsOffset=toolsOffset();
+    if(moved&&!frame&&!reduced.matches&&toolsNode&&!consumed.has(toolsNode)&&
+       crossedSectionLanding(previousToolsOffset,currentToolsOffset))
+      pendingToolsArrival=true;
+    previousToolsOffset=currentToolsOffset;
     const viewport=window.innerHeight;
     for(const {node,id} of targets){
       const rect=node.getBoundingClientRect();
@@ -181,7 +214,7 @@ export function installSectionBoundarySnap() {
         ? mobileToolLandingTarget(rect.height,viewport) ?? 0 : 0;
       const rearm=rearmNaturalLanding(id,rect.top-target,viewport,
         Math.max(0,root.scrollHeight-viewport-(y+rect.top-target)));
-      if(rearm)consumed.delete(node);
+      if(rearm&&!(id==='about-tools'&&pendingToolsArrival))consumed.delete(node);
     }
     if(!frame)queue();
   }
