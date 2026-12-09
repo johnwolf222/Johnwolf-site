@@ -3,7 +3,7 @@
  * Home/Projects still own their pinned, reversible 3D choreography.
  * These landings never prevent native scrolling or trap a reading viewport.
  */
-import {mobileToolLandingDelta,mobileToolLandingTarget,toolSnapDelta} from './tools-soft-snap.js';
+import {mobileToolLandingTarget} from './tools-soft-snap.js';
 export function sectionBoundaryDelta(top, viewportHeight, consumed = false,
   direction = 0) {
   if (consumed || !Number.isFinite(top) ||
@@ -116,22 +116,13 @@ export function installSectionBoundarySnap() {
     const candidates=targets.map(({node,id})=>{
       const rect=node.getBoundingClientRect();
       const isTools=id==='about-tools';
-      // A naturally aligned Tools visit is already settled. Do not catch
-      // the next deliberate departure as if it were a first arrival.
-      const target=isTools?(mobile?mobileToolLandingTarget(rect.height,viewport):0):null;
-      if(isTools&&target!==null&&Math.abs(rect.top-target)<7)consumed.add(node);
-      const delta=isTools
-        ? mobile
-          ? mobileToolLandingDelta(rect.top,rect.height,viewport,
-            consumed.has(node),scrollDirection)
-          : (toolSnapDelta(rect.top,viewport,
-            consumed.has(node),scrollDirection) ??
-            // A modest momentum overshoot is still an arrival. The original
-            // direction-specific helper rejected every desktop overshoot.
-            naturalSectionLandingDelta(rect.top,viewport,
-              consumed.has(node),scrollDirection))
-        : naturalSectionLandingDelta(rect.top,viewport,
-            consumed.has(node),scrollDirection);
+      // Only the alignment differs; use the same settling policy for every section.
+      const target=isTools&&mobile
+        ? mobileToolLandingTarget(rect.height,viewport) ?? 0 : 0;
+      const offset=rect.top-target;
+      if(isTools&&Math.abs(offset)<7)consumed.add(node);
+      const delta=naturalSectionLandingDelta(offset,viewport,
+        consumed.has(node),scrollDirection);
       return {node,id,delta,isTools,target};
     }).filter(candidate=>candidate.delta!==null);
     candidates.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
@@ -186,11 +177,10 @@ export function installSectionBoundarySnap() {
     const viewport=window.innerHeight;
     for(const {node,id} of targets){
       const rect=node.getBoundingClientRect();
-      const rearm=id==='about-tools'
-        ? rect.top>viewport*.78||
-          rect.top<-Math.min(viewport*.60,rect.height*.80)
-        : rearmNaturalLanding(id,rect.top,viewport,
-            Math.max(0,root.scrollHeight-viewport-(y+rect.top)));
+      const target=id==='about-tools'&&window.innerWidth<=800
+        ? mobileToolLandingTarget(rect.height,viewport) ?? 0 : 0;
+      const rearm=rearmNaturalLanding(id,rect.top-target,viewport,
+        Math.max(0,root.scrollHeight-viewport-(y+rect.top-target)));
       if(rearm)consumed.delete(node);
     }
     if(!frame)queue();
