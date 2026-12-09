@@ -44,3 +44,17 @@ for(const [label,w,h,p] of [['phone portrait',390,844,700],['phone landscape',84
   }
  }
 }
+
+for(const [label,w,h] of [['laptop',1366,768],['desktop',1920,1080]]){
+ for(const dir of [1,-1]){
+  test(label+' '+dir+' spaced wheel packets land once and release',()=>{
+   const f=fixture(w,h,h,dir*h*.65);
+   for(const top of [dir*h*.30,0,-dir*h*.20,-dir*h*.50]){
+    f.input();f.move(top);f.advance(250);
+   }
+   f.advance(1400);near(f.top(),0);
+   f.input();f.move(-dir*h*.30);f.advance(1400);
+   near(f.top(),-dir*h*.30);f.dispose();
+  });
+ }
+}
