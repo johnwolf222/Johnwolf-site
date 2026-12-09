@@ -1,3 +1,4 @@
+import {caseStudyId,readCaseRoute,caseRouteUrl} from '../src/caseStudyRoutes.mjs';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync,existsSync} from 'node:fs';
@@ -61,7 +62,7 @@ test('reader has navigation, looping media, comparison and marker rules',()=>{
 });
 test('NURUSH opens from both its case-study cover and the approved Nurusa featured card',()=>{
  assert.equal(byId.nurush.name,'NURUSH');
- assert.ok(reader.includes("if(normalized==='nurusa')return 'nurush'"));
+ assert.equal(caseStudyId({name:'Nurusa'},data.studies),'nurush');
  assert.ok(reader.includes('onClick={()=>{setActive(item.id);setDetails(false);}}'));
  assert.ok(reader.includes('const lookup=Object.fromEntries(entries.map(item=>[item.id,item]))'));
  assert.ok(gallery.includes("name: 'Nurusa'"));
@@ -467,4 +468,45 @@ test('case-study glass controls move to accessible, nonoverlapping touch areas',
   'there is no new shared control toolbar');
  assert.match(viewerStyles,/\.jw-case-bottom-nav button,\.jw-case-exit\{border-radius:50%\}/,
   'round arrows and close button preserve their appearance');
+});
+
+test('every published study has a unique canonical URL that survives a reload',()=>{
+ const base='https://johnwolfvision.com/?utm_source=portfolio#work';
+ const hashes=new Set();
+ for(const study of data.studies){
+  const url=caseRouteUrl(base,study,data.studies);
+  assert.equal(url.hash,'#work/'+study.id);
+  assert.equal(url.searchParams.get('utm_source'),'portfolio');
+  assert.equal(readCaseRoute(url.href,data.studies)?.id,study.id);
+  assert.equal(caseStudyId({name:study.name},data.studies),study.id);
+  hashes.add(url.hash);
+ }
+ assert.equal(hashes.size,8);
+});
+test('legacy Riches link, library, close and invalid paths have safe outcomes',()=>{
+ const old='https://johnwolfvision.com/?case-study=riches&utm_source=dm';
+ const project=readCaseRoute(old,data.studies);
+ assert.equal(project.id,'riches');
+ const canonical=caseRouteUrl(old,project,data.studies);
+ assert.equal(canonical.hash,'#work/riches');
+ assert.equal(canonical.searchParams.has('case-study'),false);
+ assert.equal(canonical.searchParams.get('utm_source'),'dm');
+ const library=caseRouteUrl(canonical.href,{name:'All case studies'},data.studies);
+ assert.equal(library.hash,'#work/all');
+ assert.equal(readCaseRoute(library.href,data.studies).name,'All case studies');
+ assert.equal(caseRouteUrl(library.href,null,data.studies).hash,'#work');
+ assert.equal(readCaseRoute('https://johnwolfvision.com/#work/not-real',data.studies),null);
+ assert.equal(readCaseRoute('https://johnwolfvision.com/#about',data.studies),null);
+ assert.equal(caseRouteUrl(old,{name:'Nurusa'},data.studies).hash,'#work/nurush');
+});
+test('gallery and reader share URL selection, browser history listeners and close cleanup',()=>{
+ assert.match(gallery,/readCaseRoute\(window.location.href, caseContent.studies\)/);
+ assert.match(gallery,/onSelect=\{setOpenedProject\}/);
+ assert.match(gallery,/window.history\[project \? 'pushState' : 'replaceState'\]/);
+ for(const event of ['popstate','hashchange']){
+  assert.ok(gallery.includes("window.addEventListener('"+event+"', syncRoute)"));
+  assert.ok(gallery.includes("window.removeEventListener('"+event+"', syncRoute)"));
+ }
+ assert.match(reader,/const active=caseStudyId\(selectedProject,entries\)/);
+ assert.match(reader,/onSelect\(lookup\[id\]/);
 });
