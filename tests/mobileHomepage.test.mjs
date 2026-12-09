@@ -133,7 +133,7 @@ test('natural section boundaries preserve the existing direction-specific geomet
   const source=read('../src/about/section-boundary-snap.js');
   const app=read('../src/main.jsx');
   assert.match(app,/installSectionBoundarySnap\(\)/);
-  assert.doesNotMatch(source,/ScrollTrigger|preventDefault|pin:/);
+  assert.doesNotMatch(source,/ScrollTrigger|pin:/);
   assert.match(source,/window\.addEventListener\('touchstart',onTouchStart,\{passive:true\}\)/);
   assert.match(source,/window\.removeEventListener\('touchend',onTouchEnd\)/);
   assert.match(source,/scrollDirection=Math\.sign\(y-lastScrollY\)/);
@@ -405,10 +405,14 @@ test('all post-Projects sections share one cancellable native scroll owner',()=>
     ['about','about-capabilities','about-tools','contact']);
   assert.match(boundaries,/window\.addEventListener\('scroll',onScroll,\{passive:true\}\)/);
   assert.match(boundaries,/window\.addEventListener\('scrollend',onScrollEnd,\{passive:true\}\)/);
-  assert.match(boundaries,/window\.addEventListener\('wheel',userInput,\{passive:true,capture:true\}\)/);
+  assert.match(boundaries,/window\.addEventListener\('wheel',onWheel,\{passive:false,capture:true\}\)/);
   assert.match(boundaries,/document\.querySelector\('\.jw-case-reader'\)/,
     'the open case-study reader never triggers page-level landings');
-  assert.doesNotMatch(boundaries,/preventDefault\s*\(/);
+  assert.match(boundaries,/approaching\(offset,dy\)&&event\.cancelable/);
+  assert.match(boundaries,/if\(touchOrigin\.claimed&&event\.cancelable\)event\.preventDefault\(\)/);
+  assert.match(boundaries,/iconInput\(event\)/);
+  assert.match(boundaries,/exitReadyAt=performance\.now\(\)\+220/);
+  assert.match(boundaries,/window\.removeEventListener\('touchmove',onTouchMove\)/);
   assert.doesNotMatch(toolsSnap,/preventDefault\s*\(/);
 });
 
