@@ -75,6 +75,20 @@ export function installSectionBoundarySnap() {
   let touching=false,timer=0,frame=0,lastInput=0;
   let lastScrollY=window.scrollY,scrollDirection=0;
   let previousBehavior=null,disposed=false;
+  // Remember a genuine input crossing, even if momentum ends far past Tools.
+  const toolsNode=targets.find(t=>t.id==='about-tools')?.node;
+  let journey=false,crossed=false,previousToolsOffset=null,lastWheel=-Infinity;
+  function toolsOffset(){
+    if(!toolsNode)return null;
+    const r=toolsNode.getBoundingClientRect();
+    const target=window.innerWidth<=800?mobileToolLandingTarget(r.height,window.innerHeight):0;
+    return target===null?null:r.top-target;
+  }
+  function beginJourney(){
+    if(reduced.matches||!toolsNode||document.querySelector('.jw-case-reader'))return;
+    journey=true;previousToolsOffset=toolsOffset();
+  }
+  function endJourney(){journey=false;crossed=false;previousToolsOffset=null;}
 
   function restoreBehavior(){
     if(previousBehavior===null)return;
@@ -92,11 +106,17 @@ export function installSectionBoundarySnap() {
     lastInput=performance.now();
     cancel();
   }
-  function onTouchStart(){touching=true;userInput();}
+  function onTouchStart(){touching=true;userInput();beginJourney();}
+  function onWheel(){
+    const now=performance.now();
+    userInput();
+    if(!journey||now-lastWheel>215)beginJourney();
+    lastWheel=now;
+  }
   function onTouchEnd(){touching=false;lastInput=performance.now();queue();}
   function onKey(event){
     if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' ']
-      .includes(event.key))userInput();
+      .includes(event.key)){endJourney();userInput();}
   }
   function queue(delay=215){
     if(disposed||reduced.matches)return;
@@ -105,8 +125,8 @@ export function installSectionBoundarySnap() {
   }
   function trySnap(){
     timer=0;
-    if(disposed||frame||touching||reduced.matches||
-       document.querySelector('.jw-case-reader'))return;
+    if(disposed||frame||touching)return;
+    if(reduced.matches||document.querySelector('.jw-case-reader')){endJourney();return;}
     // Browser scrollend and the quiet timer both wait until native inertia
     // finishes; immediate wheel/touch input always cancels any prior tween.
     const elapsed=performance.now()-lastInput;
@@ -119,8 +139,12 @@ export function installSectionBoundarySnap() {
       // A naturally aligned Tools visit is already settled. Do not catch
       // the next deliberate departure as if it were a first arrival.
       const target=isTools?(mobile?mobileToolLandingTarget(rect.height,viewport):0):null;
-      if(isTools&&target!==null&&Math.abs(rect.top-target)<7)consumed.add(node);
-      const delta=isTools
+      if(isTools&&target!==null&&Math.abs(rect.top-target)<7){
+        consumed.add(node);if(crossed)endJourney();
+      }
+      const delta=isTools&&crossed&&target!==null
+        ? rect.top-target
+        : isTools
         ? mobile
           ? mobileToolLandingDelta(rect.top,rect.height,viewport,
             consumed.has(node),scrollDirection)
@@ -134,8 +158,9 @@ export function installSectionBoundarySnap() {
             consumed.has(node),scrollDirection);
       return {node,id,delta,isTools,target};
     }).filter(candidate=>candidate.delta!==null);
-    candidates.sort((a,b)=>Math.abs(a.delta)-Math.abs(b.delta));
-    if(!candidates.length)return;
+    candidates.sort((a,b)=>(crossed?Number(b.isTools)-Number(a.isTools):0)||Math.abs(a.delta)-Math.abs(b.delta));
+    if(!candidates.length){endJourney();return;}
+    if(!crossed)journey=false;
     const {node,id,delta,isTools,target}=candidates[0];
     // An interrupted Tools tween is not a completed visit. Allow a later
     // nearby rest to finish the landing; keep other section policies intact.
@@ -173,6 +198,7 @@ export function installSectionBoundarySnap() {
       if(t<1)frame=requestAnimationFrame(tick);
       else{
         if(isTools&&target!==null&&Math.abs(node.getBoundingClientRect().top-target)<7)consumed.add(node);
+        if(isTools)endJourney();
         frame=0;restoreBehavior();
       }
     };
@@ -180,6 +206,14 @@ export function installSectionBoundarySnap() {
   }
   function onScroll(){
     const y=window.scrollY;
+    if(journey&&!frame&&!reduced.matches&&!document.querySelector('.jw-case-reader')){
+      const offset=toolsOffset();
+      const movement=y-lastScrollY;
+      if(!crossed&&!consumed.has(toolsNode)&&offset!==null&&previousToolsOffset!==null&&
+         ((movement>.5&&previousToolsOffset>0&&offset<=0)||
+          (movement<-.5&&previousToolsOffset<0&&offset>=0)))crossed=true;
+      previousToolsOffset=offset;
+    }
     if(Math.abs(y-lastScrollY)>.5&&!frame)
       scrollDirection=Math.sign(y-lastScrollY);
     lastScrollY=y;
@@ -198,7 +232,7 @@ export function installSectionBoundarySnap() {
   const onScrollEnd=()=>{if(!frame&&!touching)queue(90);};
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('scrollend',onScrollEnd,{passive:true});
-  window.addEventListener('wheel',userInput,{passive:true,capture:true});
+  window.addEventListener('wheel',onWheel,{passive:true,capture:true});
   window.addEventListener('touchstart',onTouchStart,{passive:true});
   window.addEventListener('touchend',onTouchEnd,{passive:true});
   window.addEventListener('touchcancel',onTouchEnd,{passive:true});
@@ -208,7 +242,7 @@ export function installSectionBoundarySnap() {
     disposed=true;cancel();
     window.removeEventListener('scroll',onScroll);
     window.removeEventListener('scrollend',onScrollEnd);
-    window.removeEventListener('wheel',userInput,true);
+    window.removeEventListener('wheel',onWheel,true);
     window.removeEventListener('touchstart',onTouchStart);
     window.removeEventListener('touchend',onTouchEnd);
     window.removeEventListener('touchcancel',onTouchEnd);
