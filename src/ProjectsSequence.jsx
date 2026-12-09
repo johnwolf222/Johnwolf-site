@@ -5,6 +5,8 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ProjectsSequence.css';
 import LivePaperRenderer from './LivePaperRenderer.jsx';
 import CaseStudyReader from './CaseStudyReader.jsx';
+import caseContent from './content/approved-case-studies.json';
+import {readCaseRoute, caseRouteUrl} from './caseStudyRoutes.mjs';
 import { createHomePaperMotion } from './HomePaperMotion.js';
 import { needsPaperFrame } from './about/paper-frame-visibility.js';
 import { isTabletStory } from './about/tablet-layout.js';
@@ -81,10 +83,38 @@ export default function ProjectsSequence() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [visible, setVisible] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [openedProject, setOpenedProject] = useState(() =>
-    new URLSearchParams(window.location.search).get('case-study') === 'riches'
-      ? PROJECTS[0]
-      : null);
+  const [openedProject, updateOpenedProject] = useState(() =>
+    readCaseRoute(window.location.href, caseContent.studies));
+  const openedRef = useRef(openedProject);
+  const setOpenedProject = React.useCallback(project => {
+    const url = caseRouteUrl(window.location.href, project, caseContent.studies);
+    if (url.href !== window.location.href)
+      window.history[project ? 'pushState' : 'replaceState'](window.history.state, '', url);
+    openedRef.current = project;
+    updateOpenedProject(project);
+  }, []);
+  useEffect(() => {
+    const syncRoute = () => {
+      const project = readCaseRoute(window.location.href, caseContent.studies);
+      const wasOpen = Boolean(openedRef.current);
+      if (project) {
+        const canonical = caseRouteUrl(window.location.href, project, caseContent.studies);
+        if (canonical.href !== window.location.href)
+          window.history.replaceState(window.history.state, '', canonical);
+      }
+      openedRef.current = project;
+      updateOpenedProject(project);
+      if (wasOpen && !project && window.location.hash === '#work')
+        requestAnimationFrame(() => galleryControlsRef.current?.returnToGallery());
+    };
+    syncRoute();
+    window.addEventListener('popstate', syncRoute);
+    window.addEventListener('hashchange', syncRoute);
+    return () => {
+      window.removeEventListener('popstate', syncRoute);
+      window.removeEventListener('hashchange', syncRoute);
+    };
+  }, []);
   const hoveredRef = useRef(-1);
 
   useEffect(() => {
@@ -1410,12 +1440,6 @@ export default function ProjectsSequence() {
   const project = PROJECTS[activeIndex];
   const closeCaseStudy = React.useCallback(() => {
     setOpenedProject(null);
-    const url = new URL(window.location.href);
-    if (url.searchParams.get('case-study') === 'riches') {
-      url.searchParams.delete('case-study');
-      url.hash = 'work';
-      window.history.replaceState(window.history.state, '', url);
-    }
     // Wait for the reader's body-scroll lock to be released, then restore
     // the exact Section 2 gallery anchor instead of falling into About.
     requestAnimationFrame(() =>
@@ -1464,7 +1488,7 @@ export default function ProjectsSequence() {
         </div>
       </div>
     </section>
-    {openedProject && <CaseStudyReader selectedProject={openedProject} onClose={closeCaseStudy} />}
+    {openedProject && <CaseStudyReader selectedProject={openedProject} onSelect={setOpenedProject} onClose={closeCaseStudy} />}
     <LivePaperRenderer ref={gpuPaperRef} />
     {CARD_IDS.map((id, index) => createPortal(
       <div className="jw-projects-stage__card" key={id}
