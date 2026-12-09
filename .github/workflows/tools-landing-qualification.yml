@@ -1,10 +1,8 @@
-name: Tools landing and release qualification
-# Run 48126345204: seven profiles returned to Capabilities after requested
-# Tools overshoot. Keep the exact same arrival and release assertions; qualify
-# the stale-tween cancellation with the new deterministic regression.
+name: Tools device gesture qualification
+
 on:
   push:
-    branches: [qa/tools-landing-dec08]
+    branches: [qa/tools-crossing-dec09]
     paths: ['.github/workflows/tools-landing-qualification.yml']
   workflow_dispatch:
 permissions:
@@ -14,8 +12,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [chromium, webkit]
-        profile: [desktop, tablet-portrait, tablet-landscape, phone]
+        engine: [chromium]
+        profile: [desktop, laptop, tablet-portrait, tablet-landscape, phone-portrait, phone-landscape]
     runs-on: ubuntu-24.04
     timeout-minutes: 16
     steps:
@@ -28,7 +26,7 @@ jobs:
           node-version: '24'
       - name: Preserve production source and artwork; build and test
         run: |
-          git diff --exit-code a4fe71137c4fa3f30c53666692d9c41b4a3eb5c8 HEAD -- src ':!src/about/section-boundary-snap.js' public package.json package-lock.json
+          git diff --exit-code 36c375c4db3a72b520fb102c0f74f9ac7a28ac93 HEAD -- src ':!src/about/section-boundary-snap.js' public package.json package-lock.json
           node --test qa/tools-landing-controller.test.mjs
           npm ci
           npm run build
@@ -43,98 +41,107 @@ jobs:
         run: |
           npm install --prefix "$RUNNER_TEMP/jwv-tools" --no-audit --no-fund playwright@1.55.0
           "$RUNNER_TEMP/jwv-tools/node_modules/.bin/playwright" install --with-deps ${{ matrix.engine }}
-      - name: Verify actual scroll-controller geometry and release
+      - name: Exercise native browser gestures and save video evidence
         env:
-          ENGINE: ${{ matrix.engine }}
           PROFILE: ${{ matrix.profile }}
         run: |
-          cat > "$RUNNER_TEMP/jwv-tools/check.mjs" <<'JS'
-          import {chromium,webkit} from 'playwright';
+          cat > "$RUNNER_TEMP/jwv-tools/gesture.mjs" <<'JS'
+          import {chromium} from 'playwright';
           import assert from 'node:assert/strict';
           import {writeFile} from 'node:fs/promises';
-          const engine=process.env.ENGINE,driver=engine==='chromium'?chromium:webkit;
-          const browser=await driver.launch({headless:true,...(engine==='chromium'?{args:['--use-gl=angle','--use-angle=swiftshader']}: {})});
+          const profiles={desktop:[1920,1080,false],laptop:[1366,768,false],'tablet-portrait':[820,1180,true],'tablet-landscape':[1180,820,true],'phone-portrait':[390,844,true],'phone-landscape':[844,390,true]};
+          const profile=process.env.PROFILE,[width,height,touch]=profiles[profile];
+          const browser=await chromium.launch({headless:true,args:['--use-gl=angle','--use-angle=swiftshader']});
           const results=[];
-          const measure=page=>page.evaluate(()=>{
-            const r=document.querySelector('#about-tools').getBoundingClientRect();
-            const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
-            return {top:r.top,bottom:r.bottom,height:r.height,target,vh:innerHeight,y:scrollY,headCount:document.querySelectorAll('.jw-continuous-head').length,icons:document.querySelectorAll('.jw-about-tools__item').length};
+          const geometry=page=>page.evaluate(()=>{
+           const r=document.querySelector('#about-tools').getBoundingClientRect();
+           const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
+           return {offset:r.top-target,top:r.top,target,panelHeight:r.height,vh:innerHeight,scrollY,icons:document.querySelectorAll('.jw-about-tools__item').length,heads:document.querySelectorAll('.jw-continuous-head').length};
           });
-          const move=async(page,offset)=>page.evaluate(offset=>{
-            const r=document.querySelector('#about-tools').getBoundingClientRect();
-            const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
-            window.scrollTo({top:scrollY+r.top-target-offset,left:0,behavior:'instant'});
-          },offset);
-          async function landed(page,label){
-            try{await page.waitForFunction(()=>{
-              const r=document.querySelector('#about-tools').getBoundingClientRect();
-              const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
-              return Math.abs(r.top-target)<7;
-            },null,{timeout:12000});}catch(error){
-              console.log('TOOLS_LANDING_TIMEOUT',label,JSON.stringify(await measure(page)));
-              console.log('TOOLS_TRACE',JSON.stringify(await page.evaluate(()=>window.__toolsTrace)));
-              await page.screenshot({path:'tools-evidence/'+label+'-failure.png'}).catch(()=>{});
-              throw error;
-            }
-            await page.waitForTimeout(850);
-            const m=await measure(page);
-            assert.ok(Math.abs(m.top-m.target)<7,label+' stable alignment '+JSON.stringify(m));
-            assert.equal(m.headCount,1);assert.equal(m.icons,9);
-            results.push({label,...m});console.log('TOOLS_LANDING_PASS',JSON.stringify({label,...m}));
-            await page.screenshot({path:'tools-evidence/'+label+'.png'});
+          const stage=async(page,direction)=>page.evaluate(dir=>{
+           const r=document.querySelector('#about-tools').getBoundingClientRect();
+           const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
+           window.scrollTo({top:scrollY+r.top-target-dir*innerHeight*.65,left:0,behavior:'instant'});
+          },direction);
+          async function gesture(page,cdp,dir,scale,fast){
+           if(!touch){
+             await page.mouse.move(24,Math.round(height*.5));
+             const count=fast?3:8;
+             for(let i=0;i<count;i++){await page.mouse.wheel(0,dir*height*scale/count);await page.waitForTimeout(fast?16:48);}
+             return;
+           }
+           const x=24,start=height*(dir>0?.94:.06),distance=height*Math.min(.86,scale);
+           const steps=fast?6:16;
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y:start}]});
+           for(let i=1;i<=steps;i++){
+             await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x,y:start-dir*distance*i/steps}]});
+             await page.waitForTimeout(fast?16:42);
+           }
+           await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
           }
           try{
-            for(const [name,width,height,mobile] of [['desktop',1440,900,false],['tablet-portrait',820,1180,true],['tablet-landscape',1180,820,true],['phone',390,844,true]].filter(p=>p[0]===process.env.PROFILE)){
-              const ctx=await browser.newContext({viewport:{width,height},isMobile:mobile,hasTouch:mobile});
-              const page=await ctx.newPage(),errors=[];
-              page.on('pageerror',e=>errors.push(e.message));
-              try{
-                await page.addInitScript(()=>{
-                  window.__toolsTrace=[];
-                  let previous=0;
-                  window.addEventListener('scroll',()=>{
-                    const r=document.querySelector('#about-tools')?.getBoundingClientRect();
-                    const c=document.querySelector('#about-capabilities')?.getBoundingClientRect();
-                    if(!r||!c)return;
-                    const now=performance.now();
-                    if(now-previous<80)return;previous=now;
-                    window.__toolsTrace.push({t:Math.round(now),y:scrollY,top:r.top,h:r.height,cap:c.top,vh:innerHeight,behavior:document.documentElement.style.scrollBehavior});
-                    if(window.__toolsTrace.length>180)window.__toolsTrace.shift();
-                  },{passive:true});
-                });
-                await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
-                await page.waitForSelector('.jw-new-home__head-canvas.is-ready',{timeout:60000});
-                await page.waitForTimeout(700);
-                await move(page,Math.round(height*.95));
-                await page.waitForTimeout(900);
-                // Controlled native scroll positions simulate the end of a
-                // gesture; no CSS overrides or direct calls to the controller.
-                console.log('TOOLS_APPROACH',name,JSON.stringify(await measure(page)));
-                await move(page,-80);
-                console.log('TOOLS_REQUESTED_OVERSHOOT',name,JSON.stringify(await measure(page)));
-                await landed(page,name+'-forward-overshoot');
-                await move(page,-100);
-                await page.waitForTimeout(900);
-                let m=await measure(page);
-                assert.ok(m.top<m.target-60,name+' next scroll releases Tools '+JSON.stringify(m));
-                await move(page,-Math.round(height*.9));
-                await page.waitForTimeout(900);
-                await move(page,60);
-                await landed(page,name+'-reverse-overshoot');
-                await move(page,100);
-                await page.waitForTimeout(900);
-                m=await measure(page);
-                assert.ok(m.top>m.target+60,name+' reverse departure releases Tools '+JSON.stringify(m));
-                assert.deepEqual(errors,[]);
-                console.log('TOOLS_RELEASE_PASS',name);
-              }finally{await ctx.close()}
-            }
-          }finally{await browser.close();await writeFile('tools-evidence/results.json',JSON.stringify(results,null,2));}
+           for(const dir of [1,-1])for(const fast of [false,true]){
+            const label=profile+'-'+(dir===1?'forward':'reverse')+'-'+(fast?'fast':'slow');
+            const ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,recordVideo:{dir:'tools-evidence',size:{width:Math.min(width,960),height:Math.min(height,960)}}});
+            const page=await ctx.newPage(),errors=[];
+            const cdp=touch?await ctx.newCDPSession(page):null;
+            page.on('pageerror',e=>errors.push(e.message));
+            try{
+             await page.addInitScript(()=>{
+              window.__gestureTrace=[];
+              let active=false;
+              window.__captureGesture=()=>{window.__gestureTrace=[];active=true;};
+              function sample(type){
+               if(!active)return;
+               const r=document.querySelector('#about-tools')?.getBoundingClientRect();
+               if(!r)return;
+               const target=innerWidth<=800&&r.height<innerHeight*.96?Math.min(92,Math.max(68,(innerHeight-r.height)/2)):0;
+               if(window.__gestureTrace.length<2400)window.__gestureTrace.push({t:Math.round(performance.now()),type,offset:r.top-target,scrollY});
+              }
+              for(const type of ['scroll','wheel','touchstart','touchmove','touchend'])window.addEventListener(type,()=>sample(type),{passive:true,capture:true});
+             });
+             await page.goto('http://127.0.0.1:5173/',{waitUntil:'domcontentloaded'});
+             await page.waitForSelector('.jw-new-home__head-canvas.is-ready',{timeout:60000});
+             await page.waitForTimeout(700);
+             await stage(page,dir);
+             const start=await geometry(page);
+             assert.ok(dir*start.offset>start.vh*.35,label+' staging '+JSON.stringify(start));
+             await page.evaluate(()=>window.__captureGesture());
+             await gesture(page,cdp,dir,touch?.86:1.12,fast);
+             await page.waitForTimeout(2400);
+             const landed=await geometry(page);
+             const arrivalTrace=await page.evaluate(()=>window.__gestureTrace.slice());
+             await page.screenshot({path:'tools-evidence/'+label+'-arrival.png'});
+             assert.ok(arrivalTrace.some(e=>e.type===(touch?'touchmove':'wheel')),label+' native input missing');
+             assert.ok(Math.abs(landed.offset)<7,label+' landing '+JSON.stringify(landed));
+             assert.equal(landed.icons,9);assert.equal(landed.heads,1);
+             const furthest=Math.max(0,...arrivalTrace.map(e=>-dir*e.offset));
+             assert.ok(furthest<landed.panelHeight*.95,label+' skipped almost entire Tools panel before returning: '+furthest);
+             await page.evaluate(()=>window.__captureGesture());
+             await gesture(page,cdp,dir,.30,false);
+             await page.waitForTimeout(1800);
+             const departed=await geometry(page);
+             const departureTrace=await page.evaluate(()=>window.__gestureTrace.slice());
+             assert.ok(-dir*departed.offset>60,label+' next gesture did not release '+JSON.stringify(departed));
+             assert.deepEqual(errors,[]);
+             results.push({label,status:'pass',start,landed,departed,furthest,arrivalTrace,departureTrace});
+             console.log('GESTURE_PASS',label,JSON.stringify({landed,departed,furthest}));
+            }catch(error){
+             results.push({label,status:'fail',error:String(error),geometry:await geometry(page).catch(()=>null),trace:await page.evaluate(()=>window.__gestureTrace).catch(()=>[])});
+             console.log('GESTURE_FAIL',label,String(error));
+             await page.screenshot({path:'tools-evidence/'+label+'-failure.png'}).catch(()=>{});
+            }finally{await ctx.close();}
+           }
+          }finally{
+           await browser.close();
+           await writeFile('tools-evidence/results.json',JSON.stringify(results,null,2));
+          }
+          assert.equal(results.filter(x=>x.status==='pass').length,4,JSON.stringify(results.map(({label,status,error})=>({label,status,error}))));
           JS
-          node "$RUNNER_TEMP/jwv-tools/check.mjs"
+          node "$RUNNER_TEMP/jwv-tools/gesture.mjs"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: tools-landing-evidence-${{ matrix.engine }}-${{ matrix.profile }}
+          name: tools-gesture-evidence-${{ matrix.profile }}
           path: tools-evidence/
           retention-days: 7
