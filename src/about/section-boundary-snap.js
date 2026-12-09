@@ -77,7 +77,11 @@ export function installSectionBoundarySnap() {
   let previousBehavior=null,disposed=false;
   // Remember a genuine input crossing, even if momentum ends far past Tools.
   const toolsNode=targets.find(t=>t.id==='about-tools')?.node;
-  let journey=false,crossed=false,previousToolsOffset=null,lastWheel=-Infinity;
+  let journey=false,crossed=false,previousToolsOffset=null;
+  let wheelJourney=false;
+  // Wheel/trackpad packets can arrive over several rendering frames. Use a
+  // single quiet window for the entire approach, not one landing per packet.
+  const wheelQuiet=420;
   function toolsOffset(){
     if(!toolsNode)return null;
     const r=toolsNode.getBoundingClientRect();
@@ -88,7 +92,7 @@ export function installSectionBoundarySnap() {
     if(reduced.matches||!toolsNode||document.querySelector('.jw-case-reader'))return;
     journey=true;previousToolsOffset=toolsOffset();
   }
-  function endJourney(){journey=false;crossed=false;previousToolsOffset=null;}
+  function endJourney(){journey=false;crossed=false;previousToolsOffset=null;wheelJourney=false;}
 
   function restoreBehavior(){
     if(previousBehavior===null)return;
@@ -106,12 +110,14 @@ export function installSectionBoundarySnap() {
     lastInput=performance.now();
     cancel();
   }
-  function onTouchStart(){touching=true;userInput();beginJourney();}
+  function onTouchStart(){touching=true;userInput();wheelJourney=false;beginJourney();}
   function onWheel(){
     const now=performance.now();
     userInput();
-    if(!journey||now-lastWheel>215)beginJourney();
-    lastWheel=now;
+    if(!journey)beginJourney();
+    wheelJourney=journey;
+    // Even a wheel packet that produces no scroll must finish the approach.
+    queue(wheelQuiet);
   }
   function onTouchEnd(){touching=false;lastInput=performance.now();queue();}
   function onKey(event){
@@ -130,7 +136,8 @@ export function installSectionBoundarySnap() {
     // Browser scrollend and the quiet timer both wait until native inertia
     // finishes; immediate wheel/touch input always cancels any prior tween.
     const elapsed=performance.now()-lastInput;
-    if(elapsed<215){queue(215-elapsed+20);return;}
+    const quiet=wheelJourney?wheelQuiet:215;
+    if(elapsed<quiet){queue(quiet-elapsed+20);return;}
     const viewport=window.innerHeight;
     const mobile=window.innerWidth<=800;
     const candidates=targets.map(({node,id})=>{
@@ -160,7 +167,7 @@ export function installSectionBoundarySnap() {
     }).filter(candidate=>candidate.delta!==null);
     candidates.sort((a,b)=>(crossed?Number(b.isTools)-Number(a.isTools):0)||Math.abs(a.delta)-Math.abs(b.delta));
     if(!candidates.length){endJourney();return;}
-    if(!crossed)journey=false;
+    if(!crossed)endJourney();
     const {node,id,delta,isTools,target}=candidates[0];
     // An interrupted Tools tween is not a completed visit. Allow a later
     // nearby rest to finish the landing; keep other section policies intact.
@@ -227,9 +234,9 @@ export function installSectionBoundarySnap() {
             Math.max(0,root.scrollHeight-viewport-(y+rect.top)));
       if(rearm)consumed.delete(node);
     }
-    if(!frame)queue();
+    if(!frame)queue(wheelJourney?wheelQuiet:215);
   }
-  const onScrollEnd=()=>{if(!frame&&!touching)queue(90);};
+  const onScrollEnd=()=>{if(!frame&&!touching)queue(wheelJourney?wheelQuiet:90);};
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('scrollend',onScrollEnd,{passive:true});
   window.addEventListener('wheel',onWheel,{passive:true,capture:true});
