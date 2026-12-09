@@ -294,8 +294,8 @@
   }
 }
 /* The navigation must remain legible against the white homepage. */
-#root .header{color:#191919;background:#fff;z-index:30}
-#root .header a{color:inherit}
+body > .header{color:#191919;background:#fff;z-index:90}
+body > .header a{color:inherit}
 
 
 /* One permanent GLB layer, not a Projects duplicate. The artboard dimensions
