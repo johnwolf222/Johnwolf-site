@@ -84,7 +84,7 @@ export function installSectionBoundarySnap() {
   let previousBehavior=null,disposed=false;
   let pendingToolsArrival=false;
   let arrivalInput=null, touchOrigin=null, wheelAt=-Infinity, exitReadyAt=0;
-  let lastWheelMagnitude=0, wheelDirection=0;
+  let lastWheelMagnitude=0, wheelDirection=0, wheelTotal=0;
   let toolsLanding=false;
   const blocked=()=>reduced.matches||document.querySelector('.jw-case-reader');
   const iconInput=event=>event.target?.closest?.('.jw-about-tools__item');
@@ -130,9 +130,12 @@ export function installSectionBoundarySnap() {
   function onTouchMove(event){
     if(!touchOrigin||event.touches?.length!==1||blocked())return;
     const p=event.touches[0],dx=p.clientX-touchOrigin.x,dy=touchOrigin.y-p.clientY;
-    if(!touchOrigin.claimed&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25&&
-       approaching(touchOrigin.offset,dy)&&!consumed.has(toolsNode)&&event.cancelable){
-      touchOrigin.claimed=true;arrivalInput='touch';pendingToolsArrival=true;
+    if(!touchOrigin.claimed&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25){
+      arrivalInput='native-touch';
+      if(approaching(touchOrigin.offset,dy)&&Math.abs(touchOrigin.offset)>24)consumed.delete(toolsNode);
+      if(approaching(touchOrigin.offset,dy)&&!consumed.has(toolsNode)&&event.cancelable){
+        touchOrigin.claimed=true;arrivalInput='touch';pendingToolsArrival=true;
+      }
     }
     if(touchOrigin.claimed&&event.cancelable)event.preventDefault();
   }
@@ -153,25 +156,35 @@ export function installSectionBoundarySnap() {
     const magnitude=Math.abs(dy),dir=Math.sign(dy);
     const fresh=gap>150||dir!==wheelDirection||
       (gap>45&&magnitude>=8&&magnitude>lastWheelMagnitude*2.5);
+    wheelTotal=fresh?magnitude:wheelTotal+magnitude;
     wheelAt=now;lastWheelMagnitude=magnitude;wheelDirection=dir;
     if(arrivalInput==='wheel'&&(toolsLanding||now<exitReadyAt||!fresh)){
       if(event.cancelable)event.preventDefault();return;
     }
     if(arrivalInput==='wheel'){arrivalInput=null;pendingToolsArrival=false;}
     const offset=toolsOffset();
-    if(!consumed.has(toolsNode)&&approaching(offset,dy)&&event.cancelable){
+    if(fresh&&approaching(offset,dy)&&Math.abs(offset)>24)consumed.delete(toolsNode);
+    if(wheelTotal>=8&&!consumed.has(toolsNode)&&approaching(offset,dy)&&event.cancelable){
       event.preventDefault();arrivalInput='wheel';pendingToolsArrival=true;
       forceToolsLanding();return;
     }
-    userInput();
+    arrivalInput='native-wheel';userInput();
   }
   function forceToolsLanding(){
     if(blocked()||!toolsNode)return;
     cancel();pendingToolsArrival=true;trySnap(true);
   }
   function onKey(event){
-    if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' ']
-      .includes(event.key))userInput();
+    if(!['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' '].includes(event.key))return;
+    arrivalInput=null;pendingToolsArrival=false;userInput();
+    if(blocked()||event.defaultPrevented||event.ctrlKey||event.metaKey||event.altKey||event.target?.closest?.('input, textarea, select, button, a, [contenteditable]'))return;
+    const dy=['ArrowUp','PageUp'].includes(event.key)||(event.key===' '&&event.shiftKey)?-1:1;
+    if(event.key==='Home'||event.key==='End')return;
+    const offset=toolsOffset();
+    if(approaching(offset,dy)&&Math.abs(offset)>24)consumed.delete(toolsNode);
+    if(approaching(offset,dy)&&!consumed.has(toolsNode)&&event.cancelable){
+      event.preventDefault();forceToolsLanding();
+    }
   }
   function queue(delay=215){
     if(disposed||reduced.matches)return;
@@ -208,7 +221,7 @@ export function installSectionBoundarySnap() {
     candidates.sort((a,b)=>
       (pendingToolsArrival?Number(b.isTools)-Number(a.isTools):0)||
       Math.abs(a.delta)-Math.abs(b.delta));
-    if(!candidates.length)return;
+    if(!candidates.length){if(arrivalInput==='native-touch'||arrivalInput==='native-wheel')arrivalInput=null;return;}
     const {node,id,delta,isTools,target}=candidates[0];
     // An interrupted Tools tween is not a completed visit. Allow a later
     // nearby rest to finish the landing; keep other section policies intact.
@@ -250,6 +263,7 @@ export function installSectionBoundarySnap() {
           consumed.add(node);
           pendingToolsArrival=false;
           exitReadyAt=performance.now()+220;
+          if(arrivalInput!=='wheel')arrivalInput=null;
         }
         toolsLanding=false;
         frame=0;restoreBehavior();
@@ -264,9 +278,12 @@ export function installSectionBoundarySnap() {
     const moved=Math.abs(y-lastScrollY)>.5;
     lastScrollY=y;
     const currentToolsOffset=toolsOffset();
-    if(moved&&!frame&&!reduced.matches&&toolsNode&&!consumed.has(toolsNode)&&
-       crossedSectionLanding(previousToolsOffset,currentToolsOffset))
+    if(moved&&!frame&&!blocked()&&toolsNode&&!consumed.has(toolsNode)&&
+       (arrivalInput==='native-touch'||arrivalInput==='native-wheel')&&
+       crossedSectionLanding(previousToolsOffset,currentToolsOffset)){
       pendingToolsArrival=true;
+      if(arrivalInput==='native-wheel')arrivalInput='wheel';
+    }
     previousToolsOffset=currentToolsOffset;
     const viewport=window.innerHeight;
     for(const {node,id} of targets){
