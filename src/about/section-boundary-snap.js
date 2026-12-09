@@ -112,7 +112,6 @@ export function installSectionBoundarySnap() {
   }
   function onTouchStart(){touching=true;userInput();wheelJourney=false;beginJourney();}
   function onWheel(){
-    const now=performance.now();
     userInput();
     if(!journey)beginJourney();
     wheelJourney=journey;
@@ -124,7 +123,7 @@ export function installSectionBoundarySnap() {
     if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' ']
       .includes(event.key)){endJourney();userInput();}
   }
-  function queue(delay=215){
+  function queue(delay=wheelJourney?wheelQuiet:215){
     if(disposed||reduced.matches)return;
     if(timer)clearTimeout(timer);
     timer=window.setTimeout(trySnap,delay);
@@ -234,7 +233,7 @@ export function installSectionBoundarySnap() {
             Math.max(0,root.scrollHeight-viewport-(y+rect.top)));
       if(rearm)consumed.delete(node);
     }
-    if(!frame)queue(wheelJourney?wheelQuiet:215);
+    if(!frame)queue();
   }
   const onScrollEnd=()=>{if(!frame&&!touching)queue(wheelJourney?wheelQuiet:90);};
   window.addEventListener('scroll',onScroll,{passive:true});
