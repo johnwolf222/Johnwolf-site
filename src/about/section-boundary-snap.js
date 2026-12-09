@@ -112,11 +112,12 @@ export function installSectionBoundarySnap() {
   }
   function onTouchStart(){touching=true;userInput();wheelJourney=false;beginJourney();}
   function onWheel(){
+    const now=performance.now();
     userInput();
     if(!journey)beginJourney();
     wheelJourney=journey;
     // Even a wheel packet that produces no scroll must finish the approach.
-    queue(wheelQuiet);
+    queue(Math.max(0,wheelQuiet-(performance.now()-now)));
   }
   function onTouchEnd(){touching=false;lastInput=performance.now();queue();}
   function onKey(event){
