@@ -1,0 +1,40 @@
+/* Independent visual strip; no pinning, scroll interception or new scene. */
+.jw-about-experience > .jw-about-logo-counterflow {
+  position: absolute;
+  top: 78svh;
+  inset-inline: 0;
+  z-index: 7;
+  display: grid;
+  gap: var(--jw-logo-gap, 12px);
+  visibility: hidden;
+  overflow: hidden;
+  pointer-events: none;
+}
+.jw-about-logo-counterflow .jw-logo-row { overflow: hidden; width: 100%; }
+.jw-about-logo-counterflow .jw-logo-track,
+.jw-about-logo-counterflow .jw-logo-group { display: flex; width: max-content; }
+.jw-about-logo-counterflow .jw-logo-track { will-change: transform; }
+.jw-about-logo-counterflow .jw-logo-group { flex: none; }
+.jw-about-logo-counterflow .jw-logo-slot {
+  flex: 0 0 auto;
+  width: max(16.666667vw, clamp(124px, 17vw, 248px));
+  height: var(--jw-logo-height, 72px);
+  display: grid;
+  place-items: center;
+  padding-inline: 12px;
+}
+.jw-about-logo-counterflow .jw-logo-slot img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  min-width: 0;
+  min-height: 0;
+  object-fit: contain;
+  user-select: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .jw-about-logo-counterflow .jw-logo-track { width: 100%; transform: none !important; will-change: auto; }
+  .jw-about-logo-counterflow .jw-logo-group { width: 100%; }
+  .jw-about-logo-counterflow .jw-logo-group[aria-hidden="true"] { display: none; }
+  .jw-about-logo-counterflow .jw-logo-slot { width: 16.666667%; padding-inline: 4px; }
+}

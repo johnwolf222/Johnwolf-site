@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import './AboutExperience.css';
+import AboutLogoCounterflow from './AboutLogoCounterflow.jsx';
 import ChoiceOfTools from './ChoiceOfTools.jsx';
 import AboutCapabilities from './AboutCapabilities.jsx';
 import WordHighlight from './WordHighlight.jsx';
@@ -203,6 +204,7 @@ export default function AboutExperience() {
         </div>
       </div>
 
+      <AboutLogoCounterflow/>
       <div className="jw-about-story-messages" aria-label="My story about design">
         <article className="jw-about-message story-message story-left" data-story="1">
           <p><WordHighlight headSplit>So… what is the human nature of design to me?</WordHighlight></p>
