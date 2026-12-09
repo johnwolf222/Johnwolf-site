@@ -402,7 +402,11 @@ test('all post-Projects sections share one cancellable native scroll owner',()=>
     ['about','about-capabilities','about-tools','contact']);
   assert.match(boundaries,/window\.addEventListener\('scroll',onScroll,\{passive:true\}\)/);
   assert.match(boundaries,/window\.addEventListener\('scrollend',onScrollEnd,\{passive:true\}\)/);
-  assert.match(boundaries,/window\.addEventListener\('wheel',userInput,\{passive:true,capture:true\}\)/);
+  assert.match(boundaries,/window\.addEventListener\('wheel',onWheel,\{passive:true,capture:true\}\)/);
+  assert.match(boundaries,/function onWheel\(\)\{\s*const now=performance\.now\(\);\s*userInput\(\);/,
+    'wheel input still cancels an active settling tween before tracking the gesture');
+  assert.match(boundaries,/function userInput\(\)\{\s*lastInput=performance\.now\(\);\s*cancel\(\);/);
+  assert.match(boundaries,/window\.removeEventListener\('wheel',onWheel,true\)/);
   assert.match(boundaries,/document\.querySelector\('\.jw-case-reader'\)/,
     'the open case-study reader never triggers page-level landings');
   assert.doesNotMatch(boundaries,/preventDefault\s*\(/);
