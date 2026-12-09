@@ -65,8 +65,14 @@ jobs:
           async function gesture(page,cdp,dir,scale,fast){
            if(!touch){
              await page.mouse.move(24,Math.round(height*.5));
-             const count=fast?3:8;
-             for(let i=0;i<count;i++){await page.mouse.wheel(0,dir*height*scale/count);await page.waitForTimeout(fast?16:48);}
+             // Dispatch one continuous browser-level wheel gesture rather
+             // than await multiple main-thread frames between packets.
+             await cdp.send('Input.synthesizeScrollGesture',{
+               x:24,y:Math.round(height*.5),xDistance:0,
+               yDistance:-dir*height*scale,
+               speed:fast?Math.round(height*5):Math.round(height*1.7),
+               gestureSourceType:'mouse',preventFling:false
+             });
              return;
            }
            const x=24,start=height*(dir>0?.94:.06),distance=height*Math.min(.86,scale);
@@ -83,7 +89,7 @@ jobs:
             const label=profile+'-'+(dir===1?'forward':'reverse')+'-'+(fast?'fast':'slow');
             const ctx=await browser.newContext({viewport:{width,height},isMobile:touch,hasTouch:touch,recordVideo:{dir:'tools-evidence',size:{width:Math.min(width,960),height:Math.min(height,960)}}});
             const page=await ctx.newPage(),errors=[];
-            const cdp=touch?await ctx.newCDPSession(page):null;
+            const cdp=await ctx.newCDPSession(page);
             page.on('pageerror',e=>errors.push(e.message));
             try{
              await page.addInitScript(()=>{
@@ -128,6 +134,7 @@ jobs:
             }catch(error){
              results.push({label,status:'fail',error:String(error),geometry:await geometry(page).catch(()=>null),trace:await page.evaluate(()=>window.__gestureTrace).catch(()=>[])});
              console.log('GESTURE_FAIL',label,String(error));
+             console.log('INPUT_TRACE',label,JSON.stringify(results.at(-1).trace.filter(e=>e.type==='wheel'||e.type==='touchstart'||e.type==='touchend').slice(0,80)));
              await page.screenshot({path:'tools-evidence/'+label+'-failure.png'}).catch(()=>{});
             }finally{await ctx.close();}
            }
