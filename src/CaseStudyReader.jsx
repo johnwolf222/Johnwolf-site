@@ -5,18 +5,12 @@ import content from './content/approved-case-studies.json';
 import {wrapCaseStudyScrollTop} from './caseStudyScrollLoop.mjs';
 import {caseStudyStory,caseStudySwipeDirection} from './caseStudyStory.mjs';
 import './CaseStudyReader.css';
+import {caseStudyId} from './caseStudyRoutes.mjs';
 
 const entries=content.studies;
 const upcoming=content.upcoming||[];
 const lookup=Object.fromEntries(entries.map(item=>[item.id,item]));
-const labelFor=name=>{
- const normalized=String(name||'').trim().toLowerCase();
- // The approved featured card is labeled "Nurusa", while its story is NURUSH.
- // Resolve that existing card to the correct case study without changing its artwork.
- if(normalized==='nurusa')return 'nurush';
- const candidate=entries.find(item=>item.name.toLowerCase()===normalized);
- return candidate?.id||null;
-};
+
 const esc=s=>s.replace(/[.*+?^$\{\}()|[\]\\]/g,'\\$&');
 function Ink({children,phrases=[]}){
  const text=String(children||'');
@@ -101,8 +95,13 @@ function OneCycle({study,cycle}){
   <div className="jw-case-end"><span>DESIGN BY JOHN WOLF</span><b>{study.name}</b></div>
  </div>;
 }
-export default function CaseStudyReader({selectedProject,onClose}){
- const [active,setActive]=useState(()=>labelFor(selectedProject?.name));
+export default function CaseStudyReader({selectedProject,onSelect,onClose}){
+ const active=caseStudyId(selectedProject,entries);
+ const setActive=next=>{
+  const id=typeof next==='function'?next(active):next;
+  if(id===active)return;
+  onSelect(lookup[id]||{name:'All case studies'});
+ };
  const scrollRef=useRef(null);
  const closeRef=useRef(null);
  const sheetRef=useRef(null);
@@ -114,6 +113,7 @@ export default function CaseStudyReader({selectedProject,onClose}){
  const [pullReady,setPullReady]=useState(false);
  const focusReturn=useRef(null);
  const study=active?lookup[active]:null;
+ useEffect(()=>{setDetails(false);},[active]);
  useLayoutEffect(()=>{
   const paper=sheetRef.current;
   if(!paper)return;
