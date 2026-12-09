@@ -81,7 +81,10 @@ export default function ProjectsSequence() {
   const [activeIndex, setActiveIndex] = useState(0);
   const [visible, setVisible] = useState(false);
   const [dragging, setDragging] = useState(false);
-  const [openedProject, setOpenedProject] = useState(null);
+  const [openedProject, setOpenedProject] = useState(() =>
+    new URLSearchParams(window.location.search).get('case-study') === 'riches'
+      ? PROJECTS[0]
+      : null);
   const hoveredRef = useRef(-1);
 
   useEffect(() => {
@@ -1407,6 +1410,12 @@ export default function ProjectsSequence() {
   const project = PROJECTS[activeIndex];
   const closeCaseStudy = React.useCallback(() => {
     setOpenedProject(null);
+    const url = new URL(window.location.href);
+    if (url.searchParams.get('case-study') === 'riches') {
+      url.searchParams.delete('case-study');
+      url.hash = 'work';
+      window.history.replaceState(window.history.state, '', url);
+    }
     // Wait for the reader's body-scroll lock to be released, then restore
     // the exact Section 2 gallery anchor instead of falling into About.
     requestAnimationFrame(() =>
