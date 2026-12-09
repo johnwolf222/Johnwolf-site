@@ -1,7 +1,7 @@
 /**
  * One interruptible settling controller for every post-Projects section.
  * Home/Projects still own their pinned, reversible 3D choreography.
- * These landings never prevent native scrolling or trap a reading viewport.
+ * Tools owns only its arrival gesture; a new gesture restores native scrolling.
  */
 import {mobileToolLandingTarget} from './tools-soft-snap.js';
 export function sectionBoundaryDelta(top, viewportHeight, consumed = false,
@@ -83,6 +83,15 @@ export function installSectionBoundarySnap() {
   let lastScrollY=window.scrollY,scrollDirection=0;
   let previousBehavior=null,disposed=false;
   let pendingToolsArrival=false;
+  let arrivalInput=null, touchOrigin=null, wheelAt=-Infinity, exitReadyAt=0;
+  let lastWheelMagnitude=0, wheelDirection=0;
+  let toolsLanding=false;
+  const blocked=()=>reduced.matches||document.querySelector('.jw-case-reader');
+  const iconInput=event=>event.target?.closest?.('.jw-about-tools__item');
+  // The same 12px vertical intent / 1.25 direction ratio and fixed 220ms
+  // landing grace used by the established Projects arrival.
+  const approaching=(offset,dy)=>Number.isFinite(offset)&&Math.abs(offset)>7&&
+    Math.sign(offset)===Math.sign(dy)&&Math.abs(offset)<=window.innerHeight*.68;
   const toolsNode=targets.find(candidate=>candidate.id==='about-tools')?.node;
   function toolsOffset(){
     if(!toolsNode)return null;
@@ -103,14 +112,63 @@ export function installSectionBoundarySnap() {
     timer=0;
     if(frame)cancelAnimationFrame(frame);
     frame=0;
+    toolsLanding=false;
     restoreBehavior();
   }
   function userInput(){
     lastInput=performance.now();
     cancel();
   }
-  function onTouchStart(){touching=true;userInput();}
-  function onTouchEnd(){touching=false;lastInput=performance.now();queue();}
+  function onTouchStart(event){
+    touching=true;
+    userInput();
+    arrivalInput=null;pendingToolsArrival=false;
+    const p=event.touches?.length===1?event.touches[0]:null;
+    touchOrigin=p&&!blocked()&&!(window.innerWidth>600&&iconInput(event))
+      ? {x:p.clientX,y:p.clientY,offset:toolsOffset(),claimed:false}:null;
+  }
+  function onTouchMove(event){
+    if(!touchOrigin||event.touches?.length!==1||blocked())return;
+    const p=event.touches[0],dx=p.clientX-touchOrigin.x,dy=touchOrigin.y-p.clientY;
+    if(!touchOrigin.claimed&&Math.abs(dy)>12&&Math.abs(dy)>Math.abs(dx)*1.25&&
+       approaching(touchOrigin.offset,dy)&&!consumed.has(toolsNode)&&event.cancelable){
+      touchOrigin.claimed=true;arrivalInput='touch';pendingToolsArrival=true;
+    }
+    if(touchOrigin.claimed&&event.cancelable)event.preventDefault();
+  }
+  function onTouchEnd(){
+    touching=false;lastInput=performance.now();
+    const claimed=touchOrigin?.claimed;touchOrigin=null;
+    if(claimed||pendingToolsArrival){forceToolsLanding();return;}
+    queue();
+  }
+  function onTouchCancel(){touching=false;touchOrigin=null;lastInput=performance.now();queue();}
+  function onWheel(event){
+    const now=performance.now(),gap=now-wheelAt;
+    const unit=event.deltaMode===1?16:event.deltaMode===2?window.innerHeight:1;
+    const dy=(event.deltaY||0)*unit,dx=(event.deltaX||0)*unit;
+    if(blocked()||event.ctrlKey||event.metaKey||event.shiftKey||iconInput(event)||Math.abs(dy)<=Math.abs(dx)*1.25){
+      if(!toolsLanding)userInput();return;
+    }
+    const magnitude=Math.abs(dy),dir=Math.sign(dy);
+    const fresh=gap>150||dir!==wheelDirection||
+      (gap>45&&magnitude>=8&&magnitude>lastWheelMagnitude*2.5);
+    wheelAt=now;lastWheelMagnitude=magnitude;wheelDirection=dir;
+    if(arrivalInput==='wheel'&&(toolsLanding||now<exitReadyAt||!fresh)){
+      if(event.cancelable)event.preventDefault();return;
+    }
+    if(arrivalInput==='wheel'){arrivalInput=null;pendingToolsArrival=false;}
+    const offset=toolsOffset();
+    if(!consumed.has(toolsNode)&&approaching(offset,dy)&&event.cancelable){
+      event.preventDefault();arrivalInput='wheel';pendingToolsArrival=true;
+      forceToolsLanding();return;
+    }
+    userInput();
+  }
+  function forceToolsLanding(){
+    if(blocked()||!toolsNode)return;
+    cancel();pendingToolsArrival=true;trySnap(true);
+  }
   function onKey(event){
     if(['ArrowDown','ArrowUp','PageDown','PageUp','Home','End',' ']
       .includes(event.key))userInput();
@@ -120,14 +178,14 @@ export function installSectionBoundarySnap() {
     if(timer)clearTimeout(timer);
     timer=window.setTimeout(trySnap,delay);
   }
-  function trySnap(){
+  function trySnap(force=false){
     timer=0;
     if(disposed||frame||touching||reduced.matches||
        document.querySelector('.jw-case-reader'))return;
     // Browser scrollend and the quiet timer both wait until native inertia
     // finishes; immediate wheel/touch input always cancels any prior tween.
     const elapsed=performance.now()-lastInput;
-    if(elapsed<215){queue(215-elapsed+20);return;}
+    if(!force&&elapsed<215){queue(215-elapsed+20);return;}
     const viewport=window.innerHeight;
     const mobile=window.innerWidth<=800;
     const candidates=targets.map(({node,id})=>{
@@ -137,7 +195,7 @@ export function installSectionBoundarySnap() {
       const target=isTools&&mobile
         ? mobileToolLandingTarget(rect.height,viewport) ?? 0 : 0;
       const offset=rect.top-target;
-      if(isTools&&Math.abs(offset)<7)consumed.add(node);
+      if(isTools&&Math.abs(offset)<7&&!pendingToolsArrival)consumed.add(node);
       const delta=isTools&&pendingToolsArrival&&!consumed.has(node)
         ? offset : naturalSectionLandingDelta(offset,viewport,
           consumed.has(node),scrollDirection);
@@ -155,6 +213,7 @@ export function installSectionBoundarySnap() {
     // An interrupted Tools tween is not a completed visit. Allow a later
     // nearby rest to finish the landing; keep other section policies intact.
     if(!isTools)consumed.add(node);
+    toolsLanding=isTools;
     const start=window.scrollY;
     let lastCommandedY=start;
     const duration=Math.min(480,Math.max(235,Math.abs(delta)*1.07));
@@ -190,7 +249,9 @@ export function installSectionBoundarySnap() {
         if(isTools&&target!==null&&Math.abs(node.getBoundingClientRect().top-target)<7){
           consumed.add(node);
           pendingToolsArrival=false;
+          exitReadyAt=performance.now()+220;
         }
+        toolsLanding=false;
         frame=0;restoreBehavior();
       }
     };
@@ -216,25 +277,28 @@ export function installSectionBoundarySnap() {
         Math.max(0,root.scrollHeight-viewport-(y+rect.top-target)));
       if(rearm&&!(id==='about-tools'&&pendingToolsArrival))consumed.delete(node);
     }
+    if(pendingToolsArrival&&!frame&&!touching&&arrivalInput!==null){forceToolsLanding();return;}
     if(!frame)queue();
   }
   const onScrollEnd=()=>{if(!frame&&!touching)queue(90);};
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('scrollend',onScrollEnd,{passive:true});
-  window.addEventListener('wheel',userInput,{passive:true,capture:true});
+  window.addEventListener('wheel',onWheel,{passive:false,capture:true});
   window.addEventListener('touchstart',onTouchStart,{passive:true});
+  window.addEventListener('touchmove',onTouchMove,{passive:false});
   window.addEventListener('touchend',onTouchEnd,{passive:true});
-  window.addEventListener('touchcancel',onTouchEnd,{passive:true});
+  window.addEventListener('touchcancel',onTouchCancel,{passive:true});
   window.addEventListener('pointerdown',userInput,{passive:true});
   window.addEventListener('keydown',onKey);
   return()=>{
     disposed=true;cancel();
     window.removeEventListener('scroll',onScroll);
     window.removeEventListener('scrollend',onScrollEnd);
-    window.removeEventListener('wheel',userInput,true);
+    window.removeEventListener('wheel',onWheel,true);
     window.removeEventListener('touchstart',onTouchStart);
+    window.removeEventListener('touchmove',onTouchMove);
     window.removeEventListener('touchend',onTouchEnd);
-    window.removeEventListener('touchcancel',onTouchEnd);
+    window.removeEventListener('touchcancel',onTouchCancel);
     window.removeEventListener('pointerdown',userInput);
     window.removeEventListener('keydown',onKey);
   };
