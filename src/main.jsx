@@ -1,5 +1,6 @@
 import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {createPortal} from 'react-dom';
 import './style.css';
 import './ContactCard.css';
 import {MAX_PROJECT_FILES,mergeProjectFiles,formatProjectFileSize} from './contact-file-utils.js';
@@ -264,7 +265,7 @@ function App(){
  return <div>
   <VisualContinuity/>
   <PurpleCursor/>
-  <header className="header">
+  {createPortal(<header className="header">
    <a href="#home" className="wordmark">JOHN<span>WOLF</span><b>.</b></a>
    <nav aria-label="Main navigation">
     <a href="#home">Home</a>
@@ -272,7 +273,7 @@ function App(){
     <a href="#about">About</a>
     <a href="#contact">Contact</a>
    </nav>
-  </header>
+  </header>, document.body)}
   <main id="top">
    <NewHomepage/>
    <ProjectsSequence/>
