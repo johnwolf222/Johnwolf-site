@@ -3,7 +3,7 @@ name: Tools device gesture qualification
 on:
   push:
     branches: [qa/tools-crossing-dec09]
-    paths: ['.github/workflows/tools-landing-qualification.yml']
+    paths: ['.github/workflows/tools-landing-qualification.yml', 'src/about/section-boundary-snap.js', 'qa/tools-landing-controller.test.mjs', 'tests/mobileHomepage.test.mjs']
   workflow_dispatch:
 permissions:
   contents: read
