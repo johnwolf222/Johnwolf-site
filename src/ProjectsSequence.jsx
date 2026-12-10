@@ -352,8 +352,10 @@ export default function ProjectsSequence() {
           started ? motion.stage : 'behind-head';
     }
 
+    let dragFramePending = false;
     function render() {
       if (disposed) return;
+      dragFramePending = false;
       const p = reduced.matches ? (travel.progress < .5 ? 0 : 1) :
         travel.progress;
       // Reverse-scrolling into the original 21-sheet transition returns
@@ -752,6 +754,7 @@ export default function ProjectsSequence() {
       lastAnimationFrame = now;
       if ((tabletViewport || isTabletStory()) && viewportWidth !== window.innerWidth) onResize();
       syncFromScroll();
+      if (dragFramePending) render();
       // Gallery focus changes only during an intentional drag or a finite
       // GSAP settle. There is NO idle/autoplay gallery advancement.
       // Idle motion is live (and pause-able), even before scrolling begins.
@@ -1171,7 +1174,11 @@ export default function ProjectsSequence() {
         // Drag follows the finger, but never previews more than one card.
         const preview = clamp(deltaX, -spacing * .9, spacing * .9);
         loopFocus = dragGalleryFocus(dragOrigin, preview, spacing);
-        render();
+        // On larger displays, pointer events can outpace the display.
+        // Keep the newest exact focus and paint once via the existing clock.
+        // The approved phone path remains unchanged.
+        if (width > 700) dragFramePending = true;
+        else render();
       },
       release(direction) {
         if (!loopDragging) return;
