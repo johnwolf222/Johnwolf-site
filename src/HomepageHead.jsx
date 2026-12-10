@@ -101,8 +101,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     };
     window.addEventListener('jw-about-color', onAboutColor);
     const aboutBounds = () => aboutSection?.getBoundingClientRect();
-    const aboutIsVisible = () => {
-      const rect = aboutBounds();
+    const aboutIsVisible = (rect = aboutBounds()) => {
       return Boolean(rect && rect.top < window.innerHeight &&
         rect.bottom > 0);
     };
@@ -391,7 +390,9 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
         pivot.rotation.set(motion.pitch, motion.yaw, motion.roll, 'YXZ');
         orient.scale.setScalar(scale * motion.scale);
       }
-      const aboutActive = aboutIsVisible();
+      // Share the same geometry sample across this animation frame.
+      const rect = aboutBounds();
+      const aboutActive = aboutIsVisible(rect);
       // Re-measure the actual moving beanie/face every fourth frame while
       // About is visible. The rest of the website keeps its existing fast
       // one-time orbit and typography anchor measurements.
@@ -403,7 +404,6 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
             lastStoryChapter.getBoundingClientRect().bottom > -80) &&
           ++aboutProjectionFrames % 4 === 0)
         publishVisibleHeadOrbit();
-      const rect = aboutBounds();
       aboutSection?.classList.toggle('jw-about-reading',
         aboutActive && rect.top < -window.innerHeight * .62);
       if (!aboutActive) aboutColorTarget = 0;

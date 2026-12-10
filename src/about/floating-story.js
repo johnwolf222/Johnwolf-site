@@ -17,6 +17,7 @@ export function installFloatingStory(scene,camera,stage,about){
  let scrollSmooth=window.scrollY,positions=[],radiusX=.71,radiusY=.77;
  let lastWidth=0,lastHeight=0,needsLayout=true;
  let enabled=true;
+ const reducedMotion=window.matchMedia('(prefers-reduced-motion: reduce)');
  let impactAt=-100,impactX=0,impactY=0;
  const pointer={x:NaN,y:NaN};
  const onPointerMove=event=>{
@@ -145,8 +146,8 @@ export function installFloatingStory(scene,camera,stage,about){
   }
   textureAssets.length=0;chapters.length=0;positions=[];
  }
- function layout(){
-  const rect=stage.getBoundingClientRect(),vw=rect.width,vh=rect.height;
+ function layout(rect=stage.getBoundingClientRect()){
+  const vw=rect.width,vh=rect.height;
   if(vw<1||vh<1)return;
   if(!needsLayout&&lastWidth===vw&&lastHeight===vh)return;
   needsLayout=false;lastWidth=vw;lastHeight=vh;
@@ -220,13 +221,15 @@ export function installFloatingStory(scene,camera,stage,about){
   about.style.minHeight=Math.ceil(storyEnd+breathing+capabilityHeight+toolsHeight)+'px';
  }
  function update(dt,modelBounds){
-  layout();
+  const stageRect=stage.getBoundingClientRect();
+  layout(stageRect);
   if(!enabled)return;
   // Document native scroll: this controls the same 3D scene without wheel hijacking.
   scrollSmooth=smooth(scrollSmooth,window.scrollY,10,dt);
   const aboutStart=window.scrollY+about.getBoundingClientRect().top;
   const vh=stage.clientHeight;
-  const stageRect=stage.getBoundingClientRect();
+  const stageWidth=stage.clientWidth;
+  const clearance=stageWidth<=700?.075:.20;
   // Convert the cursor to the exact plane containing our texture words.
   // No DOM overlay or second WebGL renderer is needed.
   const cursorInside=Number.isFinite(pointer.x)&&Number.isFinite(pointer.y)&&
@@ -245,7 +248,7 @@ export function installFloatingStory(scene,camera,stage,about){
   const scrolling=scrollSmooth-aboutStart;
   const impactAge=performance.now()/1000-impactAt;
   const waveActive=impactAge>=0&&impactAge<1.7;
-  const reduced=window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const reduced=reducedMotion.matches;
   for(const mesh of chapters){
    const data=mesh.userData.storyLine;
    // Screen position converted to world space at the text plane.
@@ -255,7 +258,6 @@ export function installFloatingStory(scene,camera,stage,about){
    const inside=Math.abs(dy)<1;
    // Keep a readable buffer around the beanie, nose and moving jaw.
    const halfSpan=inside?rx*Math.sqrt(Math.max(0,1-dy*dy)):0;
-   const clearance=stage.clientWidth<=700?.075:.20;
    const edge=data.left?
     (inside?Math.min(data.defaultEdge,cx-halfSpan-clearance):data.defaultEdge):
     (inside?Math.max(data.defaultEdge,cx+halfSpan+clearance):data.defaultEdge);
@@ -266,7 +268,7 @@ export function installFloatingStory(scene,camera,stage,about){
    // Animate the ink itself, not a translation of the entire text line.
    // Leave the existing ellipse wrapping and all head materials untouched.
    const wave=mesh.userData.inkWave;
-   const centerPx=data.baseX/worldPerPixel+stage.clientWidth/2;
+   const centerPx=data.baseX/worldPerPixel+stageWidth/2;
    const boxWidthPx=data.worldWidth/worldPerPixel;
    const boxHeightPx=data.screenFont*1.65;
    wave.origin.value.set((impactX-(centerPx-boxWidthPx/2))/boxWidthPx,0.5+(pixelY-impactY)/boxHeightPx);

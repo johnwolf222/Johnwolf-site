@@ -25,6 +25,10 @@ export default function AboutLogoCounterflow() {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
     const tracks = [...strip.querySelectorAll('.jw-logo-track')];
     let frame = 0;
+    let periods = [];
+    const measurePeriods = () => {
+      periods = tracks.map(track => track.firstElementChild?.getBoundingClientRect().width || 0);
+    };
     const position = () => {
       // Both title and article already have approved positions. Use their
       // existing gap, ignoring the intro's scroll-derived translation.
@@ -47,9 +51,13 @@ export default function AboutLogoCounterflow() {
         return;
       }
       const vh = Math.max(1, window.innerHeight);
-      const distance = vh - strip.getBoundingClientRect().top;
+      const rect = strip.getBoundingClientRect();
+      // No transform writes far outside the viewport. The absolute scroll
+      // phase is restored before entry in either direction.
+      if (rect.bottom < -160 || rect.top > vh + 160) return;
+      const distance = vh - rect.top;
       tracks.forEach((track, i) => {
-        const period = track.firstElementChild?.getBoundingClientRect().width || 0;
+        const period = periods[i];
         if (!period) return;
         const phase = mod(distance / (vh * .85) * period, period);
         const x = i === 0 ? phase - period : -phase;
@@ -57,22 +65,25 @@ export default function AboutLogoCounterflow() {
       });
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(render); };
-    const layout = () => { position(); schedule(); };
+    const layout = () => { position(); measurePeriods(); schedule(); };
     const observer = new ResizeObserver(layout);
     [section, intro, stack, story, first].forEach(node => observer.observe(node));
+    const periodObserver = new ResizeObserver(() => { measurePeriods(); schedule(); });
+    tracks.forEach(track => periodObserver.observe(track.firstElementChild));
     window.addEventListener('scroll', schedule, {passive: true});
     window.addEventListener('resize', layout, {passive: true});
     section.addEventListener('jw-about-layout-change', layout);
-    reduced.addEventListener('change', schedule);
+    reduced.addEventListener('change', layout);
     document.fonts?.ready.then(() => { if (strip.isConnected) layout(); });
     layout();
     return () => {
       observer.disconnect();
+      periodObserver.disconnect();
       cancelAnimationFrame(frame);
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', layout);
       section.removeEventListener('jw-about-layout-change', layout);
-      reduced.removeEventListener('change', schedule);
+      reduced.removeEventListener('change', layout);
     };
   }, []);
   return (

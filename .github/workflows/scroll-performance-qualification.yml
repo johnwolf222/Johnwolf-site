@@ -1,0 +1,47 @@
+name: Compare scroll performance without changing approved choreography
+on:
+  push:
+    branches: [qa/scroll-performance-dec09]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies and browser
+        run: |
+          npm ci
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Build exact baseline and candidate
+        run: |
+          git worktree add --detach /tmp/jwv-baseline 984140d4659d6587b3b726c53ae3fe17777d905e
+          ln -s "$PWD/node_modules" /tmp/jwv-baseline/node_modules
+          npm run build
+          (cd /tmp/jwv-baseline && npm run build)
+      - name: Serve and compare both revisions
+        run: |
+          (cd /tmp/jwv-baseline && npm run preview -- --port 4173 --strictPort) >/tmp/baseline.log 2>&1 &
+          npm run preview -- --port 4174 --strictPort >/tmp/candidate.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:4173/ >/dev/null && curl -sf http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4173/ >/dev/null
+          curl -sf http://127.0.0.1:4174/ >/dev/null
+          node qa/scroll-performance.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: scroll-performance-comparison
+          path: scroll-performance-artifacts/
+          retention-days: 3
