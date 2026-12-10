@@ -1,0 +1,47 @@
+name: Qualify manual gallery drag and capture responsive layout
+on:
+  push:
+    branches: [qa/manual-gallery-drag-dec10]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install dependencies and browser
+        run: |
+          npm ci
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Build production baseline and isolated candidate
+        run: |
+          git worktree add --detach /tmp/jwv-baseline e4dfc1b80fcdf7f9f16f0530522a1647f7576ca9
+          ln -s "$PWD/node_modules" /tmp/jwv-baseline/node_modules
+          npm run build
+          (cd /tmp/jwv-baseline && npm run build)
+      - name: Test actual pointer gestures
+        run: |
+          (cd /tmp/jwv-baseline && npm run preview -- --port 4173 --strictPort) >/tmp/baseline.log 2>&1 &
+          npm run preview -- --port 4174 --strictPort >/tmp/candidate.log 2>&1 &
+          for i in $(seq 1 45); do
+            if curl -sf http://127.0.0.1:4173/ >/dev/null && curl -sf http://127.0.0.1:4174/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -sf http://127.0.0.1:4173/ >/dev/null
+          curl -sf http://127.0.0.1:4174/ >/dev/null
+          node qa/manual-gallery-qualification.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: manual-gallery-comparison
+          path: manual-gallery-artifacts/
+          retention-days: 3
