@@ -116,13 +116,13 @@ export function installSectionBoundarySnap() {
       .includes(event.key))userInput();
   }
   function queue(delay=215){
-    if(disposed||reduced.matches)return;
+    if(disposed||reduced.matches||root.dataset.jwReturningHome)return;
     if(timer)clearTimeout(timer);
     timer=window.setTimeout(trySnap,delay);
   }
   function trySnap(){
     timer=0;
-    if(disposed||frame||touching||reduced.matches||
+    if(disposed||frame||touching||reduced.matches||root.dataset.jwReturningHome||
        document.querySelector('.jw-case-reader'))return;
     // Browser scrollend and the quiet timer both wait until native inertia
     // finishes; immediate wheel/touch input always cancels any prior tween.
@@ -219,6 +219,11 @@ export function installSectionBoundarySnap() {
     if(!frame)queue();
   }
   const onScrollEnd=()=>{if(!frame&&!touching)queue(90);};
+  function onHomeNavigation(){
+    pendingToolsArrival=false;
+    userInput();
+  }
+  window.addEventListener('jw-home-navigation',onHomeNavigation);
   window.addEventListener('scroll',onScroll,{passive:true});
   window.addEventListener('scrollend',onScrollEnd,{passive:true});
   window.addEventListener('wheel',userInput,{passive:true,capture:true});
@@ -229,6 +234,7 @@ export function installSectionBoundarySnap() {
   window.addEventListener('keydown',onKey);
   return()=>{
     disposed=true;cancel();
+    window.removeEventListener('jw-home-navigation',onHomeNavigation);
     window.removeEventListener('scroll',onScroll);
     window.removeEventListener('scrollend',onScrollEnd);
     window.removeEventListener('wheel',userInput,true);
