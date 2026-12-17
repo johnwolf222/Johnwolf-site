@@ -528,13 +528,14 @@ test('Home can skip pre-orbit trajectories without changing any consumed motion 
  }
 });
 test('all published reader artworks reserve intrinsic space before decoding',async()=>{
- const {artworkSize}=await import('../src/caseArtwork.js');
+ const {artworkSize,gridArtworkSize}=await import('../src/caseArtwork.js');
  for(const study of data.studies){
   const paths=study.sections.flatMap(s=>s.type==='image'?[s.src]:s.type==='compare'?[s.before,s.after]:s.srcs||[]);
   if(study.cover&&!study.coverInGrid)paths.push(study.cover);
   for(const src of paths){
    const size=artworkSize(src);
    assert.ok(size?.width>0 && size?.height>0,src);
+   assert.equal(gridArtworkSize(src).style.aspectRatio,'auto '+size.width+' / '+size.height);
   }
  }
 });

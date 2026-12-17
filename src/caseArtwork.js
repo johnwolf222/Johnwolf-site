@@ -41,3 +41,11 @@ const artwork = {
   '/brands/suggested-solutions/write-more.webp': {width:1376, height:768},
 };
 export const artworkSize = src => artwork[src];
+
+// The grid stylesheet explicitly sets aspect-ratio:auto, overriding
+// the pre-decode ratio provided by HTML width and height attributes.
+export function gridArtworkSize(src) {
+  const size = artworkSize(src);
+  if (!size) return {};
+  return {...size, style:{aspectRatio:`auto ${size.width} / ${size.height}`}};
+}

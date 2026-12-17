@@ -5,7 +5,7 @@ import content from './content/approved-case-studies.json';
 import {wrapCaseStudyScrollTop} from './caseStudyScrollLoop.mjs';
 import {caseStudyStory,caseStudySwipeDirection} from './caseStudyStory.mjs';
 import './CaseStudyReader.css';
-import {artworkSize} from './caseArtwork.js';
+import {artworkSize,gridArtworkSize} from './caseArtwork.js';
 import {caseStudyId} from './caseStudyRoutes.mjs';
 
 const entries=content.studies;
@@ -86,7 +86,7 @@ function LoopingFilm({section,cycle}){
 function StoryMedia({section,cycle}){
  if(section.type==='image')return <figure className="jw-case-image"><img {...artworkSize(section.src)} src={section.src} alt={section.alt} loading="eager" decoding="async" draggable={false}/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
  if(section.type==='grid')return <div className={'jw-case-grid jw-case-grid--'+section.columns+(section.variant?' jw-case-grid--'+section.variant:'')} aria-label="Editorial art direction">
-  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img {...artworkSize(src)} src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async" draggable={false}/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
+  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img {...gridArtworkSize(src)} src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async" draggable={false}/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
  </div>;
  if(section.type==='text')return <div className="jw-case-interlude"><p><Ink phrases={section.emphasis}>{section.body}</Ink></p></div>;
  // Only the central cycle is interactive. Size the two seam copies
