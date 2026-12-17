@@ -269,8 +269,9 @@ function App(){
    <a href="#top" className="wordmark">JOHN<span>WOLF</span><b>.</b></a>
    <nav aria-label="Main navigation">
     <a href="#top">Home</a>
-    <a href="#work">Selected Work</a>
+    <a href="#work">Work</a>
     <a href="#about">About</a>
+    <a href="#about-tools">Tools</a>
     <a href="#contact">Contact</a>
    </nav>
   </header>, document.body)}

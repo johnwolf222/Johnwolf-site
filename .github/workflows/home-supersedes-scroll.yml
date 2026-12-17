@@ -1,0 +1,83 @@
+name: Test isolated Home anchor correction
+on:
+  push:
+    branches: [qa/home-and-tools-dec17]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare and build a local-only candidate
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+          npm run preview -- --port 4173 --strictPort > /tmp/qa-vite.log 2>&1 &
+          for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:4173 >/dev/null; then exit 0; fi; sleep 1; done
+          cat /tmp/qa-vite.log
+          exit 1
+      - name: Compare live and candidate Home transitions
+        run: |
+          node --input-type=module <<'SCRIPT'
+          import {chromium,webkit} from 'playwright';
+          const cases=[
+            [chromium,320,700,true,false],
+            [chromium,1440,900,false,false],
+            [chromium,390,844,true,false],
+            [chromium,1024,768,true,false],
+            [chromium,390,844,true,true]
+          ];
+          let failed=false;
+          async function suite([engine,w,h,touch,reduced],live){
+            const b=await engine.launch();
+            const p=await b.newPage({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch, reducedMotion:reduced?'reduce':'no-preference'});
+            const base=live?'https://johnwolfvision.com/':'http://127.0.0.1:4173/';
+            const click=(r)=>touch?r.tap({timeout:6000}):r.click({timeout:6000});
+            const samples=[['Home',200],['Home',1500],['Home',6000],['Wordmark',1200]];
+            for(const [kind,delay] of samples){
+              try{
+                await p.goto(base,{waitUntil:'domcontentloaded',timeout:18000});
+                const nav=p.getByRole('navigation',{name:'Main navigation'});
+                await click(nav.getByRole('link',{name:live?'Selected Work':'Work'}));
+                await p.waitForTimeout(delay);
+                const before=await p.evaluate(()=>({y:scrollY,hash:location.hash}));
+                const target=kind==='Home'?nav.getByRole('link',{name:'Home',exact:true}):p.locator('a.wordmark');
+                await click(target);
+                await p.waitForTimeout(6000);
+                const after=await p.evaluate(()=>({y:scrollY,hash:location.hash}));
+                const ok=before.hash==='#work'&&(delay!==6000||before.y>h*2)&&after.hash==='#top'&&after.y<=2;
+                console.log(JSON.stringify({live,w,h,touch,reduced,kind,delay,before,after,ok}));
+                if(!live&&!ok)failed=true;
+              }catch(e){console.log(JSON.stringify({live,w,kind,delay,err:String(e)}));if(!live)failed=true;}
+            }
+            if(!live){
+              try{
+                await p.goto(base,{waitUntil:'domcontentloaded',timeout:18000});
+                const nav=p.getByRole('navigation',{name:'Main navigation'});
+                const items=await nav.getByRole('link').all();
+                const names=await Promise.all(items.map(l=>l.innerText()));
+                const layout=await p.evaluate(()=>{
+                  const nav=document.querySelector('.header nav');
+                  const logo=document.querySelector('.header .wordmark').getBoundingClientRect();
+                  const rs=Array.from(nav.querySelectorAll('a')).map(a=>a.getBoundingClientRect());
+                  return rs.every((r,i)=>r.width>0&&r.left>=0&&r.right<=innerWidth&&(!i||rs[i-1].right<=r.left))&&rs[0].left>=logo.right;
+                });
+                await click(nav.getByRole('link',{name:'Tools',exact:true}));
+                await p.waitForTimeout(4200);
+                const tools=await p.evaluate(()=>{const e=document.getElementById('about-tools');const r=e.getBoundingClientRect();return {hash:location.hash,top:r.top,bottom:r.bottom,h:innerHeight};});
+                const ok=names.join('|').toLowerCase()==='home|work|about|tools|contact'&&layout&&tools.hash==='#about-tools'&&tools.top<tools.h*.6&&tools.bottom>tools.h*.3;
+                console.log(JSON.stringify({w,h,check:'five links and Tools',names,layout,tools,ok}));
+                if(!ok)failed=true;
+              }catch(e){failed=true;console.log(JSON.stringify({w,navError:String(e)}));}
+            }
+            await b.close();
+          }
+          await Promise.all(cases.map(c=>suite(c,false)).concat([suite(cases[1],true),suite(cases[2],true)]));
+          if(failed)process.exitCode=1;
+          SCRIPT
