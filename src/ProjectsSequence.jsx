@@ -1210,11 +1210,56 @@ export default function ProjectsSequence() {
         return true;
       },
     };
+    let stopToolsIntent = null;
+    const clearToolsIntent = () => stopToolsIntent?.();
+    const keepToolsAligned = destination => {
+      const root = document.documentElement;
+      root.dataset.jwToolsNavigation = 'true';
+      let landed = false;
+      let lastTarget = NaN;
+      let timeout = 0;
+      const align = () => {
+        if (!landed) return;
+        const top = docTop(destination);
+        if (Math.abs(top - lastTarget) < 3) return;
+        lastTarget = top;
+        window.scrollTo({ top, behavior: 'instant' });
+      };
+      const observer = new ResizeObserver(align);
+      if (aboutSection) observer.observe(aboutSection);
+      observer.observe(destination);
+      const inputs = ['pointerdown', 'wheel', 'touchstart', 'popstate'];
+      const onKey = event => {
+        if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ','Enter']
+          .includes(event.key)) clearToolsIntent();
+      };
+      for (const input of inputs)
+        window.addEventListener(input, clearToolsIntent, { passive: true, capture: true });
+      window.addEventListener('keydown', onKey, true);
+      stopToolsIntent = () => {
+        stopToolsIntent = null;
+        observer.disconnect();
+        clearTimeout(timeout);
+        delete root.dataset.jwToolsNavigation;
+        if (!landed) {
+          cancelScrollTween();
+          snapState = 'idle';
+        }
+        for (const input of inputs)
+          window.removeEventListener(input, clearToolsIntent, true);
+        window.removeEventListener('keydown', onKey, true);
+      };
+      // About initially uses DOM fallback geometry. Its 3D mode can resize
+      // the section after arrival. Watch briefly, never after new user input.
+      timeout = window.setTimeout(clearToolsIntent, 12000);
+      return () => { landed = true; if (stopToolsIntent) align(); };
+    };
     const navigateToGallery = event => {
       const a = event.target.closest?.('a[href="#work"]');
       if (!a || event.defaultPrevented || event.button !== 0 ||
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
       event.preventDefault();
+      clearToolsIntent();
       window.history.replaceState(null, '', '#work');
       startLanding();
     };
@@ -1229,6 +1274,7 @@ export default function ProjectsSequence() {
       const destination = document.querySelector(hash);
       if (!destination) return;
       event.preventDefault();
+      clearToolsIntent();
       if (hash === '#top') {
         if (window.location.hash !== hash) window.history.pushState(null, '', hash);
         queuedGalleryDeparture = null;
@@ -1242,8 +1288,11 @@ export default function ProjectsSequence() {
         return;
       }
       window.history.replaceState(null, '', hash);
+      if (hash === '#about-tools') window.dispatchEvent(new Event('jw-home-navigation'));
+      const alignTools = hash === '#about-tools' ? keepToolsAligned(destination) : null;
       snapState = 'leaving';
       animatePageTo(docTop(destination), 1.2, () => {
+        alignTools?.();
         snapState = 'idle';
       });
     };
@@ -1314,6 +1363,7 @@ export default function ProjectsSequence() {
       window.removeEventListener('touchend', onTouchEnd, true);
       window.removeEventListener('touchcancel', onTouchCancel, true);
       window.removeEventListener('keydown', onScrollKey);
+      clearToolsIntent();
       document.removeEventListener('click', navigateToGallery);
       document.removeEventListener('click', navigatePastGallery);
       reduced.removeEventListener?.('change', onReduced);

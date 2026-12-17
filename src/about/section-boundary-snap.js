@@ -116,13 +116,13 @@ export function installSectionBoundarySnap() {
       .includes(event.key))userInput();
   }
   function queue(delay=215){
-    if(disposed||reduced.matches||root.dataset.jwReturningHome)return;
+    if(disposed||reduced.matches||(root.dataset.jwReturningHome||root.dataset.jwToolsNavigation))return;
     if(timer)clearTimeout(timer);
     timer=window.setTimeout(trySnap,delay);
   }
   function trySnap(){
     timer=0;
-    if(disposed||frame||touching||reduced.matches||root.dataset.jwReturningHome||
+    if(disposed||frame||touching||reduced.matches||(root.dataset.jwReturningHome||root.dataset.jwToolsNavigation)||
        document.querySelector('.jw-case-reader'))return;
     // Browser scrollend and the quiet timer both wait until native inertia
     // finishes; immediate wheel/touch input always cancels any prior tween.
