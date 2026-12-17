@@ -1,0 +1,7 @@
+{
+  "git": {
+    "deploymentEnabled": {
+      "qa/live-responsive-dec17": false
+    }
+  }
+}
