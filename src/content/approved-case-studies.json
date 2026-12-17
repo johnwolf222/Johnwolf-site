@@ -209,11 +209,6 @@
       "sections": [
         {
           "type": "image",
-          "src": "/brands/inkzilla/tattoo-session.webp",
-          "alt": "Inkzilla tattoo artist working on a detailed tattoo beneath the original white Inkzilla wordmark"
-        },
-        {
-          "type": "image",
           "src": "/brands/inkzilla/tattooed-hands.webp",
           "alt": "Tattooed hands photographed with original white Inkzilla wordmark"
         },

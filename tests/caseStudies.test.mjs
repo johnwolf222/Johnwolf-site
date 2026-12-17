@@ -229,7 +229,12 @@ test('new Brewty and Inkzilla case-study covers are byte-exact and visible in in
  }
  assert.equal(byId.brewty.coverInGrid,false,'Brewty new cover must be visible inside case study');
  assert.equal(byId.brewty.sections.length,3,'approved Brewty artwork and two videos preserved');
- assert.equal(byId.inkzilla.sections.length,6,'existing Inkzilla interior media preserved');
+ const ink = byId.inkzilla.sections;
+ assert.deepEqual(ink.map(s=>s.type),['image','text','image','compare','video']);
+ assert.deepEqual(ink.filter(s=>s.type==='image').map(s=>s.src),[
+  '/brands/inkzilla/tattooed-hands.webp','/brands/inkzilla/neon-sign.webp'
+ ],'the tattoo session already appears on the cover');
+ assert.equal(ink.at(-1).poster,'/brands/inkzilla/tattoo-session.webp');
  assert.ok(read('package.json').includes('restore-case-study-covers.mjs'));
  assert.ok(reader.includes('item.tileCover||item.cover'),'the index prefers the replacement cover');
  assert.match(viewerStyles,/\.jw-case-tile--custom-cover img\{object-fit:contain;/,
