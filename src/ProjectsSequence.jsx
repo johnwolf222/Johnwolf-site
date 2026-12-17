@@ -1288,8 +1288,9 @@ export default function ProjectsSequence() {
         return;
       }
       window.history.replaceState(null, '', hash);
-      if (hash === '#about-tools') window.dispatchEvent(new Event('jw-home-navigation'));
-      const alignTools = hash === '#about-tools' ? keepToolsAligned(destination) : null;
+      const followsAboutLayout = hash === '#about-tools' || hash === '#contact';
+      if (followsAboutLayout) window.dispatchEvent(new Event('jw-home-navigation'));
+      const alignTools = followsAboutLayout ? keepToolsAligned(destination) : null;
       snapState = 'leaving';
       animatePageTo(docTop(destination), 1.2, () => {
         alignTools?.();
