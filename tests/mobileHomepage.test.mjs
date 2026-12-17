@@ -427,7 +427,8 @@ test('paper GPU redraws stop in About and Tools but preserve Home/Projects and r
   assert.match(sequence, /gpuPaperRef\.current\?\.draw\(p\)/);
   const head = read('../src/HomepageHead.jsx');
   assert.match(head, /lastStoryChapter\.getBoundingClientRect\(\)\.bottom > -80/);
-  assert.match(head, /const motion = controller\.update\(dt\)/);
+  assert.match(head, /const motion = controller\.advance\(dt\)/);
+  assert.match(head, /if \(!headOnscreen \|\| readerOpen\) return;[\s\S]+controller\.advance\(dt\)/);
 });
 
 test('Upgrade 3 centers mobile About copy between matching safe gutters, away from vertical ABOUT', () => {
