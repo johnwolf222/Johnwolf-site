@@ -52,7 +52,9 @@ export default function ChoiceOfTools() {
     let accumulated = 0;
     let latest = 0;
     const onWheel = event => {
-      if (!event.target.closest('.jw-about-tools__item')) return;
+      if (event.ctrlKey || event.metaKey || !event.deltaY ||
+          Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
+          !event.target.closest('.jw-about-tools__item')) return;
       event.preventDefault();
       const now = performance.now();
       if (now - latest > 320) accumulated = 0;

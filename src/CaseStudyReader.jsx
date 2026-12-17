@@ -5,6 +5,7 @@ import content from './content/approved-case-studies.json';
 import {wrapCaseStudyScrollTop} from './caseStudyScrollLoop.mjs';
 import {caseStudyStory,caseStudySwipeDirection} from './caseStudyStory.mjs';
 import './CaseStudyReader.css';
+import {artworkSize} from './caseArtwork.js';
 import {caseStudyId} from './caseStudyRoutes.mjs';
 
 const entries=content.studies;
@@ -26,8 +27,8 @@ function Comparison({section}){
  return <figure className="jw-case-comparison">
   <div className="jw-case-comparison__head"><span>{section.title}</span><span>DRAG TO COMPARE</span></div>
   <div className="jw-case-comparison__stage" style={{'--jw-split':split+'%'}}>
-   <img src={section.before} alt={section.beforeLabel+' version'} loading="eager" draggable={false}/>
-   <img className="jw-case-comparison__overlay" src={section.after} alt={section.afterLabel+' version'} loading="eager" draggable={false}/>
+   <img {...artworkSize(section.before)} src={section.before} alt={section.beforeLabel+' version'} loading="eager" draggable={false}/>
+   <img className="jw-case-comparison__overlay" {...artworkSize(section.after)} src={section.after} alt={section.afterLabel+' version'} loading="eager" draggable={false}/>
    <div className="jw-case-comparison__line" aria-hidden="true"><span>↔</span></div>
    <input type="range" min="0" max="100" value={split} onChange={event=>setSplit(Number(event.target.value))}
      aria-label={'Compare '+section.title+' '+section.beforeLabel+' and '+section.afterLabel}/>
@@ -45,32 +46,57 @@ function LoopingFilm({section,cycle}){
   video.loop=true;
   video.playsInline=true;
   const root=video.closest('.jw-case-scroll');
-  const play=()=>{if(video.paused)video.play().catch(()=>{});};
-  if(!('IntersectionObserver' in window)){play();return;}
-  const observer=new IntersectionObserver(entries=>{
-   for(const entry of entries){
-    if(entry.isIntersecting && entry.intersectionRatio>=.14 && !document.hidden) play();
-    else video.pause();
-   }
-  },{root,threshold:[0,.14,.5]});
-  observer.observe(video);
-  const onVisibility=()=>{if(document.hidden)video.pause();else if(video.getBoundingClientRect().top<window.innerHeight && video.getBoundingClientRect().bottom>0)play();};
-  document.addEventListener('visibilitychange',onVisibility);
-  return()=>{observer.disconnect();document.removeEventListener('visibilitychange',onVisibility);video.pause();};
+  let visible=false;
+  const update=()=>{
+   if(!visible || document.hidden){video.pause();return;}
+   if(video.paused)video.play().catch(()=>{ /* Native controls remain available. */ });
+  };
+  const prepare=()=>{
+   if(!video.hasAttribute('src'))video.src=section.src;
+  };
+  let near,observer;
+  if('IntersectionObserver' in window){
+   near=new IntersectionObserver(entries=>{
+    if(entries.some(entry=>entry.isIntersecting)){prepare();near.disconnect();}
+   },{root,rootMargin:'900px 0px'});
+   near.observe(video);
+   observer=new IntersectionObserver(entries=>{
+    const entry=entries[entries.length-1];
+    visible=entry.isIntersecting && entry.intersectionRatio>=.14;
+    if(visible)prepare();
+    update();
+   },{root,threshold:[0,.14]});
+   observer.observe(video);
+  }else{prepare();visible=true;update();}
+  document.addEventListener('visibilitychange',update);
+  return()=>{
+   near?.disconnect();observer?.disconnect();
+   document.removeEventListener('visibilitychange',update);
+   video.pause();
+   if(video.hasAttribute('src')){video.removeAttribute('src');video.load();}
+  };
  },[section.src,cycle]);
  return <figure className="jw-case-video">
-  <video ref={ref} src={section.src} poster={section.poster||undefined}
-    autoPlay muted loop playsInline controls preload="metadata"
+  <video ref={ref} poster={section.poster||undefined} style={{aspectRatio:'16 / 9'}}
+    autoPlay={false} muted loop playsInline controls preload="metadata"
     disablePictureInPicture aria-label={section.title}/>
   <figcaption>{section.title}</figcaption>
  </figure>;
 }
 function StoryMedia({section,cycle}){
- if(section.type==='image')return <figure className="jw-case-image"><img src={section.src} alt={section.alt} loading="eager" decoding="async" draggable={false}/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
+ if(section.type==='image')return <figure className="jw-case-image"><img {...artworkSize(section.src)} src={section.src} alt={section.alt} loading="eager" decoding="async" draggable={false}/>{section.alt&&<figcaption className="jw-case-media-caption">{section.alt}</figcaption>}</figure>;
  if(section.type==='grid')return <div className={'jw-case-grid jw-case-grid--'+section.columns+(section.variant?' jw-case-grid--'+section.variant:'')} aria-label="Editorial art direction">
-  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async" draggable={false}/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
+  {section.srcs.map((src,i)=><figure className="jw-case-grid__item" key={src}><img {...artworkSize(src)} src={src} alt={section.alts?.[i]||'Brand identity artwork'} loading="eager" decoding="async" draggable={false}/>{section.alts?.[i]&&<figcaption className="jw-case-media-caption">{section.alts[i]}</figcaption>}</figure>)}
  </div>;
  if(section.type==='text')return <div className="jw-case-interlude"><p><Ink phrases={section.emphasis}>{section.body}</Ink></p></div>;
+ // Only the central cycle is interactive. Size the two seam copies
+ // exactly like the four approved widescreen films without extra players.
+ if(section.type==='video' && cycle!==1)return <figure className="jw-case-video">
+  <div style={{aspectRatio:'16 / 9',background:'#111'}}>
+   {section.poster&&<img alt="" src={section.poster} loading="lazy" style={{display:'block',width:'100%',height:'100%',objectFit:'contain'}}/>}
+  </div>
+  <figcaption>{section.title}</figcaption>
+ </figure>;
  if(section.type==='video')return <LoopingFilm section={section} cycle={cycle}/>;
  if(section.type==='compare')return <Comparison section={section}/>;
  return null;
@@ -83,7 +109,7 @@ function OneCycle({study,cycle}){
    <h2 className="jw-case-study-heading">{study.name}</h2>
    <p><Ink phrases={study.highlights}>{story.opening}</Ink></p>
   </div>
-  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img src={study.cover} alt={study.name+' original brand artwork'} loading="eager" decoding="async" draggable={false}/><figcaption className="jw-case-media-caption">{study.eyebrow}</figcaption></figure>}
+  {study.cover&&!study.coverInGrid&&<figure className="jw-case-image"><img {...artworkSize(study.cover)} src={study.cover} alt={study.name+' original brand artwork'} loading="eager" decoding="async" draggable={false}/><figcaption className="jw-case-media-caption">{study.eyebrow}</figcaption></figure>}
   {study.sections.map((section,i)=><section className="jw-case-story-block" key={i}>
    <StoryMedia section={section} cycle={cycle}/>
    {story.afterMedia[i]&&<div className="jw-case-story-note"><p><Ink phrases={study.highlights}>{story.afterMedia[i]}</Ink></p></div>}
@@ -149,6 +175,7 @@ export default function CaseStudyReader({selectedProject,onSelect,onClose}){
  useEffect(()=>{
   if(!study||!scrollRef.current)return;
   const root=scrollRef.current;
+  if(document.activeElement===document.body)root.focus({preventScroll:true});
   loopReady.current=false;
   const id=requestAnimationFrame(()=>{root.scrollTop=root.firstElementChild?.offsetHeight||0;loopReady.current=true;});
   return()=>cancelAnimationFrame(id);
@@ -170,20 +197,22 @@ export default function CaseStudyReader({selectedProject,onSelect,onClose}){
   const scroll=scrollRef.current;
   let frame=0,lastY=scroll.scrollTop,lastTime=performance.now(),stretch=0;
   const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const artwork=Array.from(scroll.querySelectorAll('.jw-case-image img,.jw-case-grid img'));
   const render=time=>{
    frame=0;
    const dt=Math.max(1,Math.min(50,time-lastTime));
    const delta=Math.abs(scroll.scrollTop-lastY);
    const target=reduce?0:.06*(1-Math.exp(-delta/dt/2.3));
    stretch+=(target-stretch)*(target>stretch?.22:.14);
-   scroll.querySelectorAll('.jw-case-image img,.jw-case-grid img').forEach(img=>{
-    if(Math.abs(stretch)>.0007)img.style.transform='scaleY('+(1+Math.min(stretch,24/Math.max(120,img.height)))+')';
+   const heights=Math.abs(stretch)>.0007?artwork.map(img=>img.height):null;
+   artwork.forEach((img,index)=>{
+    if(heights)img.style.transform='scaleY('+(1+Math.min(stretch,24/Math.max(120,heights[index])))+')';
     else img.style.removeProperty('transform');
    });
    lastY=scroll.scrollTop;lastTime=time;
    if(stretch>.0006)frame=requestAnimationFrame(render);
   };
-  const schedule=()=>{if(!frame)frame=requestAnimationFrame(render)};
+  const schedule=()=>{if(!reduce&&!frame)frame=requestAnimationFrame(render)};
   scroll.addEventListener('scroll',schedule,{passive:true});
   const onDown=e=>{
    // Native touch/pencil gestures must never compete with scripted scrolling.

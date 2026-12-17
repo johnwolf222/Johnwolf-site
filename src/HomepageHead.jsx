@@ -358,6 +358,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       if (activeTouchId === null) controller.movePointer(0, 0);
     };
 
+    const layer = host.closest('.jw-continuous-head');
+    let readerOpen = Boolean(document.querySelector('.jw-case-reader'));
     const stop = () => {
       if (frameId) cancelAnimationFrame(frameId);
       frameId = 0;
@@ -372,13 +374,10 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       // Do not use IntersectionObserver to pause it: during GSAP pinning,
       // its fixed portal may be reported as outside the section despite
       // remaining onscreen. Only skip GPU drawing after its real exit.
-      const headLayer = host.closest('.jw-continuous-head');
+      const headLayer = layer;
       const headOnscreen = headLayer?.style.visibility !== 'hidden' &&
         Number(headLayer?.style.opacity || 1) > .005;
-      if (!headOnscreen) {
-        frameId = requestAnimationFrame(animate);
-        return;
-      }
+      if (!headOnscreen || readerOpen) return;
       const motion = controller.update(dt);
       if (reducedRef.current) {
         pivot.position.set(0, -0.115, 0);
@@ -444,7 +443,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       frameId = requestAnimationFrame(animate);
     };
     const start = () => {
-      if (!live || !loaded || document.hidden || frameId) return;
+      if (!live || !loaded || document.hidden || frameId || readerOpen || layer?.style.visibility === 'hidden') return;
       lastFrame = 0;
       frameId = requestAnimationFrame(animate);
     };
@@ -455,7 +454,13 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
         start();
       }
     };
-    const onVisibility = () => document.hidden ? stop() : start();
+    const onVisibility = () => {
+      readerOpen = Boolean(document.querySelector('.jw-case-reader'));
+      if (document.hidden || readerOpen || layer?.style.visibility === 'hidden') stop();
+      else start();
+    };
+    window.addEventListener('jw-reader-change', onVisibility);
+    window.addEventListener('jw-head-visibility', onVisibility);
     const onContextLost = event => {
       event.preventDefault();
       loaded = false;
@@ -547,6 +552,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       live = false;
       stop();
       triggerRef.current = null;
+      window.removeEventListener('jw-reader-change', onVisibility);
+      window.removeEventListener('jw-head-visibility', onVisibility);
       resizer.disconnect();
       aboutSection?.removeEventListener('jw-tablet-rotation-restored', refreshTabletEnvelope);
       window.removeEventListener('jw-about-color', onAboutColor);

@@ -6,7 +6,7 @@ import './ProjectsSequence.css';
 import LivePaperRenderer from './LivePaperRenderer.jsx';
 import CaseStudyReader from './CaseStudyReader.jsx';
 import caseContent from './content/approved-case-studies.json';
-import {readCaseRoute, caseRouteUrl} from './caseStudyRoutes.mjs';
+import {caseStudyId, readCaseRoute, caseRouteUrl} from './caseStudyRoutes.mjs';
 import { createHomePaperMotion } from './HomePaperMotion.js';
 import { needsPaperFrame } from './about/paper-frame-visibility.js';
 import { isTabletStory } from './about/tablet-layout.js';
@@ -86,6 +86,10 @@ export default function ProjectsSequence() {
   const [openedProject, updateOpenedProject] = useState(() =>
     readCaseRoute(window.location.href, caseContent.studies));
   const openedRef = useRef(openedProject);
+  const reading = Boolean(openedProject);
+  useEffect(() => {
+    window.dispatchEvent(new Event('jw-reader-change'));
+  }, [reading]);
   const setOpenedProject = React.useCallback(project => {
     const url = caseRouteUrl(window.location.href, project, caseContent.studies);
     if (url.href !== window.location.href)
@@ -474,7 +478,9 @@ export default function ProjectsSequence() {
           intro.lift.toFixed(2) + 'px');
       }
       head.style.opacity = String(headOpacity);
+      const priorVisibility = head.style.visibility;
       head.style.visibility = headOpacity < .005 ? 'hidden' : 'visible';
+      if (priorVisibility !== head.style.visibility) window.dispatchEvent(new Event('jw-head-visibility'));
       // The fixed GLB artboard is already centered on the viewport.
       // Following the pinned Home DOM rectangle introduced a second,
       // direction-dependent position that shifted the head/ring on rewind.
@@ -713,9 +719,9 @@ export default function ProjectsSequence() {
     const syncFromScroll = () => {
       if (disposed || rotationPending) return;
       const y = window.scrollY;
-      rememberReadingAnchor();
       if (y === lastNativePosition && pinned.start === lastPinStart &&
         pinned.end === lastPinEnd) return;
+      rememberReadingAnchor();
       const previous = lastNativePosition;
       // Keep the actual pinned Home DOM in the same scroll state as the
       // 3D paper/head poses. Mobile Safari may deliver a scroll jump before
@@ -750,11 +756,17 @@ export default function ProjectsSequence() {
         snapState = 'idle';
       }
     };
+    const wake = () => {
+      if (!disposed && !syncFrame && !document.hidden && !openedRef.current)
+        syncFrame = requestAnimationFrame(frameSync);
+    };
     const frameSync = now => {
+      syncFrame = 0;
+      if (disposed || document.hidden || openedRef.current) { lastAnimationFrame = 0; return; }
       const dt = lastAnimationFrame ?
         Math.min(.25, Math.max(0, (now - lastAnimationFrame) / 1000)) : 0;
       lastAnimationFrame = now;
-      if ((tabletViewport || isTabletStory()) && viewportWidth !== window.innerWidth) onResize();
+      if (viewportWidth !== window.innerWidth && (tabletViewport || isTabletStory())) onResize();
       syncFromScroll();
       if (dragFramePending) render();
       // Gallery focus changes only during an intentional drag or a finite
@@ -763,13 +775,18 @@ export default function ProjectsSequence() {
       // The same 21 card elements are then controlled by ScrollTrigger.
       if (capturedClock === null && travel.progress < .0001 &&
           window.scrollY <= pinned.start + 1 && !document.hidden) {
-        if (!reduced.matches) homeClock += dt;
-        render();
+        if (!reduced.matches) {
+          homeClock += dt;
+          render();
+          wake();
+          return;
+        }
       }
-      syncFrame = requestAnimationFrame(frameSync);
+      lastAnimationFrame = 0;
     };
     const onScroll = () => {
       syncFromScroll();
+      wake();
     };
     const onResize = () => {
       // Safari emits resize when browser chrome hides, even when the
@@ -1179,7 +1196,7 @@ export default function ProjectsSequence() {
         // On larger displays, pointer events can outpace the display.
         // Keep the newest exact focus and paint once via the existing clock.
         // The approved phone path remains unchanged.
-        if (width > 700) dragFramePending = true;
+        if (width > 700) { dragFramePending = true; wake(); }
         else render();
       },
       release(direction) {
@@ -1218,6 +1235,10 @@ export default function ProjectsSequence() {
       let landed = false;
       let lastTarget = NaN;
       let timeout = 0;
+      const interrupt = event => {
+        if (event.target?.closest?.('.contact-drawer-tab, #contact-project-drawer')) return;
+        clearToolsIntent();
+      };
       const align = () => {
         if (!landed) return;
         const top = docTop(destination);
@@ -1231,10 +1252,10 @@ export default function ProjectsSequence() {
       const inputs = ['pointerdown', 'wheel', 'touchstart', 'popstate'];
       const onKey = event => {
         if (['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' ','Enter']
-          .includes(event.key)) clearToolsIntent();
+          .includes(event.key)) interrupt(event);
       };
       for (const input of inputs)
-        window.addEventListener(input, clearToolsIntent, { passive: true, capture: true });
+        window.addEventListener(input, interrupt, { passive: true, capture: true });
       window.addEventListener('keydown', onKey, true);
       stopToolsIntent = () => {
         stopToolsIntent = null;
@@ -1246,7 +1267,7 @@ export default function ProjectsSequence() {
           snapState = 'idle';
         }
         for (const input of inputs)
-          window.removeEventListener(input, clearToolsIntent, true);
+          window.removeEventListener(input, interrupt, true);
         window.removeEventListener('keydown', onKey, true);
       };
       // About initially uses DOM fallback geometry. Its 3D mode can resize
@@ -1336,7 +1357,11 @@ export default function ProjectsSequence() {
     ScrollTrigger.refresh();
     measure();
     syncFromScroll();
-    syncFrame = requestAnimationFrame(frameSync);
+    window.addEventListener('jw-reader-change', wake);
+    document.addEventListener('visibilitychange', wake);
+    window.addEventListener('resize', wake);
+    reduced.addEventListener?.('change', wake);
+    wake();
 
     return () => {
       disposed = true;
@@ -1348,6 +1373,10 @@ export default function ProjectsSequence() {
       hoverGalleryCard(-1);
       galleryControlsRef.current = null;
       cancelAnimationFrame(syncFrame);
+      window.removeEventListener('jw-reader-change', wake);
+      document.removeEventListener('visibilitychange', wake);
+      window.removeEventListener('resize', wake);
+      reduced.removeEventListener?.('change', wake);
       cancelAnimationFrame(rotationFrame);
       clearTimeout(rotationTimer);
       delete document.documentElement.dataset.tabletRotating;
@@ -1512,6 +1541,7 @@ export default function ProjectsSequence() {
     if (result.step) galleryControlsRef.current?.start(result.step);
   };
   const project = PROJECTS[activeIndex];
+  const hasStudy = Boolean(caseStudyId(project, caseContent.studies));
   const closeCaseStudy = React.useCallback(() => {
     setOpenedProject(null);
     // Wait for the reader's body-scroll lock to be released, then restore
@@ -1542,7 +1572,7 @@ export default function ProjectsSequence() {
             <h3>{project.name}</h3>
             <p>{project.description}</p>
             <div className="jw-projects-stage__case-actions">
-              <button className="jw-case-open-button" type="button" onClick={() => setOpenedProject(project)} aria-label={'Open case study for ' + project.name}><span>View case study</span><span className="jw-case-open-button__icon" aria-hidden="true">↗︎</span></button>
+              {hasStudy && <button className="jw-case-open-button" type="button" onClick={() => setOpenedProject(project)} aria-label={'Open case study for ' + project.name}><span>View case study</span><span className="jw-case-open-button__icon" aria-hidden="true">↗︎</span></button>}
               <button className="jw-case-open-button jw-case-open-all" type="button" onClick={() => setOpenedProject({name:'All case studies'})}>All case studies</button>
             </div>
           </div>
@@ -1557,7 +1587,7 @@ export default function ProjectsSequence() {
               )}
             </div>
             <button type="button" onClick={next} aria-label="Next project">→</button>
-            <span className="jw-projects-stage__count">{String(activeIndex + 1).padStart(2, '0')} / 07</span>
+            <span className="jw-projects-stage__count">{String(activeIndex + 1).padStart(2, '0')} / {String(PROJECTS.length).padStart(2, '0')}</span>
           </div>
         </div>
       </div>

@@ -123,9 +123,28 @@ export default function NewHomepage() {
   // The four-second timer stays intact. Requests made during a roll are queued
   // rather than interrupting and corrupting the approved lettering timeline.
   useEffect(() => {
-    if (reduced || manual) return undefined;
-    const timer = window.setInterval(() => navigateRef.current?.(1, 'step', false), 4000);
-    return () => window.clearInterval(timer);
+    if (reduced || manual || !homeRef.current) return;
+    const home = homeRef.current;
+    let visible = true, timer;
+    const sync = () => {
+      const active = visible && !document.hidden && !document.querySelector('.jw-case-reader,dialog[open]');
+      if (active && timer == null) timer = window.setInterval(() => navigateRef.current?.(1, 'step', false), 4000);
+      if (!active) { window.clearInterval(timer); timer = undefined; }
+    };
+    const observer = window.IntersectionObserver && new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting && entry.intersectionRatio > 0;
+      sync();
+    }, {threshold: [0, .001]});
+    observer?.observe(home);
+    document.addEventListener('visibilitychange', sync);
+    window.addEventListener('jw-reader-change', sync);
+    sync();
+    return () => {
+      observer?.disconnect();
+      document.removeEventListener('visibilitychange', sync);
+      window.removeEventListener('jw-reader-change', sync);
+      window.clearInterval(timer);
+    };
   }, [reduced, manual]);
 
   // Preload each small source SVG so the next subtitle is ready as its title rolls.
@@ -143,11 +162,12 @@ export default function NewHomepage() {
   }, []);
 
   const pointerStart = event => {
+    if (!event.isPrimary || event.target.closest('button,a')) return;
     if (event.pointerType === 'mouse' && event.button !== 0) return;
-    touch.current = { x: event.clientX, y: event.clientY };
+    touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
   };
   const pointerEnd = event => {
-    if (!touch.current) return;
+    if (touch.current?.id !== event.pointerId) return;
     const dx = event.clientX - touch.current.x;
     const dy = event.clientY - touch.current.y;
     touch.current = null;
