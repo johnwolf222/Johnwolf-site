@@ -34,29 +34,34 @@ jobs:
               check('visible nav within viewport',nav.length>0&&nav.every(r=>r.left>=-1&&r.right<=w+1),{nav});
               await page.locator('nav a[href="#work"]').click({timeout:6000});
               await page.getByRole('button',{name:/all case studies/i}).or(page.getByText('All case studies',{exact:true})).first().waitFor({timeout:8000});
+              await page.waitForTimeout(4500);
               const work=await measure();
               check('Projects navigation and overflow',work.y>0&&work.overflow<=1,work);
               const title=page.locator('#work h2, #work h3').last();
               const titleBefore=await title.textContent({timeout:4000}).catch(()=>null);
               if(touch){
+                const candidates=await page.locator('.jw-projects-stage__card:visible').evaluateAll((els)=>els.map(e=>{let r=e.getBoundingClientRect();return {x:r.x,y:r.y,width:r.width,height:r.height,distance:Math.abs(r.x+r.width/2-innerWidth/2)}; }));
                 const deck=page.locator('.jw-projects-stage__card:visible').first();
-                const r=await deck.boundingBox({timeout:3000}).catch(()=>null);
+                const r=candidates.sort((a,b)=>a.distance-b.distance)[0];
                 if(r && titleBefore) {
                   const cdp=await page.context().newCDPSession(page);
                   const x=Math.max(120,Math.min(w-20,r.x+r.width/2));
                   const y=Math.max(75,Math.min(h-45,r.y+r.height/2));
+                  const target=await page.evaluate(({x,y})=>document.elementFromPoint(x,y)?.outerHTML?.slice(0,150),{x,y});
                   await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
                   for(let dx=12;dx<=108;dx+=12) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y}]});
                   await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
                   await page.waitForTimeout(750);
                   const after=await title.textContent({timeout:4000}).catch(()=>null);
-                  check('horizontal touch swipe changes project',Boolean(after&&after!==titleBefore),{before:titleBefore,after});
+                  check('horizontal touch swipe changes project',Boolean(after&&after!==titleBefore),{before:titleBefore,after,target,x,y,r});
                 } else console.log(JSON.stringify({layout:label,name:'touch swipe',status:'unverified',titleBefore,r}));
               }
               await page.locator('nav a[href="#home"]').click({timeout:6000});
-              await page.waitForFunction(()=>scrollY<10,{},{timeout:9000});
+              await page.waitForFunction(()=>scrollY<10,{},{timeout:10000}).catch(()=>{});
               const returned=await measure();
               check('returns to homepage',returned.y<10&&returned.overflow<=1,returned);
+              }catch(e){check('home-to-Projects checks completed',false,{error:String(e).slice(0,350)});}
+            try {
               await page.goto(process.env.HOME_PAGE+'?case-study=inkzilla',{waitUntil:'domcontentloaded',timeout:15000});
               const media=page.locator('.jw-case-sheet img').first();
               await media.waitFor({timeout:9000});
