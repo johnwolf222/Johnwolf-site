@@ -1,0 +1,74 @@
+name: Read-only live responsiveness QA
+on:
+  push:
+    branches: [qa/live-layout-check-dec17]
+permissions: {}
+jobs:
+  read-only-public-site:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    env:
+      HOME_PAGE: https://johnwolfvision.com/
+    steps:
+      - name: Install browser
+        run: |
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+      - name: Check phone, tablet and desktop
+        run: |
+          node --input-type=module <<'SCRIPT'
+          import { chromium } from 'playwright';
+          const browser = await chromium.launch();
+          let failures = 0;
+          for (const [w,h,touch] of [[320,640,true],[390,844,true],[844,390,true],[768,1024,true],[1024,768,true],[1440,900,false]]) {
+            const page = await browser.newPage({viewport:{width:w,height:h},hasTouch:touch,isMobile:touch});
+            const label = w+'x'+h;
+            const check = (name,pass,info={}) => {console.log(JSON.stringify({layout:label,name,pass,...info})); if(!pass) failures++;};
+            const measure = () => page.evaluate(() => ({y:scrollY, w:document.documentElement.clientWidth, overflow:Math.max(document.documentElement.scrollWidth,document.body.scrollWidth)-document.documentElement.clientWidth, canvas:document.querySelector('canvas')?.className}));
+            try {
+              await page.goto(process.env.HOME_PAGE,{waitUntil:'domcontentloaded',timeout:15000});
+              await page.locator('#home').waitFor();
+              const start=await measure();
+              check('home width and overflow',start.w===w && start.overflow<=1,start);
+              const nav=await page.locator('nav a:visible').evaluateAll(els=>els.map(e=>{let r=e.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,width:r.width}}));
+              check('visible nav within viewport',nav.length>0&&nav.every(r=>r.left>=-1&&r.right<=w+1),{nav});
+              await page.locator('nav a[href="#work"]').click({timeout:6000});
+              await page.getByRole('button',{name:/all case studies/i}).or(page.getByText('All case studies',{exact:true})).first().waitFor({timeout:8000});
+              const work=await measure();
+              check('Projects navigation and overflow',work.y>0&&work.overflow<=1,work);
+              const title=page.locator('#work h2, #work h3').last();
+              const titleBefore=await title.textContent({timeout:4000}).catch(()=>null);
+              if(touch){
+                const deck=page.locator('.jw-projects-stage__card:visible').first();
+                const r=await deck.boundingBox({timeout:3000}).catch(()=>null);
+                if(r && titleBefore) {
+                  const cdp=await page.context().newCDPSession(page);
+                  const x=Math.max(120,Math.min(w-20,r.x+r.width/2));
+                  const y=Math.max(75,Math.min(h-45,r.y+r.height/2));
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',touchPoints:[{x,y}]});
+                  for(let dx=12;dx<=108;dx+=12) await cdp.send('Input.dispatchTouchEvent',{type:'touchMove',touchPoints:[{x:x-dx,y}]});
+                  await cdp.send('Input.dispatchTouchEvent',{type:'touchEnd',touchPoints:[]});
+                  await page.waitForTimeout(750);
+                  const after=await title.textContent({timeout:4000}).catch(()=>null);
+                  check('horizontal touch swipe changes project',Boolean(after&&after!==titleBefore),{before:titleBefore,after});
+                } else console.log(JSON.stringify({layout:label,name:'touch swipe',status:'unverified',titleBefore,r}));
+              }
+              await page.locator('nav a[href="#home"]').click({timeout:6000});
+              await page.waitForFunction(()=>scrollY<10,{},{timeout:9000});
+              const returned=await measure();
+              check('returns to homepage',returned.y<10&&returned.overflow<=1,returned);
+              await page.goto(process.env.HOME_PAGE+'?case-study=inkzilla',{waitUntil:'domcontentloaded',timeout:15000});
+              const media=page.locator('.jw-case-sheet img').first();
+              await media.waitFor({timeout:9000});
+              await media.evaluate(e=>e.decode()).catch(()=>{});
+              const m=await media.evaluate(e=>{let r=e.getBoundingClientRect();return {left:r.left,right:r.right,loaded:e.complete&&e.naturalWidth>0}});
+              const cs=await measure();
+              check('InKzilla media loads and fits',m.loaded&&m.left>=-1&&m.right<=w+1&&cs.overflow<=1,{media:m,...cs});
+              const controls=await page.locator('.jw-case-exit:visible,.jw-case-library-toggle:visible').evaluateAll(els=>els.map(e=>{let r=e.getBoundingClientRect();return [r.left,r.right,r.top,r.bottom]}));
+              check('case controls visible within viewport',controls.length>=2&&controls.every(([l,r,t,b])=>l>=-1&&r<=w+1&&t>=-1&&b<=h+1),{controls});
+            } catch(e) {check('checks completed',false,{error:String(e).slice(0,350)});}
+            finally {await page.close();}
+          }
+          await browser.close();
+          if(failures) process.exitCode=1;
+          SCRIPT
