@@ -1221,7 +1221,7 @@ export default function ProjectsSequence() {
       const align = () => {
         if (!landed) return;
         const top = docTop(destination);
-        if (Math.abs(top - lastTarget) < 3) return;
+        if (Math.abs(top - lastTarget) < 3 && Math.abs(window.scrollY - top) < 3) return;
         lastTarget = top;
         window.scrollTo({ top, behavior: 'instant' });
       };
@@ -1274,6 +1274,7 @@ export default function ProjectsSequence() {
       const destination = document.querySelector(hash);
       if (!destination) return;
       event.preventDefault();
+      const wasFollowingLayout = Boolean(stopToolsIntent);
       clearToolsIntent();
       if (hash === '#top') {
         if (window.location.hash !== hash) window.history.pushState(null, '', hash);
@@ -1284,12 +1285,14 @@ export default function ProjectsSequence() {
         snapState = 'leaving';
         const distance = window.scrollY / Math.max(1, height);
         const duration = distance < .01 ? 0 : homeGalleryTransitionDuration(distance, true);
-        animatePageTo(0, duration, () => { snapState = 'idle'; }, 'sine.inOut', true);
+        const alignHome = wasFollowingLayout ? keepToolsAligned(destination) : null;
+        animatePageTo(0, duration, () => { alignHome?.(); snapState = 'idle'; }, 'sine.inOut', true);
         return;
       }
       window.history.replaceState(null, '', hash);
-      if (hash === '#about-tools') window.dispatchEvent(new Event('jw-home-navigation'));
-      const alignTools = hash === '#about-tools' ? keepToolsAligned(destination) : null;
+      const followsAboutLayout = hash === '#about-tools' || hash === '#contact';
+      if (followsAboutLayout) window.dispatchEvent(new Event('jw-home-navigation'));
+      const alignTools = followsAboutLayout ? keepToolsAligned(destination) : null;
       snapState = 'leaving';
       animatePageTo(docTop(destination), 1.2, () => {
         alignTools?.();

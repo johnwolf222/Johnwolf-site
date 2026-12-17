@@ -1632,9 +1632,9 @@ test('Contact inquiry is a responsive purple card without changing form delivery
   assert.match(page,/dialog\.showModal\(\)/);
   assert.match(page,/aria-label="Close project form"/);
   assert.match(page,/onPointerUp=\{onTabUp\}/);
-  assert.match(page,/Opens your email app to complete sending\./,
+  assert.match(page,/Attach any files in your email draft, then send it\./,
     'fallback mode must explain that email sending is completed in the visitor’s app');
-  assert.doesNotMatch(page,/'Continue to Email'|'Open email draft'/,
+  assert.match(page,/endpoint\?'Submit Project':'Open email draft'/,
     'fallback button should accurately describe the next step');
   assert.match(page,/required maxLength=\{6000\}/);
   assert.match(css,/#root \.contact-form \{/);
@@ -1710,7 +1710,7 @@ test('Contact file picker remains honest for mailto and posts multipart with end
  assert.match(page,/MAX_PROJECT_FILES/);
  assert.match(page,/projectFiles\.map\(file=>'- '\+file\.name\)/);
  assert.match(page,/Please attach these files before sending/);
- assert.match(page,/They have not been uploaded/);
+ assert.match(page,/Not sent yet\. Attach your selected files in the email draft/);
  assert.match(page,/const payload=hasAttachments\?new FormData\(form\):JSON\.stringify\(inquiry\)/);
  assert.match(page,/payload\.append\('attachments',file,file\.name\)/);
  assert.match(page,/const headers=hasAttachments\?\{Accept:'application\/json'\}/);
