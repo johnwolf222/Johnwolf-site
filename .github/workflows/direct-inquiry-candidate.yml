@@ -1,0 +1,32 @@
+name: Test inactive direct inquiry candidate
+on:
+  push:
+    branches: [qa/direct-inquiry-candidate-dec17]
+permissions:
+  contents: read
+jobs:
+  mocked:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: proposal
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: 12b6913437c365be7dd6937cf8ee5b1ebe1190f0
+          path: baseline
+          persist-credentials: false
+      - name: Apply candidate only in local runner
+        run: |
+          mkdir -p baseline/api baseline/server
+          cp proposal/src/main.jsx baseline/src/main.jsx
+          cp proposal/api/project-inquiry.js baseline/api/project-inquiry.js
+          cp proposal/server/project-inquiry.js baseline/server/project-inquiry.js
+          cp proposal/tests/direct-inquiry.test.mjs baseline/tests/direct-inquiry.test.mjs
+          cd baseline
+          git diff --check
+          node --test tests/direct-inquiry.test.mjs
+          npm ci
+          npm run build
