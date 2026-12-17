@@ -1,0 +1,65 @@
+name: Test isolated Home anchor correction
+on:
+  push:
+    branches: [qa/home-anchor-candidate-dec17]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a6cdfe7167938ef5ff12f892719e59ea23ec345f
+          persist-credentials: false
+      - name: Prepare and build a local-only candidate
+        run: |
+          node --input-type=module -e 'import fs from "node:fs";const p="src/main.jsx";const s=fs.readFileSync(p,"utf8");const a="href=\"#home\"";if(s.split(a).length!==4)throw Error("unexpected match count");fs.writeFileSync(p,s.replaceAll(a,"href=\"#top\""));'
+          git diff --check
+          git diff -- src/main.jsx
+          npm ci
+          npm run build
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+          npm run preview -- --port 4173 --strictPort > /tmp/qa-vite.log 2>&1 &
+          for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:4173 >/dev/null; then exit 0; fi; sleep 1; done
+          cat /tmp/qa-vite.log
+          exit 1
+      - name: Compare live problem to local candidate
+        run: |
+          node --input-type=module <<'SCRIPT'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch();
+          let fail=0;
+          for(const [w,h] of [[390,844],[1024,768],[1440,900]]) {
+            for(const [label,base] of [['live','https://johnwolfvision.com/'],['candidate','http://127.0.0.1:4173/']]) {
+              const p=await b.newPage({viewport:{width:w,height:h}, hasTouch:w<1300,isMobile:w<1300});
+              try {
+                await p.goto(base,{waitUntil:'domcontentloaded',timeout:14000});
+                await p.locator('nav a[href="#work"]').click({timeout:5000});
+                await p.waitForTimeout(5900);
+                const before=await p.evaluate(()=>({y:scrollY,top:document.querySelector('#top').getBoundingClientRect().top+scrollY,home:document.querySelector('#home').getBoundingClientRect().top+scrollY}));
+                const link=p.getByRole('navigation').getByRole('link',{name:'Home',exact:true});
+                const href=await link.getAttribute('href',{timeout:4000});
+                await link.click({timeout:4000});
+                await p.waitForFunction(()=>scrollY<10,{},{timeout:7500}).catch(()=>{});
+                const after=await p.evaluate(()=>({y:scrollY,hash:location.hash}));
+                const ok=before.y>h*2&&after.y<10;
+                console.log(JSON.stringify({label,w,h,check:'Home navigation',href,before,after,ok}));
+                if(label==='candidate'&&!ok)fail++;
+                if(label==='live'&&w===1024){
+                  await p.goto(base+'?case-study=inkzilla',{waitUntil:'domcontentloaded',timeout:12000});
+                  const close=p.locator('.jw-case-exit:visible');
+                  await close.waitFor({timeout:9000});
+                  await p.waitForTimeout(2200);
+                  const r=await close.boundingBox();
+                  console.log(JSON.stringify({label,w,h,check:'Settled landscape InKzilla close',r,ok:r&&r.x>=0&&r.x+r.width<=w+1}));
+                }
+              }catch(e){console.log(JSON.stringify({label,w,h,error:String(e)}));if(label==='candidate')fail++;}
+              finally{await p.close();}
+            }
+          }
+          await b.close();
+          if(fail)process.exitCode=1;
+          SCRIPT
