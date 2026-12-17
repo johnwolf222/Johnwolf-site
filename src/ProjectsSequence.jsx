@@ -1219,7 +1219,7 @@ export default function ProjectsSequence() {
     const navigatePastGallery = event => {
       // Explicit About/Contact links must not be intercepted by the
       // auto-landing trigger while they travel through the pinned Home.
-      const a = event.target.closest?.('a[href="#about"], a[href="#contact"]');
+      const a = event.target.closest?.('a[href="#about"], a[href="#about-tools"], a[href="#contact"]');
       if (!a || event.defaultPrevented || event.button !== 0 ||
           event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return;
