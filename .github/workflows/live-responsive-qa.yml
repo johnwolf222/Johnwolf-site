@@ -15,7 +15,8 @@ jobs:
           npm install --no-save playwright@1.55.0
           npx playwright install --with-deps chromium
       - name: Check phone, tablet and desktop
-        run: node --input-type=module <<'SCRIPT'
+        run: |
+          node --input-type=module <<'SCRIPT'
           import { chromium } from 'playwright';
           const browser = await chromium.launch();
           let failures = 0;
