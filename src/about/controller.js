@@ -30,6 +30,16 @@ export class HeadController{
   this.hitSide=side<0?-1:side>0?1:0;
   this.sign=this.hitSide||((this.hitCount%2)?-1:1);
   this.blinkStart=this.time;this.interact();return true}
+ // Keep the existing 50 ms simulation limit without discarding the
+ // remaining elapsed time on slow frames. Render only the final pose.
+ advance(elapsed){
+  let remaining=Number.isFinite(elapsed)?clamp(elapsed,0,5):0;
+  while(remaining>.05){
+   this.update(.05);
+   remaining-=.05;
+  }
+  return this.update(remaining);
+ }
  update(dt){
   dt=clamp(dt,0,.05);this.time+=dt;const s=SETTINGS;
   const bored=this.time-this.lastActivity>s.boredAfter;

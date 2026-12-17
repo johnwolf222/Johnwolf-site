@@ -365,5 +365,11 @@ export function installOpticalRipple(renderer, scene, camera, headRoot, headline
   }
   resize();
   return {resize, trigger, render, dispose,
-    setEnabled(value){enabled=Boolean(value)}};
+    setEnabled(value){
+      if (enabled && !value) {
+        impact = -100;
+        for (const line of headlineLines) line.style.visibility = '';
+      }
+      enabled=Boolean(value);
+    }};
 }

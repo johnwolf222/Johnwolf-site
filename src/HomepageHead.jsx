@@ -121,6 +121,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     let loaded = false;
     let frameId = 0;
     let lastFrame = 0;
+    let firstImpactFrame = false;
     let geometry = null;
     const projectedMeshBoxes = [];
     let lastAboutEnvelope = null;
@@ -330,6 +331,9 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       const projected = contact.point.clone().project(camera);
       const side = projected.x < -0.07 ? -1 : projected.x > 0.07 ? 1 : 0;
       if (controller.hit(side)) {
+        // Do not count a long gap before the tap against its recoil.
+        lastFrame = performance.now();
+        firstImpactFrame = true;
         rippleSurfaces.get(contact.object)?.trigger(contact.point, controller.time, 1);
         fireImpact(headScreenCenter());
       }
@@ -375,8 +379,12 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     const animate = now => {
       frameId = 0;
       if (!live || !loaded || document.hidden) return;
-      const dt = lastFrame ? Math.min(0.05, (now - lastFrame) / 1000) : 0;
-      lastFrame = now;
+      // Preserve a visible recoil even when the next frame arrives late.
+      // Any excess time is consumed by advance() on the following frame.
+      const clock = firstImpactFrame && lastFrame ? Math.min(now, lastFrame + 50) : now;
+      firstImpactFrame = false;
+      const dt = lastFrame ? Math.max(0, Math.min(5, (clock - lastFrame) / 1000)) : 0;
+      lastFrame = clock;
       // The SAME body-level head persists from Home through the gallery.
       // Do not use IntersectionObserver to pause it: during GSAP pinning,
       // its fixed portal may be reported as outside the section despite
@@ -387,7 +395,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       if (!headOnscreen || readerOpen) return;
       // Resolve the latest pointer against the moving head once per frame.
       if (pendingPoint) { applyPoint(pendingPoint); pendingPoint = null; }
-      const motion = controller.update(dt);
+      const motion = controller.advance(dt);
       if (reducedRef.current) {
         pivot.position.set(0, -0.115, 0);
         pivot.rotation.set(0, 0, 0);
@@ -441,6 +449,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
         opticalRipple.setEnabled(true);
         opticalRipple.render(controller.time);
       } else {
+        opticalRipple?.setEnabled(false);
         renderer.render(scene, camera);
       }
       // Measure again once the first animation frame has applied its
@@ -459,6 +468,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     triggerRef.current = () => {
       if (!live || !loaded) return;
       if (controller.hit(0)) {
+        lastFrame = performance.now();
+        firstImpactFrame = true;
         fireImpact(headScreenCenter());
         start();
       }

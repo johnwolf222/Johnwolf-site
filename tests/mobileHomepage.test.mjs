@@ -808,3 +808,21 @@ test('ray tiles cover projected paper, rim and filter margins through a full cyc
     assert.equal(coverage.write(indices).tiles,total);
   }
 });
+
+test('head timing catches up after dropped frames without lengthening the impact',async()=>{
+ const {HeadController}=await import('../src/about/controller.js');
+ const slow=new HeadController(()=>.5), normal=new HeadController(()=>.5);
+ for(const head of [slow,normal]){head.movePointer(.25,-.5);head.hit(1);}
+ const impact=slow.advance(.05);
+ assert.equal(impact.state,'impact');
+ const actual=slow.advance(1.55);
+ let expected;
+ for(let i=0;i<32;i++)expected=normal.update(.05);
+ assert.equal(actual.state,'tracking');
+ for(const field of ['yaw','pitch','roll','horizontal','vertical','scale'])
+   assert.ok(Math.abs(actual[field]-expected[field])<1e-8,field);
+ assert.ok(Math.abs(slow.time-1.6)<1e-8);
+ assert.ok(slow.hit(-1));
+ slow.advance(Infinity);
+ assert.ok(Number.isFinite(slow.time));
+});
