@@ -1,7 +1,7 @@
 name: Test inactive direct inquiry candidate
 on:
   push:
-    branches: [qa/direct-inquiry-candidate-dec17]
+    branches: [qa/direct-inquiry-validation-dec17]
 permissions:
   contents: read
 jobs:
@@ -25,6 +25,7 @@ jobs:
           cp proposal/api/project-inquiry.js baseline/api/project-inquiry.js
           cp proposal/server/project-inquiry.js baseline/server/project-inquiry.js
           cp proposal/tests/direct-inquiry.test.mjs baseline/tests/direct-inquiry.test.mjs
+          cp proposal/tests/spiralGalleryMotion.test.mjs baseline/tests/spiralGalleryMotion.test.mjs
           cd baseline
           git diff --check
           node --test tests/direct-inquiry.test.mjs
