@@ -1,0 +1,56 @@
+name: Test isolated Home anchor correction
+on:
+  push:
+    branches: [qa/tools-current-geometry-dec17]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare and build a local-only candidate
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+          npm run preview -- --port 4173 --strictPort > /tmp/qa-vite.log 2>&1 &
+          for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:4173 >/dev/null; then exit 0; fi; sleep 1; done
+          cat /tmp/qa-vite.log
+          exit 1
+      - name: Check Tools after full desktop and mobile transition
+        run: |
+          node --input-type=module <<'SCRIPT'
+          import {chromium} from 'playwright';
+          const b=await chromium.launch();
+          let fails=0;
+          for(const [w,h] of [[1348,936],[320,700],[390,844]]){
+            for(const live of (w===1348?[false,true]:[false])){
+              const p=await b.newPage({viewport:{width:w,height:h},hasTouch:w<600,isMobile:w<600});
+              try{
+                await p.goto(live?'https://johnwolfvision.com/':'http://127.0.0.1:4173/',{waitUntil:'domcontentloaded'});
+                const n=p.getByRole('navigation',{name:'Main navigation'});
+                const click=async l=>w<600?l.tap({timeout:12000}):l.click({timeout:12000});
+                for(const prev of [false,true]){
+                  if(prev){
+                    await click(n.getByRole('link',{name:'Contact',exact:true}));
+                    await p.waitForTimeout(3000);
+                  }
+                  await click(n.getByRole('link',{name:'Tools',exact:true}));
+                  await p.waitForTimeout(4500);
+                  const r=await p.evaluate(()=>{const e=document.getElementById('about-tools');const r=e.getBoundingClientRect();const head=document.getElementById('jw-about-tools-heading').getBoundingClientRect();return {hash:location.hash,top:r.top,bottom:r.bottom,heading:head.top,h:innerHeight};});
+                  const ok=r.hash==='#about-tools'&&r.heading>=0&&r.heading<r.h*.75&&r.bottom>r.h*.3;
+                  console.log(JSON.stringify({live,w,h,prev,r,ok}));
+                  if(!live&&!ok)fails++;
+                }
+              }catch(e){console.log(String(e));if(!live)fails++;}
+              await p.close();
+            }
+          }
+          await b.close();
+          if(fails)process.exitCode=1;
+          SCRIPT
