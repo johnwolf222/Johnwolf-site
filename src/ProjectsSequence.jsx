@@ -595,18 +595,20 @@ export default function ProjectsSequence() {
     const cancelScrollTween = () => {
       scrollTween?.kill();
       scrollTween = null;
+      delete document.documentElement.dataset.jwReturningHome;
       restoreScrollBehavior();
     };
-    const animatePageTo = (target, duration, onDone, scrollEase = 'power3.inOut') => {
+    const animatePageTo = (target, duration, onDone, scrollEase = 'power3.inOut', returningHome = false) => {
       cancelScrollTween();
       const root = document.documentElement;
       previousScrollBehavior = root.style.scrollBehavior;
+      if (returningHome) root.dataset.jwReturningHome = 'true';
       // The global stylesheet sets scroll-behavior:smooth. Override it
       // temporarily so each GSAP frame is an exact, reversible scroll seek.
       root.style.scrollBehavior = 'auto';
       if (reduced.matches) {
         window.scrollTo(0, target);
-        restoreScrollBehavior();
+        cancelScrollTween();
         onDone();
         return;
       }
@@ -617,7 +619,7 @@ export default function ProjectsSequence() {
         onComplete: () => {
           window.scrollTo(0, target);
           scrollTween = null;
-          restoreScrollBehavior();
+          cancelScrollTween();
           onDone();
         },
       });
@@ -1219,7 +1221,7 @@ export default function ProjectsSequence() {
     const navigatePastGallery = event => {
       // Explicit About/Contact links must not be intercepted by the
       // auto-landing trigger while they travel through the pinned Home.
-      const a = event.target.closest?.('a[href="#about"], a[href="#about-tools"], a[href="#contact"]');
+      const a = event.target.closest?.('a[href="#top"], a[href="#about"], a[href="#about-tools"], a[href="#contact"]');
       if (!a || event.defaultPrevented || event.button !== 0 ||
           event.metaKey || event.ctrlKey || event.shiftKey || event.altKey)
         return;
@@ -1227,11 +1229,30 @@ export default function ProjectsSequence() {
       const destination = document.querySelector(hash);
       if (!destination) return;
       event.preventDefault();
+      if (hash === '#top') {
+        if (window.location.hash !== hash) window.history.pushState(null, '', hash);
+        queuedGalleryDeparture = null;
+        touchOrigin = null;
+        if (rotationPending) rotationInterrupted = true;
+        window.dispatchEvent(new Event('jw-home-navigation'));
+        snapState = 'leaving';
+        const distance = window.scrollY / Math.max(1, height);
+        const duration = distance < .01 ? 0 : homeGalleryTransitionDuration(distance, true);
+        animatePageTo(0, duration, () => { snapState = 'idle'; }, 'sine.inOut', true);
+        return;
+      }
       window.history.replaceState(null, '', hash);
+      const tools = hash === '#about-tools';
+      if (tools) window.dispatchEvent(new Event('jw-home-navigation'));
       snapState = 'leaving';
       animatePageTo(docTop(destination), 1.2, () => {
+        if (tools) {
+          // ScrollTrigger can change the pinned spacer during the traverse.
+          // Resolve the section's real position once the new layout is in use.
+          window.scrollTo({ top: docTop(destination), behavior: 'instant' });
+        }
         snapState = 'idle';
-      });
+      }, 'power3.inOut', tools);
     };
     for (const event of ['pointerdown','touchstart','wheel','keydown'])
       window.addEventListener(event, interruptRotation, {passive:true,capture:true});
