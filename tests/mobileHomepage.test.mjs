@@ -738,3 +738,19 @@ test('mobile About chapters use a compact reserve without crowding the floating 
  assert.match(aboutCSS,/\.jw-about-story-messages \{\s*position: relative;/,
   'mobile story still follows native document flow');
 });
+
+test('navigation keeps its authored duration across slow frames and cancels stale landings',async()=>{
+  const {navigationClock}=await import('../src/navigationClock.mjs');
+  let t=0, next, landed=0;
+  const positions=[];
+  const options={from:0,target:100,seconds:4.2,now:()=>t,request:fn=>{next=fn;return 1;},
+    cancel:()=>{},ease:x=>x*x,seek:y=>positions.push(y),done:()=>landed++};
+  navigationClock(options);
+  for(t of [1050,2100,3150,4250]) next();
+  assert.deepEqual(positions,[6.25,25,56.25,100]);
+  assert.equal(landed,1);
+  const reverse=navigationClock({...options,from:100,target:0});
+  t+=2100;next();assert.equal(positions.at(-1),75);
+  reverse.kill();t+=3000;next();
+  assert.equal(landed,1);assert.equal(positions.length,5);
+});

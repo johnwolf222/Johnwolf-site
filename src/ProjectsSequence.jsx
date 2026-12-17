@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
+import { navigationClock } from './navigationClock.mjs';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ProjectsSequence.css';
 import LivePaperRenderer from './LivePaperRenderer.jsx';
@@ -443,6 +444,10 @@ export default function ProjectsSequence() {
 
       // Fade all Home lettering IN PLACE. Do not move any text off the page,
       // and do not modify the approved per-letter rolling GSAP timeline.
+      if ((home.dataset.titleHidden === 'true') !== (textFade === 0)) {
+        home.dataset.titleHidden = String(textFade === 0);
+        home.dispatchEvent(new Event('jw-title-visibility'));
+      }
       if (title) title.style.opacity = String(textFade);
       if (ink) ink.style.opacity = String(textFade);
       if (subtitle) subtitle.style.opacity = String(subFade);
@@ -622,12 +627,10 @@ export default function ProjectsSequence() {
         onDone();
         return;
       }
-      const cursor = { y: window.scrollY };
-      scrollTween = gsap.to(cursor, {
-        y: target, duration, ease: scrollEase,
-        onUpdate: () => window.scrollTo(0, cursor.y),
-        onComplete: () => {
-          window.scrollTo(0, target);
+      scrollTween = navigationClock({
+        from: window.scrollY, target, seconds: duration, ease: gsap.parseEase(scrollEase),
+        seek: y => window.scrollTo(0, y),
+        done: () => {
           scrollTween = null;
           cancelScrollTween();
           onDone();
@@ -1415,6 +1418,7 @@ export default function ProjectsSequence() {
       for (const el of [title, ink, subtitle, indicators, bottom]) {
         if (el) el.style.opacity = '';
       }
+      delete home.dataset.titleHidden;
       home.style.removeProperty('--jw-home-blow');
       if (aboutSection) {
         delete aboutSection.dataset.headingVisible;

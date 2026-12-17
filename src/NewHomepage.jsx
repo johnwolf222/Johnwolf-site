@@ -127,7 +127,7 @@ export default function NewHomepage() {
     const home = homeRef.current;
     let visible = true, timer;
     const sync = () => {
-      const active = visible && !document.hidden && !document.querySelector('.jw-case-reader,dialog[open]');
+      const active = visible && home.dataset.titleHidden !== 'true' && !document.hidden && !document.querySelector('.jw-case-reader,dialog[open]');
       if (active && timer == null) timer = window.setInterval(() => navigateRef.current?.(1, 'step', false), 4000);
       if (!active) { window.clearInterval(timer); timer = undefined; }
     };
@@ -136,11 +136,13 @@ export default function NewHomepage() {
       sync();
     }, {threshold: [0, .001]});
     observer?.observe(home);
+    home.addEventListener('jw-title-visibility', sync);
     document.addEventListener('visibilitychange', sync);
     window.addEventListener('jw-reader-change', sync);
     sync();
     return () => {
       observer?.disconnect();
+      home.removeEventListener('jw-title-visibility', sync);
       document.removeEventListener('visibilitychange', sync);
       window.removeEventListener('jw-reader-change', sync);
       window.clearInterval(timer);
