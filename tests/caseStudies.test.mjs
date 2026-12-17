@@ -330,8 +330,8 @@ test('individual case studies restore native iPhone touch momentum without disab
 test('rapid flicks remain inside the populated repeated case-study cycles',async()=>{
  const {wrapCaseStudyScrollTop}=await import('../src/caseStudyScrollLoop.mjs');
  const height=5800;
- const low=height*.5;
- const high=height*1.5;
+ const low=height;
+ const high=height*2;
  // Trackpad and iPhone flings can skip several screenfuls in one event.
  const samples=[0,1,low-1,low,height,height*1.49,high,high+1,
   height*2.1,height*2.95,height*4,height*12.7,-height*2.4];
