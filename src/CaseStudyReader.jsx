@@ -77,7 +77,7 @@ function StoryMedia({section,cycle}){
 }
 function OneCycle({study,cycle}){
  const story=caseStudyStory(study);
- return <div className="jw-case-cycle">
+ return <div className="jw-case-cycle" {...(cycle===1 ? {} : {'aria-hidden':true,inert:''})}>
   <div className="jw-case-narrative">
    <span className="jw-case-section-label">{study.eyebrow} · THE IDEA & THE EXECUTION</span>
    <h2 className="jw-case-study-heading">{study.name}</h2>
@@ -136,7 +136,7 @@ export default function CaseStudyReader({selectedProject,onSelect,onClose}){
   const onKey=event=>{
    if(event.key==='Escape'){event.preventDefault();onClose();}
    if(event.key==='Tab'){
-    const items=[...document.querySelectorAll('.jw-case-reader button:not([disabled]),.jw-case-reader input:not([disabled]),.jw-case-reader a[href]')];
+    const items=[...document.querySelectorAll('.jw-case-reader button:not([disabled]),.jw-case-reader input:not([disabled]),.jw-case-reader a[href],.jw-case-reader [tabindex="0"],.jw-case-reader video[controls]')].filter(node=>!node.closest('[inert]')&&node.getClientRects().length);
     if(!items.length)return;
     const first=items[0],last=items[items.length-1];
     if(event.shiftKey&&document.activeElement===first){event.preventDefault();last.focus();}

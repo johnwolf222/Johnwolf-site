@@ -153,8 +153,8 @@ function Contact(){
    const body=encodeURIComponent(`Name: ${inquiry.name}\r\nEmail: ${inquiry.email}\r\n\r\n${inquiry.message}${fileInstructions}`);
    window.location.href=`mailto:${email}?subject=${subject}&body=${body}`;
    setStatus(projectFiles.length
-    ? 'Attach your selected files in your email app before sending. They have not been uploaded.'
-    : 'Finish sending your inquiry in your email app.');
+    ? 'Not sent yet. Attach your selected files in the email draft, then send it.'
+    : 'Not sent yet. Send the draft from your email app.');
    return;
   }
   setSending(true);setStatus('');
@@ -251,8 +251,8 @@ function Contact(){
    </div>
    </div>
    <div className="contact-form__action">
-   <button className="contact-submit" type="submit" disabled={sending||!canContact}>{sending?'Sending…':'Submit Project'}</button>
-   <p className="contact-status" role="status">{canContact ? (status || (!endpoint ? 'Opens your email app to complete sending.' : '')) : 'Project inquiries will open once a contact address is available.'}</p>
+   <button className="contact-submit" type="submit" disabled={sending||!canContact} aria-describedby="contact-submit-status">{sending?'Sending…':endpoint?'Submit Project':'Open email draft'}</button>
+   <p className="contact-status" id="contact-submit-status" role="status">{canContact ? (status || (!endpoint ? 'This site won’t send your inquiry or files. Attach any files in your email draft, then send it.' : '')) : 'Project inquiries will open once a contact address is available.'}</p>
    </div>
   </form>
   </dialog>
