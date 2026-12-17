@@ -266,9 +266,9 @@ function App(){
   <VisualContinuity/>
   <PurpleCursor/>
   {createPortal(<header className="header">
-   <a href="#home" className="wordmark">JOHN<span>WOLF</span><b>.</b></a>
+   <a href="#top" className="wordmark">JOHN<span>WOLF</span><b>.</b></a>
    <nav aria-label="Main navigation">
-    <a href="#home">Home</a>
+    <a href="#top">Home</a>
     <a href="#work">Selected Work</a>
     <a href="#about">About</a>
     <a href="#contact">Contact</a>
@@ -280,7 +280,7 @@ function App(){
    <AboutExperience/>
    <Contact/>
   </main>
-  <footer><span>JOHN WOLF © {new Date().getFullYear()}</span><a href="#home">Back to top ↑</a></footer>
+  <footer><span>JOHN WOLF © {new Date().getFullYear()}</span><a href="#top">Back to top ↑</a></footer>
  </div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
