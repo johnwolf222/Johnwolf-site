@@ -479,6 +479,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
 
     let scheduled = 0;
     let pendingProgress = 0;
+    let head, surface;
     function draw(progress) {
       pendingProgress = progress;
       if (!ready || disposed || scheduled) return;
@@ -492,8 +493,8 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
     }
     function renderNow(progress) {
       if (!ready || disposed) return;
-      const head = document.querySelector('.jw-continuous-head');
-      const surface = document.querySelector('.jw-new-home__head-canvas');
+      if (!head?.isConnected) head = document.querySelector('.jw-continuous-head');
+      if (!surface?.isConnected) surface = document.querySelector('.jw-new-home__head-canvas');
       if (surface) {
         const rect = surface.getBoundingClientRect();
         const orbitX = Number.parseFloat(
@@ -644,6 +645,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       ready = false;
       canvas.classList.remove('is-ready');
       document.body.classList.remove('jw-live-paper-ready');
+      window.dispatchEvent(new Event('jw-paper-fallback'));
     };
     canvas.addEventListener('webglcontextlost', contextLost);
     resize();
@@ -685,7 +687,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         ready = true;
         // The caller already owns the same card positions and clock; draw
         // those poses on the GPU before hiding the flat fallback.
-        draw(0);
+        draw(pendingProgress);
       }
     });
 

@@ -515,3 +515,26 @@ test('gallery and reader share URL selection, browser history listeners and clos
  assert.match(reader,/const active=caseStudyId\(selectedProject,entries\)/);
  assert.match(reader,/onSelect\(lookup\[id\]/);
 });
+
+test('Home can skip pre-orbit trajectories without changing any consumed motion values',async()=>{
+ const {BEFORE_ORBIT,spiralGalleryPose}=await import('../src/SpiralGalleryMotion.js');
+ for(const [w,h] of [[390,844],[820,1180],[1440,900]]){
+  for(let i=0;i<21;i++)for(const phase of [0,.012,.085,.272,.284999]){
+   const pose=spiralGalleryPose(phase,i,i<7?i:-1,w,h,{opacity:1});
+   assert.ok(phase<pose.start);
+   assert.equal(pose.start,BEFORE_ORBIT.start);
+   assert.equal(pose.settle,BEFORE_ORBIT.settle);
+  }
+ }
+});
+test('all published reader artworks reserve intrinsic space before decoding',async()=>{
+ const {artworkSize}=await import('../src/caseArtwork.js');
+ for(const study of data.studies){
+  const paths=study.sections.flatMap(s=>s.type==='image'?[s.src]:s.type==='compare'?[s.before,s.after]:s.srcs||[]);
+  if(study.cover&&!study.coverInGrid)paths.push(study.cover);
+  for(const src of paths){
+   const size=artworkSize(src);
+   assert.ok(size?.width>0 && size?.height>0,src);
+  }
+ }
+});

@@ -15,7 +15,7 @@ import {
   aboutIntroPose, aboutHeadOpacity, aboutHeadingReveal,
   aboutToolsHeadBlend, aboutToolsHeadOffset,
 } from './AboutHandoffMotion.js';
-import { spiralGalleryPose, galleryHeadPlacement, galleryRowOffset, GALLERY_FOCAL, TRAIN_START, TRAIN_END } from './SpiralGalleryMotion.js';
+import { BEFORE_ORBIT, spiralGalleryPose, galleryHeadPlacement, galleryRowOffset, GALLERY_FOCAL, TRAIN_START, TRAIN_END } from './SpiralGalleryMotion.js';
 import {
   wrapGalleryFocus, wrappedGalleryDistance, nearestGalleryIndex,
   stepGalleryFocus, dragGalleryFocus, gallerySeamOpacity,
@@ -42,6 +42,10 @@ const CARD_COUNT = 21;
 const CARD_IDS = Array.from({ length: CARD_COUNT }, (_, i) => i + 1);
 // Left-to-right placement in the gallery as viewed from its first focus.
 const ENTRY_ORDER = [4, 5, 6, 0, 1, 2, 3];
+const cardSlots = CARD_IDS.map(id => {
+  const spotlight = PROJECTS.findIndex(project => project.image === id);
+  return {spotlight, rank: ENTRY_ORDER.indexOf(spotlight)};
+});
 const fileFor = id => id === 9 ? '/brands/riches-approved-vertical.png' : '/new-homepage/approved-cards/' +
   String(id).padStart(2, '0') + (id > 13 ? '.avif' : '.webp');
 const clamp = (n, a = 0, b = 1) => Math.max(a, Math.min(b, n));
@@ -222,8 +226,7 @@ export default function ProjectsSequence() {
       window.scrollY >= sectionTop - height * .25 &&
       window.scrollY < sectionTop + sectionHeight - height * .18;
 
-    function targetForCard(id, galleryFocus) {
-      const spotlightIndex = PROJECTS.findIndex(project => project.image === id);
+    function targetForCard(spotlightIndex, galleryFocus) {
       if (spotlightIndex < 0) {
         return { x: -width * .6, y: height * .85, z: -550, scale: .16,
           ry: -65, opacity: 0 };
@@ -261,10 +264,7 @@ export default function ProjectsSequence() {
     }
 
     function positionCard(card, index, phase, galleryFocus, handoff, orbitOffset) {
-      const id = index + 1;
-      const target = targetForCard(id, galleryFocus);
-      const spotlight = PROJECTS.findIndex(project => project.image === id);
-      const rank = spotlight < 0 ? -1 : ENTRY_ORDER.indexOf(spotlight);
+      const {spotlight, rank} = cardSlots[index];
 
       // PHASE 1 · Reverse the ACTUAL moving Home cards into their shared
       // origin. A captured clock means no flicker or discontinuity at handoff.
@@ -274,8 +274,11 @@ export default function ProjectsSequence() {
 
       // Each sheet follows a single seekable 3D trajectory. No pause at
       // the former spiral/sweep boundary and no extra landing tween.
-      const motion = spiralGalleryPose(phase, index, rank,
-        width, height, target);
+      // Until the orbit begins, only start and settle are read. Avoid
+      // computing 21 paths and gallery targets on every idle Home frame.
+      const motion = phase < BEFORE_ORBIT.start ? BEFORE_ORBIT :
+        spiralGalleryPose(phase, index, rank,
+          width, height, targetForCard(spotlight, galleryFocus));
       const started = phase >= motion.start;
       // The existing seven gallery sheets travel RIGHT together during
       // Projects → About; the remaining Home papers stay offscreen left.
@@ -1357,6 +1360,7 @@ export default function ProjectsSequence() {
     ScrollTrigger.refresh();
     measure();
     syncFromScroll();
+    window.addEventListener('jw-paper-fallback', render);
     window.addEventListener('jw-reader-change', wake);
     document.addEventListener('visibilitychange', wake);
     window.addEventListener('resize', wake);
@@ -1373,6 +1377,7 @@ export default function ProjectsSequence() {
       hoverGalleryCard(-1);
       galleryControlsRef.current = null;
       cancelAnimationFrame(syncFrame);
+      window.removeEventListener('jw-paper-fallback', render);
       window.removeEventListener('jw-reader-change', wake);
       document.removeEventListener('visibilitychange', wake);
       window.removeEventListener('resize', wake);

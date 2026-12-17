@@ -190,6 +190,8 @@ export function galleryHeadPlacement(phase, height, width = Infinity) {
   };
 }
 
+export const BEFORE_ORBIT = Object.freeze({ start: .285, settle: 0 });
+
 export function spiralGalleryPose(phase, index, rank, width, height, target) {
   const slot = orbitSlot(index, rank);
   const featured = rank >= 0;
@@ -279,7 +281,7 @@ export function spiralGalleryPose(phase, index, rank, width, height, target) {
     (Math.sin(path.angle) > .10 && phase > .40);
   return {
     x, y: y - cameraLift, z, scale, rx, ry, rz,
-    opacity, front, settle, start: .285, end: TRAIN_END,
+    opacity, front, settle, start: BEFORE_ORBIT.start, end: TRAIN_END,
     u: clamp((phase - .285) / (TRAIN_END - .285)), stage,
   };
 }
