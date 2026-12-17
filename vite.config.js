@@ -47,8 +47,28 @@ function vendorChunk(id) {
   if (id.includes('/gsap/')) return 'motion';
   if (/\/(react|react-dom|scheduler)\//.test(id)) return 'react-runtime';
 }
+function verifyReaderSplit() {
+  return {
+    name:'verify-reader-split',
+    apply:'build',
+    generateBundle(_, bundle) {
+      const entry = Object.values(bundle).find(item => item.type==='chunk' && item.isEntry && item.name==='main');
+      if (!entry) this.error('Missing homepage entry');
+      const visited = new Set();
+      function visit(chunk) {
+        if (!chunk || visited.has(chunk.fileName)) return;
+        visited.add(chunk.fileName);
+        if (chunk.moduleIds.some(id => /\/(CaseStudyReader\.jsx|approved-case-studies\.json)$/.test(id)))
+          throw new Error('Full case studies entered the initial homepage bundle');
+        chunk.imports.forEach(name => visit(bundle[name]));
+      }
+      visit(entry);
+      this.info('Verified homepage static imports exclude the case reader and full catalog');
+    }
+  };
+}
 export default defineConfig({
   define:{__JW_STUDY_ROUTES__:JSON.stringify(routes)},
-  plugins:[{name:'approved-about-model',configResolved:()=>{ensureApprovedModel();verifyQualifiedModel();}}],
+  plugins:[verifyReaderSplit(),{name:'approved-about-model',configResolved:()=>{ensureApprovedModel();verifyQualifiedModel();}}],
   build:{rollupOptions:{output:{manualChunks:vendorChunk},input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
 });

@@ -1300,6 +1300,11 @@ export default function ProjectsSequence() {
       const destination = document.querySelector(hash);
       if (!destination) return;
       event.preventDefault();
+      // Native lazy loading handles scrolling. For long navigation jumps,
+      // start the destination artwork before the landing animation.
+      const selector = hash === '#about' ? '.jw-logo-slot img[loading="lazy"]'
+        : hash === '#about-tools' ? '.jw-about-tools__logo[loading="lazy"]' : null;
+      if (selector) destination.querySelectorAll(selector).forEach(image => { image.loading = 'eager'; });
       const wasFollowingLayout = ['#about-tools','#contact'].includes(window.location.hash);
       clearToolsIntent();
       if (hash === '#top') {

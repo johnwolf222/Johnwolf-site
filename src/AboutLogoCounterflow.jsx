@@ -98,7 +98,7 @@ export default function AboutLogoCounterflow() {
                 {logos.map(([id, name]) => (
                   <div className="jw-logo-slot" key={id}>
                     <img src={'/logos/' + id + '.webp'} alt={copy ? '' : name}
-                      draggable={false} decoding="async"/>
+                      loading="lazy" draggable={false} decoding="async"/>
                   </div>
                 ))}
               </div>

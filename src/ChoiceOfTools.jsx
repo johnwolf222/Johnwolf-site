@@ -168,7 +168,7 @@ export default function ChoiceOfTools() {
               setSelectedIndex(index);
             }}>
             <img className="jw-about-tools__logo" src={tool.src} alt=""
-              loading="eager" decoding="async" draggable={false}/>
+              loading="lazy" decoding="async" draggable={false}/>
           </button>;
         })}
       </div>
