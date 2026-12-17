@@ -1242,10 +1242,17 @@ export default function ProjectsSequence() {
         return;
       }
       window.history.replaceState(null, '', hash);
+      const tools = hash === '#about-tools';
+      if (tools) window.dispatchEvent(new Event('jw-home-navigation'));
       snapState = 'leaving';
       animatePageTo(docTop(destination), 1.2, () => {
+        if (tools) {
+          // ScrollTrigger can change the pinned spacer during the traverse.
+          // Resolve the section's real position once the new layout is in use.
+          window.scrollTo({ top: docTop(destination), behavior: 'instant' });
+        }
         snapState = 'idle';
-      });
+      }, 'power3.inOut', tools);
     };
     for (const event of ['pointerdown','touchstart','wheel','keydown'])
       window.addEventListener(event, interruptRotation, {passive:true,capture:true});
