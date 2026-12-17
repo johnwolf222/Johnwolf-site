@@ -1,0 +1,80 @@
+name: Test isolated Home anchor correction
+on:
+  push:
+    branches: [qa/tools-qualified-glb-delay-dec17]
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare and build a local-only candidate
+        run: |
+          npm ci
+          npm run build
+          npm install --no-save playwright@1.55.0
+          npx playwright install --with-deps chromium
+          npm run preview -- --port 4173 --strictPort > /tmp/qa-vite.log 2>&1 &
+          for i in $(seq 1 20); do if curl -fsS http://127.0.0.1:4173 >/dev/null; then exit 0; fi; sleep 1; done
+          cat /tmp/qa-vite.log
+          exit 1
+      - name: Verify delayed 3D landing and cancellation
+        run: |
+          node --input-type=module <<'SCRIPT'
+          import {chromium} from 'playwright';
+          import assert from 'node:assert/strict';
+          const b=await chromium.launch();
+          const base='http://127.0.0.1:4173/';
+          async function test(name,viewport,early,interrupt,expectThree){
+            const touch=viewport.width<600;
+            const p=await b.newPage({viewport,isMobile:touch,hasTouch:touch});
+            let release,intercepted=false;
+            const gate=new Promise(r=>release=r);
+            if(early)await p.route('**/about/head-qualified-64641f9d.glb',async r=>{intercepted=true;await gate;await r.continue();});
+            const nav=p.getByRole('navigation',{name:'Main navigation'});
+            const click=async name=>touch?nav.getByRole('link',{name,exact:true}).tap({timeout:12000}):nav.getByRole('link',{name,exact:true}).click({timeout:12000});
+            const geom=()=>p.evaluate(()=>{const a=document.querySelector('#about'),t=document.querySelector('#about-tools');return {hash:location.hash,y:scrollY,top:t.getBoundingClientRect().top,mode:a.dataset.storyHeightSource};});
+            const waitForTools=()=>p.waitForFunction(()=>{const h=document.querySelector('#jw-about-tools-heading').getBoundingClientRect().top;return h>=0&&h<innerHeight*.4;},undefined,{timeout:15000});
+            try{
+              await p.goto(base,{waitUntil:'domcontentloaded',timeout:18000});
+              await nav.waitFor({state:'visible'});
+              if(!early&&expectThree)await p.waitForFunction(()=>document.querySelector('#about')?.dataset.storyHeightSource==='three',undefined,{timeout:12000});
+              let init=await geom();
+              if(early&&expectThree)assert.notEqual(init.mode,'three');
+              await click('Tools');
+              await waitForTools();
+              const first=await geom();
+              if(early&&expectThree)assert.notEqual(first.mode,'three');
+              if(interrupt==='home'){
+                await click('Home');
+                await p.waitForFunction(()=>scrollY<2,undefined,{timeout:15000});
+              }
+              if(interrupt==='wheel'){
+                await p.mouse.move(viewport.width*.7,viewport.height*.6);
+                await p.mouse.wheel(0,1100);
+                await p.waitForFunction(()=>!document.documentElement.dataset.jwToolsNavigation,undefined,{timeout:7000});
+              }
+              if(early){assert.ok(intercepted);release();}
+              if(early&&expectThree)await p.waitForFunction(()=>document.querySelector('#about')?.dataset.storyHeightSource==='three',undefined,{timeout:12000});
+              if(!interrupt)await waitForTools();
+              await p.waitForTimeout(1250);
+              const last=await geom();
+              if(interrupt==='home')assert.ok(last.hash==='#top'&&last.y<2,JSON.stringify(last));
+              else if(interrupt==='wheel')assert.ok(Math.abs(last.top)>300,JSON.stringify(last));
+              else assert.ok(last.hash==='#about-tools'&&last.top>=-5&&last.top<viewport.height*.4,JSON.stringify(last));
+              if(early&&expectThree&&!interrupt)assert.ok(Math.abs(last.y-first.y)>300,JSON.stringify({first,last}));
+              console.log(JSON.stringify({name,init,first,last,ok:true}));
+            }finally{release();await p.close();}
+          }
+          try{
+            await test('early desktop', {width:1363,height:936},true,null,true);
+            await test('late desktop', {width:1363,height:936},false,null,true);
+            await test('Home cancels intent', {width:1363,height:936},true,'home',true);
+            await test('wheel cancels intent', {width:1363,height:936},true,'wheel',true);
+            await test('early touch fallback', {width:390,height:844},true,null,false);
+          }finally{await b.close();}
+          SCRIPT
