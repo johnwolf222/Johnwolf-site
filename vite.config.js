@@ -36,7 +36,19 @@ const qualified=join(root,'public/about/head-qualified-64641f9d.glb');
 function verifyQualifiedModel(){
   if(!existsSync(qualified)||createHash('sha256').update(readFileSync(qualified)).digest('hex')!=='64641f9d906c3b91daaa987d5353aba7f3a20e5fb55aac65dbfcffdec97c5d06')throw new Error('Lossless model integrity failure');
 }
+// Keep route matching synchronous, including direct links. The complete
+// narratives and media descriptors belong to the on-demand reader only.
+const catalog = JSON.parse(readFileSync(join(root,'src/content/approved-case-studies.json'),'utf8'));
+const routes = catalog.studies.map(({id,name}) => ({id,name}));
+function vendorChunk(id) {
+  if (!id.includes('/node_modules/')) return;
+  if (id.endsWith('/three/build/three.core.js')) return 'three-core';
+  if (id.endsWith('/three/build/three.module.js')) return 'three-webgl';
+  if (id.includes('/gsap/')) return 'motion';
+  if (/\/(react|react-dom|scheduler)\//.test(id)) return 'react-runtime';
+}
 export default defineConfig({
+  define:{__JW_STUDY_ROUTES__:JSON.stringify(routes)},
   plugins:[{name:'approved-about-model',configResolved:()=>{ensureApprovedModel();verifyQualifiedModel();}}],
-  build:{rollupOptions:{input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
+  build:{rollupOptions:{output:{manualChunks:vendorChunk},input:{main:resolve(root,'index.html'),about:resolve(root,'about.html')}}}
 });

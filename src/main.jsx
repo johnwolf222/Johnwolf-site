@@ -285,3 +285,8 @@ function App(){
  </div>;
 }
 createRoot(document.getElementById('root')).render(<App/>);
+
+// Explicit local diagnostic only. No telemetry, storage or normal-page loop.
+if (new URLSearchParams(location.search).get('frame-check') === '1') {
+ import('./frameCheck.js').then(({measure}) => measure());
+}

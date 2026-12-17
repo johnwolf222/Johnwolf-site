@@ -4,8 +4,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ProjectsSequence.css';
 import LivePaperRenderer from './LivePaperRenderer.jsx';
-import CaseStudyReader from './CaseStudyReader.jsx';
-import caseContent from './content/approved-case-studies.json';
+import CaseStudyReader, {warmReader} from './ReaderGate.jsx';
 import {caseStudyId, readCaseRoute, caseRouteUrl} from './caseStudyRoutes.mjs';
 import { createHomePaperMotion } from './HomePaperMotion.js';
 import { needsPaperFrame } from './about/paper-frame-visibility.js';
@@ -26,6 +25,7 @@ import {
   homeGalleryTransitionDuration, HOME_AUTO_LAND_PHASE,
 } from './GalleryLoopMotion.js';
 
+const caseContent = { studies: __JW_STUDY_ROUTES__ };
 gsap.registerPlugin(ScrollTrigger);
 
 // Seven approved featured projects, in their established sequence.
@@ -528,6 +528,7 @@ export default function ProjectsSequence() {
         setActiveIndex(nextActive);
       }
       if (isShown !== showing) {
+        if (isShown && !openedRef.current) warmReader();
         showing = isShown;
         setVisible(isShown);
       }
@@ -656,6 +657,7 @@ export default function ProjectsSequence() {
       if (snapState === 'landing') return;
       if (snapState === 'settled' && restingInGallery()) return;
       snapState = 'landing';
+      warmReader();
       verticalGestureRef.current = initialGalleryVerticalState();
       const viewports = Math.abs(galleryAnchor() - window.scrollY) /
         Math.max(1, height);
