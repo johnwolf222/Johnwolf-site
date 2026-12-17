@@ -163,7 +163,12 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     };
     let headTouch = null;
     let activeTouchId = null;
+    let pendingPoint = null;
     const followScreenPoint = (clientX, clientY) => {
+      if (!live || !loaded) return;
+      pendingPoint = {clientX,clientY};
+    };
+    const applyPoint = ({clientX,clientY}) => {
       if (!live || !loaded) return;
       // Follow every finger position on the page, regardless of whether
       // the touch began on Home, a project, a story word, or a button.
@@ -196,9 +201,11 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       if (Array.from(event.touches).some(
           touch => touch.identifier === activeTouchId)) return;
       activeTouchId = null;
+      pendingPoint = null;
       controller.movePointer(0, 0);
     };
     const onBlur = () => {
+      pendingPoint = null;
       activeTouchId = null;
       controller.movePointer(0, 0);
     };
@@ -206,7 +213,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       // The old `visible` identifier was undeclared and could throw on any
       // pointer hit. Read the real shared head layer instead.
       const layer = host.closest('.jw-continuous-head');
-      if (!live || !loaded || layer?.style.visibility === 'hidden' ||
+      if (!live || !loaded || readerOpen || layer?.style.visibility === 'hidden' ||
           Number(layer?.style.opacity || 1) <= .005) return null;
       const bounds = surface.getBoundingClientRect();
       if (event.clientX < bounds.left || event.clientX > bounds.right ||
@@ -333,10 +340,10 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       if (event.target.closest?.(
         'button, a, input, textarea, select, .jw-about-message, .jw-about-tools'))
         return;
+      if (event.pointerType === 'touch' && (window.innerWidth > 800 || !aboutIsVisible())) return;
       const contact = getContact(event);
       if (!contact) return;
       if (event.pointerType === 'touch') {
-        if (window.innerWidth > 800 || !aboutIsVisible()) return;
         headTouch = {
           id: event.pointerId, x: event.clientX,
           y: event.clientY, contact,
@@ -355,7 +362,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
           isMobileHeadTap(initial.x, initial.y,
             event.clientX, event.clientY) && aboutIsVisible())
         reactToHeadContact(initial.contact);
-      if (activeTouchId === null) controller.movePointer(0, 0);
+      if (activeTouchId === null) { pendingPoint = null; controller.movePointer(0, 0); }
     };
 
     const layer = host.closest('.jw-continuous-head');
@@ -378,6 +385,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       const headOnscreen = headLayer?.style.visibility !== 'hidden' &&
         Number(headLayer?.style.opacity || 1) > .005;
       if (!headOnscreen || readerOpen) return;
+      // Resolve the latest pointer against the moving head once per frame.
+      if (pendingPoint) { applyPoint(pendingPoint); pendingPoint = null; }
       const motion = controller.update(dt);
       if (reducedRef.current) {
         pivot.position.set(0, -0.115, 0);

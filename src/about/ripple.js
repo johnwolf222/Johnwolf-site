@@ -34,17 +34,21 @@ export function installSurfaceRipple(mesh){
     // The base PBR material, texture, and matte fabric properties are preserved.
     float naturalGray = dot(gl_FragColor.rgb,vec3(0.2126,0.7152,0.0722));
     gl_FragColor.rgb = mix(vec3(naturalGray),gl_FragColor.rgb,clamp(uColorMix,0.0,1.0));
+    // At rest the reflection contribution is exactly zero.
+    if (uImpactStrength > 0.0 && uImpactAge < 0.95) {
     float radius = uImpactAge * 0.95;
     float delta = length(vImpactLocal - uImpactCenter) - radius;
     float ring = exp(-delta * delta / (0.060 * 0.060));
-    float secondary = exp(-pow((delta + 0.11) / 0.045, 2.0)) * 0.32;
+    float d2 = (delta + 0.11) / 0.045;
+    float secondary = exp(-d2*d2) * 0.32;
     float fade = 1.0 - smoothstep(0.06, 0.95, uImpactAge);
     float ripple = (ring + secondary) * fade * uImpactStrength;
     float shimmer = 0.84 + 0.16 * sin(delta * 92.0 - uImpactAge * 14.0);
     vec3 glint = vec3(0.465,0.251,0.820) * ripple * shimmer * 0.7;
-    gl_FragColor.rgb = 1.0 - (1.0 - gl_FragColor.rgb) * (1.0 - clamp(glint,0.0,0.55));`);
+    gl_FragColor.rgb = 1.0 - (1.0 - gl_FragColor.rgb) * (1.0 - clamp(glint,0.0,0.55));
+    }`);
   };
-  material.customProgramCacheKey=()=> 'natural-head-reflection-ripple-v5-solid-restored';
+  material.customProgramCacheKey=()=> 'natural-head-reflection-ripple-v6-idle';
   return material;
  });
  mesh.material=Array.isArray(original)?materials:materials[0];

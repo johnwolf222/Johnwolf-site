@@ -296,6 +296,9 @@ export function installOpticalRipple(renderer, scene, camera, headRoot, headline
     const oldHeadVisible = headRoot.visible;
     let rendered = false;
     try {
+      // The two offscreen passes below clear explicitly. Restore auto-clear
+      // for the main scene before drawing the overlay without clearing.
+      renderer.autoClear = false;
       // Render visible story text and scenery WITHOUT the head as refraction source.
       headRoot.visible = false;
       renderer.setRenderTarget(source);
@@ -318,6 +321,7 @@ export function installOpticalRipple(renderer, scene, camera, headRoot, headline
       headRoot.visible = oldHeadVisible;
       renderer.setRenderTarget(null);
       renderer.setClearColor(clearColor, originalAlpha);
+      renderer.autoClear = oldAutoClear;
       renderer.render(scene, camera);
       renderer.autoClear=false;
       if (!keepMobileHeadline) renderer.render(headlineScene,overlayCamera);

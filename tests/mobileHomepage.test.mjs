@@ -754,3 +754,57 @@ test('navigation keeps its authored duration across slow frames and cancels stal
   reverse.kill();t+=3000;next();
   assert.equal(landed,1);assert.equal(positions.length,5);
 });
+
+test('ray tiles cover projected paper, rim and filter margins through a full cycle',async()=>{
+  const {createRayCoverage,COLS,ROWS}=await import('../src/rayCoverage.mjs');
+  const {createHomePaperMotion}=await import('../src/HomePaperMotion.js');
+  const focal=1350, total=COLS*ROWS, indices=new Uint16Array(total*6);
+  for(const [w,h] of [[390,844],[844,390],[820,1180],[1363,936],[1920,1080]]) {
+    const motion=createHomePaperMotion(w,h), coverage=createRayCoverage();
+    const short=Math.min(w,h), opening=Math.min(390,short*.55);
+    const rimDepth=focal/.55+short*.33/.55*(.11/.312);
+    const occupied=new Uint8Array(total);
+    let work=0;
+    for(let frame=0;frame<120;frame++){
+      coverage.begin(w,h,1);
+      const probes=[];
+      for(let i=0;i<21;i++){
+        const p=motion.pose(i,motion.age(i,frame/10));
+        if(p.opacity<.006) continue;
+        const size=(w>800?390:Math.min(w*.55,285))*p.scale;
+        const depth=focal-p.z;
+        const factor=Math.max(.05,Math.min(1.5,size/opening*rimDepth/depth));
+        coverage.include(p,size,1,1,opening,factor,focal);
+        // Test corners, rim offsets, and both ends of the longest possible
+        // chromatic ray independently of the batching implementation.
+        for(const sign of [-1,1]) for(const side of [-1,1]) {
+          const reach=short*(.058+.33*.11/.312*.46)/2+1;
+          for(const [radius,z] of [[size/2,depth-size*.45],[size/2,depth+size*.45],
+             ...(p.wrap>.0001?[[opening*factor/2,focal/.55-opening*factor/2]]:[])]){
+            const center=z===focal/.55-opening*factor/2?focal/.55:depth;
+            const x=w/2+(p.x*center/depth+sign*radius)*focal/z+sign*reach;
+            const y=h/2+(p.y*center/depth+side*radius)*focal/z+side*reach;
+            if(x>=0&&y>=0&&x<w&&y<h)probes.push(Math.floor(y*ROWS/h)*COLS+Math.floor(x*COLS/w));
+          }
+        }
+      }
+      const batch=coverage.write(indices);
+      occupied.fill(0);
+      for(let k=0;k<batch.length;k+=6){
+        const a=indices[k],d=indices[k+2],row=Math.floor(a/(COLS+1));
+        assert.deepEqual([...indices.slice(k,k+6)],[a,a+COLS+1,d,a+COLS+1,d+COLS+1,d]);
+        assert.ok(row<ROWS && d>a && d<=(row+1)*(COLS+1));
+        occupied.fill(1,a-row,d-row);
+      }
+      assert.equal(occupied.reduce((a,b)=>a+b),batch.tiles);
+      for(const tile of probes)assert.equal(occupied[tile],1);
+      work+=batch.tiles;
+    }
+    assert.ok(work<120*total);
+    console.log('Ray tile area',w,h,(100*work/(120*total)).toFixed(1)+'%');
+    coverage.begin(w,h,1);
+    assert.equal(coverage.write(indices).length,0);
+    coverage.include({x:0,y:0,z:focal},200,1,1,opening,1,focal);
+    assert.equal(coverage.write(indices).tiles,total);
+  }
+});

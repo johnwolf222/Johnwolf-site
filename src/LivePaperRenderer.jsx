@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { HEAD_SILHOUETTE_MASK } from './approvedHeadSilhouetteMask.js';
 import './LivePaperRenderer.css';
+import {createRayCoverage, COLS, ROWS} from './rayCoverage.mjs';
 
 const TOTAL = 21;
 const FOCAL = 1350;
@@ -207,16 +208,16 @@ const RAYS_FRAGMENT = `
     float throatWidth = max(1.0, uRingRadius * (0.11 / 0.312));
     float innerRim = max(1.0, uRingRadius - throatWidth);
     float holePosition = (distanceFromHole - uRingRadius) / throatWidth;
-    float holeWeight = uNearRays *
-      exp(-pow((holePosition + 1.0) / 0.60, 2.0));
+    float holeDist = (holePosition + 1.0) / 0.60;
+    float holeWeight = uNearRays * exp(-holeDist * holeDist);
     vec2 normalizedEdge = abs(vUv * 2.0 - 1.0);
     float edgeWeight = uEdgeRays * ease01(
       (max(normalizedEdge.x, normalizedEdge.y) - 0.80) / 0.20);
 
     // The hole is formed by disappearing paper. It is not an extra
     // decorative shape painted over the approved homepage artwork.
-    float innerVisibility = 1.0 - ease01(uRayStrength) *
-      exp(-pow(distanceFromHole / max(1.0, innerRim * 0.82), 2.0));
+    float innerDist = distanceFromHole / max(1.0, innerRim * 0.82);
+    float innerVisibility = 1.0 - ease01(uRayStrength) * exp(-innerDist * innerDist);
 
     // Preserve the established section-edge treatment; the enlarged
     // chromatic sampling is local to the paper crossing the inner lip.
@@ -322,12 +323,19 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       minFilter: THREE.LinearFilter,
       magFilter: THREE.LinearFilter,
       format: THREE.RGBAFormat,
-      depthBuffer: true,
+      // Transparent paper materials never write depth. Their established
+      // render order supplies the layering.
+      depthBuffer: false,
       stencilBuffer: false,
     });
     const raysScene = new THREE.Scene();
     const raysCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-    const raysGeometry = new THREE.PlaneGeometry(2, 2);
+    const raysGeometry = new THREE.PlaneGeometry(2, 2, COLS, ROWS);
+    const coverage = createRayCoverage();
+    const checkFrames = new URLSearchParams(location.search).get('frame-check') === '1';
+    raysGeometry.index.setUsage(THREE.DynamicDrawUsage);
+    // All passes below clear explicitly, including empty frames.
+    renderer.autoClear = false;
     const raysMaterial = new THREE.ShaderMaterial({
       uniforms: {
         uPaper: { value: paperTarget.texture },
@@ -524,6 +532,9 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       sharedUniforms.uHeadOpacity.value =
         Math.max(0, Math.min(1, Number(head?.style.opacity || '1')));
       canvas.style.zIndex = progress < .275 ? '1' : '12';
+      const rayFade = Math.max(0, Math.min(1, 1 - progress / .18));
+      const rayStrength = rayFade * rayFade * (3 - 2 * rayFade);
+      if (rayStrength > .001) coverage.begin(width,height,rayStrength);
       for (const item of items) {
         const pose = poses[item.index];
         if (!pose || pose.opacity < .006 || !item.mapReady) {
@@ -584,6 +595,8 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
           Math.max(.05, Math.min(1.5,
             (sheetSize / openingSheetSize) *
             rimCameraDistance / freeCameraDistance));
+        if (rayStrength > .001) coverage.include(pose, sheetSize, item.widthFactor,
+          item.heightFactor, openingSheetSize, item.material.uniforms.uOpeningScale.value, FOCAL);
         const radialLength = Math.max(1, Math.hypot(pose.x, pose.y));
         item.material.uniforms.uOutward.value.set(
           pose.x / radialLength, -pose.y / radialLength);
@@ -591,8 +604,6 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       }
       // The optical rays belong to Home. Fade them away as the existing
       // scroll sequence hands sheets into the Projects gallery.
-      const rayFade = Math.max(0, Math.min(1, 1 - progress / .18));
-      const rayStrength = rayFade * rayFade * (3 - 2 * rayFade);
       raysMaterial.uniforms.uRayStrength.value = rayStrength;
       if (rayStrength <= .001) {
         // Once Home's optical rays are gone, Projects needs only the
@@ -609,7 +620,15 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         renderer.render(world, camera);
         renderer.setRenderTarget(null);
         renderer.clear();
-        renderer.render(raysScene, raysCamera);
+        const batch = coverage.write(raysGeometry.index.array);
+        if (checkFrames) canvas.dataset.rayTiles = batch.tiles + '/' + (COLS*ROWS);
+        if (batch.length) {
+          raysGeometry.index.clearUpdateRanges();
+          raysGeometry.index.addUpdateRange(0,batch.length);
+          raysGeometry.index.needsUpdate = true;
+          raysGeometry.setDrawRange(0,batch.length);
+          renderer.render(raysScene, raysCamera);
+        }
       }
       if (!canvas.classList.contains('is-ready')) {
         canvas.classList.add('is-ready');
