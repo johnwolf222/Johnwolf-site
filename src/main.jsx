@@ -138,7 +138,7 @@ function Contact(){
   setFileNotice('');
  };
  const endpoint=import.meta.env.VITE_CONTACT_ENDPOINT?.trim();
- const email=import.meta.env.VITE_CONTACT_EMAIL?.trim() || 'johnwolf.connect@gmail.com';
+ const email=import.meta.env.VITE_CONTACT_EMAIL?.trim() || 'johnwolfvision@gmail.com';
  const canContact=Boolean(endpoint||email);
  const submit=async event=>{
   event.preventDefault();
