@@ -415,6 +415,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       outline.renderOrder = 1000;
       mesh.add(outline);
       mesh.frustumCulled = false;
+      mesh.matrixAutoUpdate = false;
       mesh.visible = false;
       mesh.rotation.order = 'YXZ';
       world.add(mesh);
@@ -595,8 +596,10 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
           Math.max(.05, Math.min(1.5,
             (sheetSize / openingSheetSize) *
             rimCameraDistance / freeCameraDistance));
+        // Compose once for both the coverage calculation and Three's draw.
+        item.mesh.updateMatrix();
         if (rayStrength > .001) coverage.include(pose, sheetSize, item.widthFactor,
-          item.heightFactor, openingSheetSize, item.material.uniforms.uOpeningScale.value, FOCAL);
+          item.heightFactor, openingSheetSize, item.material.uniforms.uOpeningScale.value, FOCAL, item.mesh.matrix.elements);
         const radialLength = Math.max(1, Math.hypot(pose.x, pose.y));
         item.material.uniforms.uOutward.value.set(
           pose.x / radialLength, -pose.y / radialLength);

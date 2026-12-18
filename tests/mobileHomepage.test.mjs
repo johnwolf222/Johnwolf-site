@@ -827,3 +827,59 @@ test('head timing catches up after dropped frames without lengthening the impact
  slow.advance(Infinity);
  assert.ok(Number.isFinite(slow.time));
 });
+
+test('rotated paper coverage retains bent vertices and chromatic trails across mobile viewports',async()=>{
+ const {createRayCoverage,COLS,ROWS}=await import('../src/rayCoverage.mjs');
+ const {createHomePaperMotion}=await import('../src/HomePaperMotion.js');
+ const THREE=await import('three');
+ const mesh=new THREE.Object3D(), focal=1350, rad=Math.PI/180;
+ const indices=new Uint16Array(COLS*ROWS*6),occupied=new Uint8Array(COLS*ROWS);
+ const sizes=[[390,844],[390,760],[390,664],[844,390],[844,342],[844,300],[820,1180],[1363,936],[1920,1080]];
+ for(const [w,h] of sizes){
+  const motion=createHomePaperMotion(w,h),old=createRayCoverage(),next=createRayCoverage();
+  const short=Math.min(w,h),opening=Math.min(390,short*.55);
+  const reach=short*(.058+.33*.11/.312*.46)/2+1;
+  let before=0,after=0;
+  for(let frame=0;frame<120;frame++){
+   old.begin(w,h,1);next.begin(w,h,1);
+   for(let i=0;i<21;i++){
+    const p=motion.pose(i,motion.age(i,frame/10));
+    if(p.opacity<.006) continue;
+    const size=(w>800?390:Math.min(w*.55,285))*p.scale;
+    const factor=Math.max(.05,Math.min(1.5,size/opening*(focal/.55+short*.33/.55*(.11/.312))/(focal-p.z)));
+    const wf=1,hf=1;
+    mesh.rotation.set(-p.rx*rad,p.ry*rad,-p.rz*rad,'YXZ');
+    mesh.scale.set(size*wf,size*hf,size);mesh.updateMatrix();
+    const m=mesh.matrix.elements;
+    old.include(p,size,wf,hf,opening,factor,focal);
+    next.include(p,size,wf,hf,opening,factor,focal,m);
+    // Check individual sheets so another card cannot hide a missing tile.
+    if(frame%10) continue;
+    const single=createRayCoverage();single.begin(w,h,1);
+    single.include(p,size,wf,hf,opening,factor,focal,m);
+    const {length}=single.write(indices);
+    occupied.fill(0);
+    for(let k=0;k<length;k+=6){
+     const a=indices[k],row=Math.floor(a/(COLS+1));
+     occupied.fill(1,a-row,indices[k+2]-row);
+    }
+    const bend=Math.max(.0001,p.curl*2.12+p.wrap*2);
+    for(let u=-14;u<=14;u++)for(let v=-14;v<=14;v++){
+     const a=u/28,b=Math.sin(v/28*bend)/bend;
+     const c=(1-Math.cos(v/28*bend))/bend*.72+p.flutter*.042*Math.sin(a*3.14159+p.time*8.1+i*1.61);
+     const scale=focal/(focal-p.z-m[2]*a-m[6]*b-m[10]*c);
+     const x=w/2+(p.x+m[0]*a+m[4]*b+m[8]*c)*scale;
+     const y=h/2+(p.y-m[1]*a-m[5]*b-m[9]*c)*scale;
+     for(let corner=0;corner<4;corner++){
+      const px=x+((corner&1)?reach:-reach),py=y+((corner&2)?reach:-reach);
+      if(px>=0&&py>=0&&px<w&&py<h)assert.equal(occupied[Math.floor(py*ROWS/h)*COLS+Math.floor(px*COLS/w)],1);
+     }
+    }
+   }
+   const a=old.write(indices),b=next.write(indices);
+   assert.ok(b.tiles<=a.tiles);before+=a.tiles;after+=b.tiles;
+  }
+  assert.ok(after<before);
+  console.log('Projected coverage',w,h,(100*after/(120*COLS*ROWS)).toFixed(1)+'%');
+ }
+});
