@@ -779,7 +779,7 @@ test('ray tiles cover projected paper, rim and filter margins through a full cyc
         // Test corners, rim offsets, and both ends of the longest possible
         // chromatic ray independently of the batching implementation.
         for(const sign of [-1,1]) for(const side of [-1,1]) {
-          const reach=short*(.058+.33*.11/.312*.46)/2+1;
+          const reach=short*.059/2+1;
           for(const [radius,z] of [[size/2,depth-size*.45],[size/2,depth+size*.45],
              ...(p.wrap>.0001?[[opening*factor/2,focal/.55-opening*factor/2]]:[])]){
             const center=z===focal/.55-opening*factor/2?focal/.55:depth;
@@ -838,7 +838,7 @@ test('rotated paper coverage retains bent vertices and chromatic trails across m
  for(const [w,h] of sizes){
   const motion=createHomePaperMotion(w,h),old=createRayCoverage(),next=createRayCoverage();
   const short=Math.min(w,h),opening=Math.min(390,short*.55);
-  const reach=short*(.058+.33*.11/.312*.46)/2+1;
+  const reach=short*.059/2+1;
   let before=0,after=0;
   for(let frame=0;frame<120;frame++){
    old.begin(w,h,1);next.begin(w,h,1);
@@ -882,4 +882,21 @@ test('rotated paper coverage retains bent vertices and chromatic trails across m
   assert.ok(after<before);
   console.log('Projected coverage',w,h,(100*after/(120*COLS*ROWS)).toFixed(1)+'%');
  }
+});
+
+test('ray padding contains the shader reach at every edge and rim radius',()=>{
+  const shader=readFileSync(new URL('../src/LivePaperRenderer.jsx',import.meta.url),'utf8');
+  for(const term of ['.33 * dpr','0.11 / 0.312','(holePosition + 1.0) / 0.60',
+    'exp(-holeDist * holeDist)','- 0.80) / 0.20','holeWeight * 0.46',
+    'edgeWeight * 0.058','reach * (t - 0.5)']) assert.ok(shader.includes(term),term);
+  // Normalize lengths by the short side. For a given radial distance
+  // the largest edge coordinate occurs on the short axis. Beyond .5,
+  // edge weight is capped at one and the rim continues to decay.
+  const throat=.33*.11/.312;
+  for(let i=0;i<=50000;i++){
+    const r=i/100000, d=((r-.33)/throat+1)/.60;
+    const edge=Math.min(1,Math.max(0,(2*r-.80)/.20));
+    const reach=throat*Math.exp(-d*d)*.46+.058*edge*edge*(3-2*edge);
+    assert.ok(reach<.059);
+  }
 });

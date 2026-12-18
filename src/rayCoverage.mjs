@@ -6,9 +6,12 @@ export function createRayCoverage() {
   let width, height, pad;
   function begin(w,h,strength) {
     width=w; height=h;
-    // Each tap is at most half the shader's combined near + edge reach.
-    // Reserve extra pixels for linear filtering, rounding and AA.
-    pad=4 + .5 * Math.min(w,h) * strength * (.33 * .11 / .312 * .46 + .058);
+    // RAYS_FRAGMENT: the rim peaks at .05353 of the short side. Edge
+    // rays start only at radius >= .40, where the decreasing Gaussian
+    // contributes < .00005 in addition to the .058 edge maximum.
+    // Each tap travels at most half the reach. Keep 4 CSS px for AA,
+    // linear filtering and rounding, and round the bound up to .060.
+    pad=4 + .5 * Math.min(w,h) * strength * .060;
     mask.fill(0);
   }
   function mark(left,top,right,bottom) {
