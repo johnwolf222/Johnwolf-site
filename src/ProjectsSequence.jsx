@@ -37,7 +37,7 @@ export const PROJECTS = [
   { image: 11, name: 'Brewty', description: 'Coffee branding and visual identity.' },
   { image: 2, name: 'Nurusa', description: 'Healthy food service branding.' },
   { image: 1, name: 'Inkzilla', description: 'Tattoo shop identity and visual design.' },
-  { image: 10, name: 'One on One', description: 'Identity and creative presentation.' },
+  { image: 10, id: 'chit-chat', name: 'Chit-Chat', description: 'Podcast concept and visual identity.' },
 ];
 const CARD_COUNT = 21;
 const CARD_IDS = Array.from({ length: CARD_COUNT }, (_, i) => i + 1);

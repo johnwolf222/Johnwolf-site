@@ -542,3 +542,14 @@ test('all published reader artworks reserve intrinsic space before decoding',asy
   }
  }
 });
+
+test('the Chit-Chat podcast card links directly to its approved study',()=>{
+ const card=gallery.match(/image: 10, id: '([^']+)', name: '([^']+)'/);
+ assert.ok(card);
+ const project={id:card[1],name:card[2]};
+ assert.equal(project.name,byId['chit-chat'].name);
+ assert.equal(project.id,'chit-chat');
+ const url=caseRouteUrl('https://johnwolfvision.com/#work',project,data.studies);
+ assert.equal(url.hash,'#work/chit-chat');
+ assert.equal(readCaseRoute(url.href,data.studies).id,project.id);
+});
