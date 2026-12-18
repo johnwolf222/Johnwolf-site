@@ -81,8 +81,11 @@ test('existing 21-card choreography remains; gallery case study actions clickabl
 test('all visible gallery sheets can be outlined and selected before the reader opens',()=>{
  const renderer=read('src/LivePaperRenderer.jsx');
  assert.ok(renderer.includes('new THREE.Raycaster()'), 'GPU card picking');
- assert.ok(renderer.includes('new THREE.LineLoop('), 'perspective-correct purple outline');
- assert.ok(renderer.includes('color: 0x8750f1'), 'signature purple');
+ const shapes=read('src/paperShapes.mjs');
+ assert.ok(renderer.includes('shapes.createCard(material, index)'));
+ assert.ok(shapes.includes('mesh.add(outline)'));
+ assert.ok(shapes.includes('new THREE.LineLoop('), 'perspective-correct purple outline');
+ assert.ok(shapes.includes('color: 0x8750f1'), 'signature purple');
  assert.ok(gallery.includes('selectAndOpen(index) {'), 'side sheets are actionable');
  assert.ok(gallery.includes('settleTo(index, () => setOpenedProject(PROJECTS[index]))'),
    'selected side sheet settles in front before opening');
