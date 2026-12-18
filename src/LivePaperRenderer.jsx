@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { HEAD_SILHOUETTE_MASK } from './approvedHeadSilhouetteMask.js';
 import './LivePaperRenderer.css';
+import { createPaperShapes } from './paperShapes.mjs';
 import {createRayCoverage, COLS, ROWS} from './rayCoverage.mjs';
 
 const TOTAL = 21;
@@ -365,10 +366,10 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       uHeadOpacity: { value: 1 },
       uResolution: { value: new THREE.Vector2(1, 1) },
     };
+    const shapes = createPaperShapes();
     const items = [];
     const poses = Array(TOTAL).fill(null);
     for (let index = 0; index < TOTAL; index++) {
-      const geometry = new THREE.PlaneGeometry(1, 1, 28, 28);
       const material = new THREE.ShaderMaterial({
         uniforms: {
           ...sharedUniforms,
@@ -395,31 +396,13 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         depthWrite: false,
         toneMapped: false,
       });
-      const mesh = new THREE.Mesh(geometry, material);
-      mesh.userData.galleryIndex = index;
-      // The outline lives on the real 3D sheet, not a rectangular DOM
-      // hotspot. It follows the image's natural aspect and perspective.
-      const outline = new THREE.LineLoop(
-        new THREE.BufferGeometry().setFromPoints([
-          new THREE.Vector3(-.502, -.502, .012),
-          new THREE.Vector3(.502, -.502, .012),
-          new THREE.Vector3(.502, .502, .012),
-          new THREE.Vector3(-.502, .502, .012),
-        ]),
-        new THREE.LineBasicMaterial({
-          color: 0x8750f1, transparent: true, opacity: 1,
-          depthTest: false, depthWrite: false,
-        }),
-      );
-      outline.visible = false;
-      outline.renderOrder = 1000;
-      mesh.add(outline);
+      const { mesh, outline } = shapes.createCard(material, index);
       mesh.frustumCulled = false;
       mesh.matrixAutoUpdate = false;
       mesh.visible = false;
       mesh.rotation.order = 'YXZ';
       world.add(mesh);
-      items.push({ index, geometry, material, mesh, outline,
+      items.push({ index, material, mesh, outline,
         widthFactor: 1, heightFactor: 1, mapReady: false });
     }
 
@@ -536,6 +519,18 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       const rayFade = Math.max(0, Math.min(1, 1 - progress / .18));
       const rayStrength = rayFade * rayFade * (3 - 2 * rayFade);
       if (rayStrength > .001) coverage.begin(width,height,rayStrength);
+      // The locked Hole 01 card size is 390px on desktop; the Gallery's
+      // established cards use their own width. Ease between those sizes
+      // during scroll, without changing the transition's choreography.
+      const homeSize = width > 800 ?
+        Math.min(390, paperWidth * 1.25) : paperWidth;
+      const blendT = Math.max(0, Math.min(1, progress / .14));
+      const eased = blendT * blendT * (3 - 2 * blendT);
+      const sheetExtent = paperWidth + (homeSize - paperWidth) * (1 - eased);
+      const ringOuter = Math.min(width, height) * .33 / .55;
+      const arcRadius = ringOuter * (.11 / .312);
+      const openingSheetSize = Math.min(390, Math.min(width, height) * .55);
+      const rimCameraDistance = FOCAL / .55 + arcRadius;
       for (const item of items) {
         const pose = poses[item.index];
         if (!pose || pose.opacity < .006 || !item.mapReady) {
@@ -547,14 +542,6 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
           hoveredIndex === item.index && pose.opacity > .08;
         item.material.uniforms.uBehind.value = pose.front ? 0 : 1;
         item.mesh.position.set(pose.x, -pose.y, pose.z);
-        // The locked Hole 01 card size is 390px on desktop; the Gallery's
-        // established cards use their own width. Ease between those sizes
-        // during scroll, without changing the transition's choreography.
-        const homeSize = width > 800 ?
-          Math.min(390, paperWidth * 1.25) : paperWidth;
-        const blendT = Math.max(0, Math.min(1, progress / .14));
-        const eased = blendT * blendT * (3 - 2 * blendT);
-        const sheetExtent = paperWidth + (homeSize - paperWidth) * (1 - eased);
         const sheetSize = sheetExtent * pose.scale;
         item.mesh.scale.set(
           sheetSize * item.widthFactor,
@@ -573,15 +560,11 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         item.material.uniforms.uExitWrap.value = pose.wrap ?? 0;
         // The rounded hole is evaluated in world units, using the
         // same radial departure for every vertex in this sheet.
-        const ringOuter = Math.min(width, height) * .33 / .55;
         item.material.uniforms.uOuterRim.value = ringOuter;
-        item.material.uniforms.uArcRadius.value =
-          ringOuter * (.11 / .312);
+        item.material.uniforms.uArcRadius.value = arcRadius;
         // A partly hidden sheet retains its physical size while
         // wrapping the rim. Its approved flight scale is unaffected
         // because the rim uniform is ignored after release.
-        const openingSheetSize = Math.min(390,
-          Math.min(width, height) * .55);
         item.material.uniforms.uSheetExtent.value =
           openingSheetSize * item.heightFactor;
         item.material.uniforms.uSheetWidth.value =
@@ -589,8 +572,6 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         // The rim is farther from the camera than free flight. Compensate
         // for that perspective difference so the sheet never swells at
         // the opening and then appears to plunge away on release.
-        const rimCameraDistance = FOCAL / .55 +
-          item.material.uniforms.uArcRadius.value;
         const freeCameraDistance = Math.max(1, FOCAL - pose.z);
         item.material.uniforms.uOpeningScale.value =
           Math.max(.05, Math.min(1.5,
@@ -721,12 +702,8 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       document.body.classList.remove('jw-live-paper-ready');
       window.removeEventListener('resize', resize);
       canvas.removeEventListener('webglcontextlost', contextLost);
-      items.forEach(item => {
-        item.geometry.dispose();
-        item.material.dispose();
-        item.outline.geometry.dispose();
-        item.outline.material.dispose();
-      });
+      items.forEach(item => item.material.dispose());
+      shapes.dispose();
       textures.forEach(texture => texture.dispose());
       maskTexture?.dispose();
       paperTarget.dispose();

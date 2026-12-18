@@ -900,3 +900,32 @@ test('ray padding contains the shader reach at every edge and rim radius',()=>{
     assert.ok(reach<.059);
   }
 });
+
+test('21 paper cards share static shapes but retain separate picking and hover', async () => {
+  const THREE = await import('three');
+  const { createPaperShapes } = await import('../src/paperShapes.mjs');
+  const shapes = createPaperShapes();
+  const cards = Array.from({ length: 21 }, (_, i) => {
+    const card = shapes.createCard(new THREE.MeshBasicMaterial(), i);
+    card.mesh.position.x = 2 * i;
+    card.mesh.updateMatrixWorld(true);
+    return card;
+  });
+  const meshes = cards.map(c => c.mesh);
+  const resources = new Set(cards.flatMap(({mesh, outline}) =>
+    [mesh.geometry, outline.geometry, outline.material]));
+  assert.equal(resources.size, 3);
+  assert.equal(new Set(meshes.map(m => m.material)).size, 21);
+  assert.equal(meshes[0].geometry.attributes.position.count, 841);
+  cards[7].outline.visible = true;
+  assert.deepEqual(cards.filter(c => c.outline.visible), [cards[7]]);
+  for (let i = 0; i < cards.length; i++) {
+    const ray = new THREE.Raycaster(new THREE.Vector3(2*i, .1, 3), new THREE.Vector3(0,0,-1));
+    assert.equal(ray.intersectObjects(meshes, false)[0].object.userData.galleryIndex, i);
+  }
+  let disposed = 0;
+  for (const resource of resources) resource.addEventListener('dispose', () => disposed++);
+  shapes.dispose();
+  assert.equal(disposed, 3);
+  meshes.forEach(mesh => mesh.material.dispose());
+});
