@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import * as THREE from 'three';
 import { HEAD_SILHOUETTE_MASK } from './approvedHeadSilhouetteMask.js';
 import './LivePaperRenderer.css';
+import { galleryImage } from './galleryImage.mjs';
 import { createPaperShapes } from './paperShapes.mjs';
 import {createRayCoverage, COLS, ROWS} from './rayCoverage.mjs';
 
@@ -622,18 +623,26 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
 
     // GPU ray picking is aligned with the rendered paper meshes, including
     // the foreshortened cards on the sides of the gallery.
+    const candidates = [];
+    const hits = [];
     function pickCard(clientX, clientY, allowed = []) {
       if (!ready || disposed) return -1;
       hitPointer.set(2 * clientX / width - 1, 1 - 2 * clientY / height);
       camera.updateMatrixWorld();
       raycaster.setFromCamera(hitPointer, camera);
-      const candidates = items.filter(item => allowed.includes(item.index) &&
-        item.mapReady && item.mesh.visible).map(item => {
-          item.mesh.updateMatrixWorld(true);
-          return item.mesh;
-        });
-      const hit = raycaster.intersectObjects(candidates, false)[0];
-      return hit?.object.userData.galleryIndex ?? -1;
+      candidates.length = 0;
+      hits.length = 0;
+      for (const item of items) {
+        if (!item.mapReady || !item.mesh.visible || !allowed.includes(item.index)) continue;
+        item.mesh.updateMatrixWorld(true);
+        // Shared local bounds reject misses before testing 1,568 triangles.
+        if (!item.mesh.geometry.boundingBox) item.mesh.geometry.computeBoundingBox();
+        candidates.push(item.mesh);
+      }
+      raycaster.intersectObjects(candidates, false, hits);
+      const index = hits[0]?.object.userData.galleryIndex ?? -1;
+      hits.length = 0;
+      return index;
     }
     function setHovered(index) {
       if (hoveredIndex === index) return;
@@ -653,8 +662,12 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
     canvas.addEventListener('webglcontextlost', contextLost);
     resize();
     window.addEventListener('resize', resize, { passive: true });
+    const imageWait = new AbortController();
+    let sharedImages = 0;
     const texturePromises = items.map(item => new Promise(resolve => {
-      loader.load(imageFor(item.index), texture => {
+      const path = imageFor(item.index);
+      const element = props.cardRefs?.current[item.index]?.querySelector('img');
+      function attach(texture) {
         if (disposed) { texture.dispose(); resolve(false); return; }
         // Approved Hole 01: Card aspect = Natural. Normalize each sheet
         // inside a square bounding size without ever stretching its artwork.
@@ -664,7 +677,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         const aspect = Math.max(.08, Math.min(12, intrinsicW / intrinsicH));
         item.widthFactor = Math.min(1, aspect);
         item.heightFactor = Math.min(1, 1 / aspect);
-                texture.colorSpace = THREE.SRGBColorSpace;
+        texture.colorSpace = THREE.SRGBColorSpace;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
         texture.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
@@ -672,7 +685,18 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         item.mapReady = true;
         textures.push(texture);
         resolve(true);
-      }, undefined, () => resolve(false));
+      }
+      galleryImage(element, path, imageWait.signal).then(image => {
+        if (disposed) { resolve(false); return; }
+        if (!image) {
+          loader.load(path, attach, undefined, () => resolve(false));
+          return;
+        }
+        const texture = new THREE.Texture(image);
+        texture.needsUpdate = true;
+        sharedImages++;
+        attach(texture);
+      }).catch(() => resolve(false));
     }));
     const maskPromise = new Promise(resolve => {
       loader.load(HEAD_SILHOUETTE_MASK, texture => {
@@ -687,6 +711,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
     });
     Promise.all([...texturePromises, maskPromise]).then(ok => {
       if (!disposed && ok.every(Boolean)) {
+        if (checkFrames) canvas.dataset.sharedImages = String(sharedImages);
         ready = true;
         // The caller already owns the same card positions and clock; draw
         // those poses on the GPU before hiding the flat fallback.
@@ -696,6 +721,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
 
     return () => {
       disposed = true;
+      imageWait.abort();
       cancelAnimationFrame(scheduled);
       engineRef.current = null;
       canvas.classList.remove('is-ready');

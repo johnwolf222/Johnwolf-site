@@ -1609,7 +1609,7 @@ export default function ProjectsSequence() {
       </div>
     </section>
     {openedProject && <CaseStudyReader selectedProject={openedProject} onSelect={setOpenedProject} onClose={closeCaseStudy} />}
-    <LivePaperRenderer ref={gpuPaperRef} />
+    <LivePaperRenderer ref={gpuPaperRef} cardRefs={cardRefs} />
     {CARD_IDS.map((id, index) => createPortal(
       <div className="jw-projects-stage__card" key={id}
         ref={node => { cardRefs.current[index] = node; }}

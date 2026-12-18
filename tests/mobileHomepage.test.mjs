@@ -919,13 +919,48 @@ test('21 paper cards share static shapes but retain separate picking and hover',
   assert.equal(meshes[0].geometry.attributes.position.count, 841);
   cards[7].outline.visible = true;
   assert.deepEqual(cards.filter(c => c.outline.visible), [cards[7]]);
+  meshes[0].geometry.computeBoundingBox();
+  const hits = [];
   for (let i = 0; i < cards.length; i++) {
     const ray = new THREE.Raycaster(new THREE.Vector3(2*i, .1, 3), new THREE.Vector3(0,0,-1));
-    assert.equal(ray.intersectObjects(meshes, false)[0].object.userData.galleryIndex, i);
+    hits.length = 0;
+    ray.intersectObjects(meshes, false, hits);
+    assert.equal(hits[0].object.userData.galleryIndex, i);
+    hits.length = 0;
+    ray.ray.origin.y = .6;
+    ray.intersectObjects(meshes, false, hits);
+    assert.equal(hits.length, 0);
   }
   let disposed = 0;
   for (const resource of resources) resource.addEventListener('dispose', () => disposed++);
   shapes.dispose();
   assert.equal(disposed, 3);
   meshes.forEach(mesh => mesh.material.dispose());
+});
+
+test('gallery images are reused on cache hits and delayed loads, with safe fallback and cleanup',async()=>{
+  const { galleryImage } = await import('../src/galleryImage.mjs');
+  const path='/gallery/card.webp';
+  const controller=new AbortController();
+  const img=Object.assign(new EventTarget(), {
+    complete:true, naturalWidth:300, naturalHeight:400, getAttribute:()=>path,
+  });
+  const read=()=>galleryImage(img,path,controller.signal);
+  assert.equal(await read(),img);
+  assert.equal(await galleryImage(null,path,controller.signal),null);
+  assert.equal(await galleryImage(img,'/other.webp',controller.signal),null);
+  img.naturalWidth=0;
+  assert.equal(await read(),null);
+  img.complete=false;
+  const delayed=read();
+  img.naturalWidth=300;
+  img.dispatchEvent(new Event('load'));
+  assert.equal(await delayed,img);
+  const broken=read();
+  img.dispatchEvent(new Event('error'));
+  assert.equal(await broken,null);
+  const pending=read();
+  controller.abort();
+  assert.equal(await pending,null);
+  assert.equal(await read(),null);
 });
