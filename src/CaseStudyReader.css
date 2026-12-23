@@ -370,3 +370,15 @@
 /* Desktop swipe must move the reader, not initiate the browser's built-in
    image drag. This does not change the artwork or comparison slider. */
 .jw-case-scroll img{-webkit-user-drag:none;user-select:none;-webkit-user-select:none}
+
+/* Case reader: intentional clearance below the floating top controls and
+   a readable headline/intro rhythm, keeping all original artwork intact. */
+.jw-case-cycle{padding-top:104px;}
+.jw-case-narrative{padding-top:18px;}
+.jw-case-study-heading{line-height:1.1;overflow-wrap:anywhere;margin:18px 0 22px;}
+@media(max-width:720px){
+ .jw-case-cycle{padding-top:98px;}
+ .jw-case-narrative{padding-top:12px;margin-bottom:30px;padding-bottom:26px;}
+ .jw-case-study-heading{font-size:clamp(32px,8vw,47px);letter-spacing:-.045em;}
+ .jw-case-narrative p{font-size:clamp(18px,4.8vw,22px);line-height:1.55;}
+}

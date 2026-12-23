@@ -6,7 +6,7 @@ import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { HeadController, pointerRelativeToHead } from './about/controller.js';
 import { installSurfaceRipple } from './about/ripple.js';
 import { installFloatingStory } from './about/floating-story.js';
-import { installOpticalRipple } from './about/optical-ripple.js';
+import { installLocalHeadRipple } from './LocalHeadRipple.js';
 import { isMobileHeadTap } from './about/mobile-interactions.js';
 import { isTabletStory } from './about/tablet-layout.js';
 
@@ -84,16 +84,12 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     const morphTargets = [];
     const aboutSection = document.querySelector('.jw-about-experience');
     const lastStoryChapter = aboutSection?.querySelector('[data-story="4"]');
-    const aboutLines = aboutSection
-      ? [...aboutSection.querySelectorAll('.jw-about-line')] : [];
     // Both effects live in this exact existing renderer, not a second head.
     // The text-planes remain hidden until Section 3 is actually onscreen.
     let floatingStory = aboutSection && !reducedRef.current &&
       window.innerWidth > 800 && !isTabletStory()
       ? installFloatingStory(scene, camera, host, aboutSection) : null;
     floatingStory?.setVisible(false);
-    const opticalRipple = aboutSection && !reducedRef.current
-      ? installOpticalRipple(renderer, scene, camera, pivot, aboutLines) : null;
     let aboutColorTarget = 0;
     let aboutColorAmount = 0;
     const onAboutColor = event => {
@@ -105,16 +101,14 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       return Boolean(rect && rect.top < window.innerHeight &&
         rect.bottom > 0);
     };
+    const localRipple = installLocalHeadRipple();
     const fireImpact = center => {
+      localRipple.trigger(center);
       if (aboutIsVisible()) {
         floatingStory?.triggerImpact(center.x, center.y);
-        opticalRipple?.trigger(center.x, center.y,
-          surface.getBoundingClientRect(), controller.time);
-        window.dispatchEvent(new CustomEvent('jw-about-impact', {
-          detail: center,
-        }));
       } else {
-        onImpactRef.current?.(center);
+        const home = document.querySelector('.jw-new-home')?.getBoundingClientRect();
+        if (home && home.bottom > 0 && home.top < window.innerHeight) onImpactRef.current?.(center);
       }
     };
     let live = true;
@@ -158,7 +152,6 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       camera.aspect = width / height;
       camera.updateProjectionMatrix();
       renderer.setSize(width, height, false);
-      opticalRipple?.resize();
       syncStoryMode();
       if (loaded) { lastAboutEnvelope = null; publishHeadAnchor(); publishVisibleHeadOrbit(); }
     };
@@ -342,9 +335,8 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       // A touch meant for words, tools, or another control must not
       // accidentally hit the head behind it.
       if (event.target.closest?.(
-        'button, a, input, textarea, select, .jw-about-message, .jw-about-tools'))
+        'button, a, input, textarea, select, .jw-hover-word, [role=dialog]'))
         return;
-      if (event.pointerType === 'touch' && (window.innerWidth > 800 || !aboutIsVisible())) return;
       const contact = getContact(event);
       if (!contact) return;
       if (event.pointerType === 'touch') {
@@ -364,7 +356,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       headTouch = null;
       if (event.type !== 'pointercancel' &&
           isMobileHeadTap(initial.x, initial.y,
-            event.clientX, event.clientY) && aboutIsVisible())
+            event.clientX, event.clientY) && getContact(event))
         reactToHeadContact(initial.contact);
       if (activeTouchId === null) { pendingPoint = null; controller.movePointer(0, 0); }
     };
@@ -445,13 +437,9 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       for (const { mesh, index } of morphTargets) {
         mesh.morphTargetInfluences[index] = motion.blink;
       }
-      if (aboutActive && opticalRipple && !reducedRef.current) {
-        opticalRipple.setEnabled(true);
-        opticalRipple.render(controller.time);
-      } else {
-        opticalRipple?.setEnabled(false);
-        renderer.render(scene, camera);
-      }
+      // Render the actual head and ink only. Never composite the old
+      // full-canvas refractive effect, which exposes a rectangular boundary.
+      renderer.render(scene, camera);
       // Measure again once the first animation frame has applied its
       // real -0.115 head Y translation, not just the load-time GLB pose.
       if (visualAnchorFrames < 2) {
@@ -578,7 +566,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
       aboutSection?.removeEventListener('jw-tablet-rotation-restored', refreshTabletEnvelope);
       window.removeEventListener('jw-about-color', onAboutColor);
       floatingStory?.dispose();
-      opticalRipple?.dispose();
+      localRipple.stop();
       aboutSection?.classList.remove('jw-about-three-ready', 'jw-about-reading');
       surface.removeEventListener('webglcontextlost', onContextLost);
       surface.removeEventListener('webglcontextrestored', onContextRestored);

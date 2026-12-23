@@ -1,0 +1,163 @@
+import test from 'node:test';import assert from 'node:assert/strict';import { sequenceFocus,sequenceY,galleryRange,logoPose,localRippleGeometry,logoShowcaseFocus,logoApplicationPose } from '../src/ScrollLabMotion.mjs';import {toolWheelPose} from '../src/about/tool-wheel-geometry.js';
+for(const h of [390,700,844,1080]) test('seven gallery positions and reverse at '+h,()=>{const [start,end]=galleryRange(1100,4.02*h,h);for(let i=0;i<7;i++){const y=sequenceY(i,start,end,7);assert.ok(Math.abs(sequenceFocus(y,start,end,7)-i)<1e-9);}const ys=Array.from({length:101},(_,i)=>start+(end-start)*i/100); const a=ys.map(y=>sequenceFocus(y,start,end,7));const b=ys.reverse().map(y=>sequenceFocus(y,start,end,7)).reverse();assert.deepEqual(a,b);assert.equal(sequenceFocus(start-1,start,end,7),0);assert.equal(sequenceFocus(end+1,start,end,7),6);});
+test('all seven selected logos present one dominant mark, repeatable in reverse',()=>{for(let i=0;i<7;i++){assert.equal(logoPose(i,i).opacity,1);assert.ok(Array.from({length:7},(_,j)=>j!==i?logoPose(i,j).opacity===0:true).every(Boolean))};const f=2.35;assert.deepEqual(logoPose(f,2),logoPose(f,2));});
+test('nine tools scroll through finite wheel poses including fractional offsets',()=>{for(let i=0;i<9;i++){assert.equal(sequenceFocus(sequenceY(i,0,900,9),0,900,9),i);for(let j=0;j<9;j++){const p=toolWheelPose(j,i+.25,9);assert.ok(Number.isFinite(p.offset)&&Number.isFinite(p.scale));assert.ok(p.scale>0);}assert.equal(toolWheelPose(i,i,9).scale,1.32);}});
+
+
+test('outgoing marks fly upward beyond the viewport and reverse exactly',()=>{
+ for(let i=0;i<6;i++){
+  const f=Array.from({length:101},(_,k)=>i+k/100);
+  const a=f.map(x=>logoPose(x,i)),b=[...f].reverse().map(x=>logoPose(x,i)).reverse();
+  assert.deepEqual(a,b);
+  assert.equal(a[0].y,0);assert.equal(a[100].y,-116);
+  assert.ok(a.every((p,k)=>k===0||p.y<=a[k-1].y+1e-8));
+  assert.ok(logoPose(i+.5,i).y<-30&&logoPose(i+.5,i).opacity>.99);
+  assert.ok(logoPose(i+.5,i+1).y>0&&logoPose(i+.5,i+1).opacity>0);
+ }
+});
+test('local ripple propagates away from head, attenuating by distance',()=>{
+ const o={x:100,y:100};
+ const near=localRippleGeometry(o,{x:200,y:100},500);
+ const far=localRippleGeometry(o,{x:400,y:100},500);
+ const above=localRippleGeometry(o,{x:100,y:50},500);
+ assert.equal(near.ux,1);assert.equal(above.uy,-1);
+ assert.ok(near.delay<far.delay&&near.strength>far.strength);
+ assert.equal(localRippleGeometry(o,{x:700,y:100},500).strength,0);
+});
+
+import {readFileSync} from 'node:fs';
+test('shared head renders ink and actual model without optical overlay',()=>{
+ const head=readFileSync(new URL('../src/HomepageHead.jsx',import.meta.url),'utf8');
+ const local=readFileSync(new URL('../src/LocalHeadRipple.js',import.meta.url),'utf8');
+ assert.doesNotMatch(head,/installOpticalRipple|opticalRipple/);
+ assert.match(head,/renderer\.render\(scene, camera\)/);
+ assert.match(head,/floatingStory\?\.triggerImpact/);
+ assert.match(local,/jw-about-line/);
+ assert.match(local,/jw-about-bilateral-word/);
+ assert.doesNotMatch(local,/backgroundColor|filter:|boxShadow/);
+});
+
+
+import {aboutLogoHeadOffset,aboutLogoPhase} from '../src/AboutHandoffMotion.js';
+test('head travels left through showcase and returns before About story',()=>{
+ for(const [w,h] of [[390,844],[768,1024],[1440,900]]){
+  const a=2000;assert.ok(aboutLogoHeadOffset(a,a,h,w).x===0);
+  assert.ok(aboutLogoHeadOffset(a+.56*h,a,h,w).x<-.30*w);
+  assert.ok(aboutLogoHeadOffset(a+3.40*h,a,h,w).x===0);
+  const ys=Array.from({length:181},(_,i)=>a+h*i/32);
+  assert.deepEqual(ys.map(y=>aboutLogoHeadOffset(y,a,h,w)),[...ys].reverse().map(y=>aboutLogoHeadOffset(y,a,h,w)).reverse());
+ }
+});
+test('7 identities and final exit use the same deterministic runway',()=>{
+ assert.equal(logoShowcaseFocus(.56,7),0);
+ assert.ok(Math.abs(logoShowcaseFocus(2.79,7)-7)<1e-9);
+ for(let i=0;i<7;i++){const f=i;assert.equal(logoPose(f,i).opacity,1);
+  for(const side of [-1,1]){
+   const steady=logoApplicationPose(f,i,side);assert.equal(steady.opacity,1);assert.ok(steady.x===0);
+   assert.ok(Math.sign(logoApplicationPose(f+.6,i,side).x)===side);
+   assert.ok(Math.sign(logoApplicationPose(f-.6,i,side).x)===side);
+   const ticks=Array.from({length:31},(_,j)=>i-1+j/15);
+   assert.deepEqual(ticks.map(x=>logoApplicationPose(x,i,side)),[...ticks].reverse().map(x=>logoApplicationPose(x,i,side)).reverse());
+  }
+ }
+});
+test('every existing logo has one or two portrait cards and the side label is absent',()=>{
+ const catalog=JSON.parse(readFileSync(new URL('../src/LogoApplicationArt.json',import.meta.url),'utf8'));
+ assert.equal(Object.keys(catalog).length,12);
+ assert.equal(Object.values(catalog).flat().length,22);
+ assert.ok(Object.values(catalog).every(a=>a.length>=1&&a.length<=2&&a.every(x=>x.url.includes('media.base44.com'))));
+ assert.doesNotMatch(readFileSync(new URL('../src/AboutExperience.jsx',import.meta.url),'utf8'),/LOGO DEVELOPMENTS/);
+});
+
+test('mobile showcase clips lateral compositing without disabling vertical scrolling',()=>{
+ const logoCSS=readFileSync(new URL('../src/AboutLogoCounterflow.css',import.meta.url),'utf8');
+ const aboutCSS=readFileSync(new URL('../src/AboutExperience.css',import.meta.url),'utf8');
+ const rootCSS=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(logoCSS,/overflow-x:clip;overflow-y:visible/);
+ assert.match(aboutCSS,/touch-action:pan-y pinch-zoom/);
+ assert.match(rootCSS,/html,body,#root\{max-inline-size:100%;overflow-x:clip;overflow-y:visible;\}/);
+ assert.match(logoCSS,/inset-inline:0;margin-inline:auto;transform:none/);
+});
+
+test('left head lane reduces silhouette size and lifts it above portrait-card transit',()=>{
+ for(const [w,h] of [[320,568],[390,844],[667,375],[768,1024],[1363,936]]){
+  const p=aboutLogoHeadOffset(2*h,0,h,w);
+  assert.ok(p.x<-.30*w&&p.y<-.09*h&&p.scale<=.72);
+  const rest=aboutLogoHeadOffset(3.51*h,0,h,w);
+  assert.ok(rest.x===0&&rest.y===0&&rest.scale===1);
+ }
+});
+
+test('curated identities preserve original order with twelve application cards',()=>{
+ const component=readFileSync(new URL('../src/AboutLogoCounterflow.jsx',import.meta.url),'utf8');
+ const list=[...component.matchAll(/\['([^']+)','[^']+'\]/g)].map(m=>m[1]);
+ assert.deepEqual(list,['coffeeology','hasty-movers','inkzilla','lander','nurush','union-church','vyra-studios']);
+ const catalog=JSON.parse(readFileSync(new URL('../src/LogoApplicationArt.json',import.meta.url),'utf8'));
+ assert.equal(list.flatMap(id=>catalog[id]).length,12);
+ assert.ok(Math.abs(2.23/7-3.82/12)<.001);
+});
+
+test('tablet and desktop use larger responsive portrait-card sizes distinct from the phone',()=>{
+ const css=readFileSync(new URL('../src/AboutLogoCounterflow.css',import.meta.url),'utf8');
+ assert.match(css,/--showcase-card-width:min\(20vw,25svh,320px\)/);
+ assert.match(css,/--showcase-card-width:min\(25vw,25svh,240px\)/);
+ const card=(w,h)=>w<=700?Math.min(.34*w,.24*h,155):w<=1024?Math.min(.25*w,.25*h,240):Math.min(.20*w,.25*h,320);
+ assert.ok(card(820,920)>card(390,844));
+ assert.ok(card(1363,936)>card(820,920));
+ for(const [w,h] of [[320,568],[390,844],[768,1024],[820,920],[1180,820],[1363,936],[1920,1080]]){
+  const width=card(w,h);assert.ok(2*width+48<w);
+  assert.ok(.48*h+width*1.25<h);
+ }
+});
+test('About story cannot paint during the logo sequence after a viewport resize',()=>{
+ const story=readFileSync(new URL('../src/about/floating-story.js',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/AboutExperience.css',import.meta.url),'utf8');
+ assert.match(story,/nextTop=window\.innerHeight\*4\.01/);
+ assert.match(story,/storyCanPaint=window\.scrollY>=aboutStart\+3\.01\*window\.innerHeight/);
+ assert.match(story,/mesh\.visible=storyCanPaint&&/);
+ assert.match(css,/not\(\[data-section-label="ABOUT"\]\) .jw-about-story-messages/);
+});
+
+import {galleryRowOffset} from '../src/SpiralGalleryMotion.js';
+test('wide project artwork sits lower but preserves the bottom controls reserve',()=>{
+ for(const [w,h] of [[768,1024],[820,894],[1180,820],[1363,894],[1920,1080]]){
+  const pw=w<=700?Math.min(w*.55,285):Math.min(Math.max(210,w*.26),370,h*.40);
+  const fallback=w<=700?Math.min(h*.43,390):Math.min(h*.46,425);
+  const size=Math.max(pw,fallback);
+  const former=Math.min(h*.235,h*.5-pw*.5-110,h*.5-size*.5-Math.max(125,Math.min(h*.15,160)));
+  const y=galleryRowOffset(w,h);
+  assert.ok(y>=former);
+  assert.ok(h*.5+y+size*.5<=h-105+.001);
+ }
+});
+import {galleryHeadPlacement} from '../src/SpiralGalleryMotion.js';
+test('wide desktop separates the lowered artwork lane from the moving head',()=>{
+ for(const [w,h] of [[1180,820],[1363,894],[1440,700],[1920,1080],[2560,1440]]){
+  const width=Math.min(w*.26,370,h*.40);
+  const pos=galleryHeadPlacement(1,h,w), prior=galleryHeadPlacement(1,h,820);
+  const top=h*.5+galleryRowOffset(w,h)-width*.5;
+  assert.ok(pos.shift<prior.shift && pos.scale<prior.scale);
+  assert.ok(top>(h*.5+pos.shift)+Math.min(h*.21,198)*.52);
+  assert.ok(h*.5+galleryRowOffset(w,h)+width*.5<=h-105+.001);
+  assert.equal(galleryHeadPlacement(0,h,w).scale,1);
+ }
+});
+test('desktop resize tracks semantic position and uses fluid gallery dimensions',()=>{
+ const seq=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+ assert.match(seq,/sectionRelative:\(y-sectionTop\)/);
+ assert.match(seq,/logoRelative:\(y-aboutTop\)/);
+ assert.match(seq,/aboutTop\+anchor.logoRelative\*height/);
+ assert.match(seq,/sectionTop\+anchor.sectionRelative\*sectionHeight/);
+ const css=readFileSync(new URL('../src/ProjectsSequence.css',import.meta.url),'utf8');
+ assert.match(css,/min\(max\(210px,26vw\),370px,40svh\)/);
+ for(let w=710;w<1900;w++){
+  const a=galleryHeadPlacement(1,820,w),b=galleryHeadPlacement(1,820,w+1);
+  assert.ok(Math.abs(a.shift-b.shift)<.5 && Math.abs(a.scale-b.scale)<.002);
+  assert.ok(Math.abs(galleryRowOffset(w,820)-galleryRowOffset(w+1,820))<1);
+ }
+});
+test('project title matches approved NURUSH brand spelling',()=>{
+ const seq=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+ assert.match(seq,/name: 'NURUSH'/);
+ assert.doesNotMatch(seq,/name: 'Nurusa'/);
+});

@@ -205,7 +205,7 @@ export default function NewHomepage() {
       </div>
       <div className="jw-new-home__bottom-bar">
         <span className="jw-new-home__counter" aria-live="polite">{scene.label}</span>
-        <a className="jw-new-home__swipe-cue" href="#work" aria-label="Swipe up or tap to explore selected work">
+        <a className="jw-new-home__swipe-cue" href="#work" aria-label="Scroll down or tap to explore selected work">
           <span className="jw-new-home__swipe-cue-label">Swipe up</span>
           <span className="jw-new-home__swipe-cue-chevrons" aria-hidden="true" />
         </a>

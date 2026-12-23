@@ -146,18 +146,20 @@ export function clockwiseTrack(phase, slot, width, height) {
 
 export function galleryRowOffset(width, height) {
   // Preserve the approved phone layout and gallery trajectory.
-  const paperWidth = width <= 800 ?
-    Math.min(width * .55, 285) : Math.min(width * .26, 370);
+  const paperWidth = width <= 700 ?
+    Math.min(width * .55, 285) : Math.min(Math.max(210,width*.26),370,height*.40);
   const original = Math.min(height * .235,
     height * .5 - paperWidth * .5 - 110);
   if (width <= 700) return original;
 
   // The DOM fallback can be much taller than its width for portrait covers.
   // Protect the navigation lane using the real CSS card dimensions.
-  const fallbackHeight = width <= 800 ?
-    Math.min(height * .43, 390) : Math.min(height * .55, 495);
+  const fallbackHeight = width <= 700 ?
+    Math.min(height * .43, 390) : Math.min(height*.46,425);
   const maxVisibleHeight = Math.max(paperWidth, fallbackHeight);
-  const footerReserve = Math.max(125, Math.min(height * .15, 160));
+  // Lower desktop and tablet artwork toward the bottom navigation without
+  // entering its hit areas; reserve at least 105px for the controls and gap.
+  const footerReserve = Math.max(105, Math.min(height * .10, 120));
   const largestSafeOffset = height * .5 - maxVisibleHeight * .5 - footerReserve;
   return Math.min(original, largestSafeOffset);
 }
@@ -177,7 +179,9 @@ export function galleryHeadPlacement(phase, height, width = Infinity) {
     galleryCameraProgress(phase);
   // The rendered face sits slightly below the artboard center because of
   // the approved GLB pivot. Compensate without changing its 3D controller.
-  const faceCenterY = Math.max(148, Math.min(height * .225, 210));
+  // Wide galleries reserve room for the chin at its lowest tracked gaze.
+  const wide = Number.isFinite(width) ? smooth(width,820,1200) : 0;
+  const faceCenterY = mix(Math.max(148, Math.min(height*.225,210)),Math.max(138,Math.min(height*.21,198)),wide);
   const galleryShift = faceCenterY - height * .5 - 20;
   // The mobile homepage head is the single immovable anchor. Keep its
   // approved position AND scale through the complete paper exit/arrival.
@@ -186,7 +190,7 @@ export function galleryHeadPlacement(phase, height, width = Infinity) {
   const settle = smooth(phase, .66, .86);
   return {
     shift: mix(cameraShift, galleryShift, settle),
-    scale: 1 - .24 * smooth(phase, .84, .995),
+    scale: 1 - (.24+.06*wide) * smooth(phase, .84, .995),
   };
 }
 

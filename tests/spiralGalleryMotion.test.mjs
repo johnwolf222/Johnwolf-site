@@ -300,7 +300,7 @@ test('tablet and desktop gallery protect the footer below tall artwork', () => {
     const fallbackHeight = width <= 800 ?
       Math.min(height * .43, 390) : Math.min(height * .55, 495);
     const maxVisualHeight = Math.max(paperWidth, fallbackHeight);
-    const footerReserve = Math.max(125, Math.min(height * .15, 160));
+    const footerReserve = Math.max(105, Math.min(height * .10, 120));
     const lowerEdge = height / 2 + galleryRowOffset(width, height) +
       maxVisualHeight / 2;
     assert.ok(lowerEdge <= height - footerReserve + 0.001,

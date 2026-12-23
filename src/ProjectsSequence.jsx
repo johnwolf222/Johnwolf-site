@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
+import { sequenceFocus, sequenceY, galleryRange } from './ScrollLabMotion.mjs';
 import { navigationClock } from './navigationClock.mjs';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ProjectsSequence.css';
@@ -13,7 +14,7 @@ import { isTabletStory } from './about/tablet-layout.js';
 import {
   aboutHandoffProgress, departingCardOffset, aboutHeadPose,
   aboutIntroPose, aboutHeadOpacity, aboutHeadingReveal,
-  aboutToolsHeadBlend, aboutToolsHeadOffset,
+  aboutToolsHeadBlend, aboutToolsHeadOffset, aboutLogoHeadOffset,
 } from './AboutHandoffMotion.js';
 import { BEFORE_ORBIT, spiralGalleryPose, galleryHeadPlacement, galleryRowOffset, GALLERY_FOCAL, TRAIN_START, TRAIN_END } from './SpiralGalleryMotion.js';
 import {
@@ -35,7 +36,7 @@ export const PROJECTS = [
   { image: 7, name: 'Chick Muy Caliente', description: 'Branding and promotional design.' },
   { image: 5, name: 'Better Mate', description: 'An expressive identity for Better Mate.' },
   { image: 11, name: 'Brewty', description: 'Coffee branding and visual identity.' },
-  { image: 2, name: 'Nurusa', description: 'Healthy food service branding.' },
+  { image: 2, name: 'NURUSH', description: 'Healthy food service branding.' },
   { image: 1, name: 'Inkzilla', description: 'Tattoo shop identity and visual design.' },
   { image: 10, id: 'chit-chat', name: 'Chit-Chat', description: 'Podcast concept and visual identity.' },
 ];
@@ -158,6 +159,7 @@ export default function ProjectsSequence() {
     let active = -1;
     let showing = false;
     let disposed = false;
+    let rotationPending=false,stableReadingAnchor=null,rotationInterrupted=false;
     const travel = { progress: 0 };
     // The live Home current has an actual clock. Scrolling freezes it, so
     // each sheet rewinds from its exact visible state along its own path.
@@ -221,7 +223,10 @@ export default function ProjectsSequence() {
       return homeMotion.pose(index, age);
     }
 
-    const scrollFocus = () => 0; // Vertical scrolling never cycles projects.
+    const range = () => galleryRange(sectionTop, sectionHeight, height);
+    const scrollFocus = () => sequenceFocus(rotationPending && !rotationInterrupted && Number.isFinite(stableReadingAnchor?.sectionRelative) ? sectionTop+stableReadingAnchor.sectionRelative*sectionHeight : window.scrollY,...range(),PROJECTS.length);
+    const scrollToIndex = (index, behavior='smooth') => window.scrollTo({top:sequenceY(index,...range(),PROJECTS.length),behavior});
+    const galleryExitStart = () => range()[1];
     const canInteract = () =>
       travel.progress >= TRAIN_END - .0001 &&
       window.scrollY >= sectionTop - height * .25 &&
@@ -393,12 +398,10 @@ export default function ProjectsSequence() {
         aboutBottom = scrollY + bounds.bottom;
         toolsTop = toolsPanel ? docTop(toolsPanel) : Infinity;
       }
-      const galleryFocus = loopEnabled && travel.progress >= TRAIN_END
-        ? loopFocus : scrollFocus();
+      const galleryFocus = scrollFocus();
       const galleryActive = scrollY >= sectionTop - height * .25;
       // Render the actual cards until they have swept past the RIGHT edge.
-      const handoff = aboutHandoffProgress(scrollY,
-        sectionTop, sectionHeight, height);
+      const handoff = clamp((scrollY-galleryExitStart()) / Math.max(1,sectionTop+sectionHeight-galleryExitStart()));
       const stageOpacity = smooth(p, .09, .19) *
         (1 - smooth(handoff, .96, 1));
       const isShown = stageOpacity > .008 &&
@@ -423,9 +426,11 @@ export default function ProjectsSequence() {
         mobileHomeToProjects * (1 - mobileProjectsToAbout);
       if (width <= 700) {
         headPlacement.x = -width * .285 * mobileProjectsWeight;
-        headPlacement.shift = -height * .21 * mobileProjectsWeight;
+        headPlacement.shift = (-height * .21 + Math.min(28,Math.max(0,700-height)*.18)) * mobileProjectsWeight;
         headPlacement.scale = 1 - .23 * mobileProjectsWeight;
       }
+      const logoHead=aboutLogoHeadOffset(scrollY,aboutTop,height,width);
+      headPlacement.x+=logoHead.x; headPlacement.shift+=logoHead.y; headPlacement.scale*=logoHead.scale;
       const headOpacity = aboutHeadOpacity(scrollY, aboutBottom, height);
       // Reuse the same GLB: desktop keeps its left slot; phones follow
       // the live centered anchor beneath the Tools heading, reversibly.
@@ -479,7 +484,8 @@ export default function ProjectsSequence() {
           capabilitiesPanel.getBoundingClientRect().top < height);
         aboutSection.dataset.headingVisible =
           passedProjects && actualAboutPastHeader && !toolsEnteredViewport &&
-          !capabilitiesEnteredViewport ? 'true' : 'false';
+          !capabilitiesEnteredViewport && scrollY>=aboutTop+3.01*height ? 'true' : 'false';
+        aboutSection.dataset.sectionLabel=scrollY>=aboutTop+3.01*height?'ABOUT':'';
         aboutSection.style.setProperty('--jw-about-intro-opacity',
           intro.opacity.toFixed(4));
         aboutSection.style.setProperty('--jw-about-intro-lift',
@@ -582,15 +588,14 @@ export default function ProjectsSequence() {
     let tabletViewport = isTabletStory();
     // Tablet rotation is owned by the semantic restore below. Do not let
     // GSAP's delayed global resize refresh restore a pre-rotation scroll Y.
-    let manualTabletRefresh = tabletViewport;
+    let manualTabletRefresh = true;
     const configureTabletRefresh = enabled => {
       ScrollTrigger.config({ autoRefreshEvents: enabled
         ? 'visibilitychange,DOMContentLoaded,load'
         : 'visibilitychange,DOMContentLoaded,load,resize' });
     };
     if (manualTabletRefresh) configureTabletRefresh(true);
-    let rotationFrame = 0, rotationTimer = 0, rotationPending = false, stableReadingAnchor = null;
-    let rotationInterrupted = false;
+    let rotationFrame = 0, rotationTimer = 0;
     // Never keep correcting a rotation after a visitor starts a new gesture.
     const interruptRotation = event => {
       if (rotationPending && (event.type !== 'keydown' ||
@@ -700,7 +705,7 @@ export default function ProjectsSequence() {
       }, 'sine.inOut');
     };
     const rememberReadingAnchor = () => {
-      if (!isTabletStory() || rotationPending || viewportWidth !== window.innerWidth ||
+      if (rotationPending || viewportWidth !== window.innerWidth ||
           viewportHeight !== window.innerHeight) return;
       const y = window.scrollY, center = window.innerHeight * .5;
       if (snapState === 'settled' && restingInGallery()) {
@@ -709,6 +714,18 @@ export default function ProjectsSequence() {
       }
       if (y <= pinned.end && aboutSection?.getBoundingClientRect().top > center) {
         stableReadingAnchor = { progress: clamp((y - pinned.start) / Math.max(1, pinned.end - pinned.start)) };
+        return;
+      }
+      if(y<aboutTop && y>pinned.end){
+        stableReadingAnchor={sectionRelative:(y-sectionTop)/Math.max(1,sectionHeight)};
+        return;
+      }
+      if(y>=aboutTop && y<aboutTop+3.37*height){
+        stableReadingAnchor={logoRelative:(y-aboutTop)/Math.max(1,height)};
+        return;
+      }
+      if(toolsPanel && y>=toolsTop && y<toolsTop+toolsPanel.offsetHeight){
+        stableReadingAnchor={node:toolsPanel,fraction:(y-toolsTop)/Math.max(1,toolsPanel.offsetHeight),edge:true};
         return;
       }
       const nodes = [section, aboutSection?.querySelector('.jw-about-statement'),
@@ -743,26 +760,9 @@ export default function ProjectsSequence() {
         Math.max(pinned.end - pinned.start, 1));
       travel.progress = exact;
       render();
-      // A single gesture on any device may begin inside Home's pinned scroll.
-      // After passing the gallery it must NEVER rearm on the way to About.
-      const fromHome = mayAutoLandFromHome(
-        previous, y, pinned.end, aboutTop, height);
-      const approachingGallery = fromHome && (
-        shouldAutoLand(exact, previous, y, snapState,
-          HOME_AUTO_LAND_PHASE, 1.001) ||
-        (snapState === 'idle' && !Number.isFinite(previous) &&
-          exact >= HOME_AUTO_LAND_PHASE)
-      );
-      if (approachingGallery) {
-        startLanding();
-      } else if (snapState === 'idle' && restingInGallery()) {
-        // Direct #work navigation, browser history, or reverse from About.
-        markGallerySettled();
-      } else if (snapState === 'settled' &&
-          (y < sectionTop - height * .25 ||
-           y >= sectionTop + sectionHeight - height * .18)) {
-        snapState = 'idle';
-      }
+      // The lab has no auto-landing or scroll interception. Native scroll
+      // reaches each focus and then advances to the existing About handoff.
+      if (snapState !== 'leaving' && snapState !== 'landing') snapState='idle';
     };
     const wake = () => {
       if (!disposed && !syncFrame && !document.hidden && !openedRef.current)
@@ -774,7 +774,7 @@ export default function ProjectsSequence() {
       const dt = lastAnimationFrame ?
         Math.min(.25, Math.max(0, (now - lastAnimationFrame) / 1000)) : 0;
       lastAnimationFrame = now;
-      if (viewportWidth !== window.innerWidth && (tabletViewport || isTabletStory())) onResize();
+      if (viewportWidth !== window.innerWidth || (window.innerWidth>700 && viewportHeight!==window.innerHeight)) onResize();
       syncFromScroll();
       if (dragFramePending) render();
       // Gallery focus changes only during an intentional drag or a finite
@@ -802,16 +802,15 @@ export default function ProjectsSequence() {
       // on that event can recalculate pin positions and cancel the gallery
       // landing mid-flight. Real rotation/width changes still refresh.
       const nextTablet = isTabletStory();
-      if (nextTablet !== manualTabletRefresh) {
-        manualTabletRefresh = nextTablet;
-        configureTabletRefresh(nextTablet);
+      const widthChanged=window.innerWidth!==viewportWidth;
+      const heightChanged=window.innerHeight!==viewportHeight;
+      if(!widthChanged&&!heightChanged)return;
+      // Phone browser chrome may change only visual viewport height; retain
+      // the stable svh artboard when no real layout geometry has changed.
+      if(!widthChanged && window.innerWidth<=700 && stableStageHeight()===height){
+        viewportHeight=window.innerHeight;return;
       }
-      if (nextTablet || tabletViewport) {
-        const widthChanged = window.innerWidth !== viewportWidth;
-        const heightChanged = window.innerHeight !== viewportHeight;
-        // Browser chrome can change the height in several separate events.
-        // A tablet rotation is one width transition, not multiple restores.
-        if (!widthChanged && (!rotationPending || !heightChanged)) { viewportHeight=window.innerHeight; return; }
+      {
         viewportWidth = window.innerWidth;
         viewportHeight = window.innerHeight;
         tabletViewport = nextTablet;
@@ -827,6 +826,23 @@ export default function ProjectsSequence() {
           traceRotation('begin',{scrollY,anchor:stableReadingAnchor?.node?.dataset.story||stableReadingAnchor?.node?.id||null});
         }
         const anchor = stableReadingAnchor;
+        // Maintain the visible scene at every resize event, rather than
+        // waiting until the debounced ScrollTrigger refresh has finished.
+        // This removes the temporary jump to an adjacent identity/project.
+        measure();
+        if(anchor && !rotationInterrupted){
+          let provisional=window.scrollY;
+          if(anchor.gallery) provisional=galleryAnchor();
+          else if(Number.isFinite(anchor.sectionRelative)) provisional=sectionTop+anchor.sectionRelative*sectionHeight;
+          else if(Number.isFinite(anchor.logoRelative)) provisional=aboutTop+anchor.logoRelative*height;
+          else if(Number.isFinite(anchor.progress)) provisional=pinned.start+anchor.progress*4.25*height;
+          else if(anchor.node?.isConnected) provisional=docTop(anchor.node)+anchor.fraction*anchor.node.getBoundingClientRect().height-(anchor.edge?0:window.innerHeight*.5);
+          if(Number.isFinite(provisional)){
+            window.scrollTo({top:Math.max(0,Math.min(provisional,document.documentElement.scrollHeight-window.innerHeight)),left:0,behavior:'instant'});
+            seekTravel(window.scrollY,pinned);
+          }
+        }
+
         clearTimeout(rotationTimer);
         cancelAnimationFrame(rotationFrame);
         rotationTimer = window.setTimeout(() => {
@@ -846,10 +862,14 @@ export default function ProjectsSequence() {
             let destination = window.scrollY;
             const target = () => {
               if (anchor?.gallery) return galleryAnchor();
+              if (anchor && Number.isFinite(anchor.sectionRelative))
+                return sectionTop+anchor.sectionRelative*sectionHeight;
+              if (anchor && Number.isFinite(anchor.logoRelative))
+                return aboutTop+anchor.logoRelative*height;
               if (anchor && Number.isFinite(anchor.progress))
                 return pinned.start + anchor.progress * (pinned.end-pinned.start);
               if (anchor?.node?.isConnected)
-                return docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - window.innerHeight*.5;
+                return docTop(anchor.node) + anchor.fraction * anchor.node.getBoundingClientRect().height - (anchor.edge?0:window.innerHeight*.5);
               return window.scrollY;
             };
             const finish = () => {
@@ -883,24 +903,6 @@ export default function ProjectsSequence() {
         }, 180);
         return;
       }
-      viewportWidth=window.innerWidth; viewportHeight=window.innerHeight; tabletViewport=nextTablet;
-      if (window.innerWidth === width && stableStageHeight() === height) return;
-      const wasLanding = snapState === 'landing';
-      const wasLeaving = snapState === 'leaving';
-      cancelScrollTween();
-      measure();
-      ScrollTrigger.refresh();
-      if (wasLanding) {
-        const root = document.documentElement;
-        const original = root.style.scrollBehavior;
-        root.style.scrollBehavior = 'auto';
-        window.scrollTo(0, galleryAnchor());
-        root.style.scrollBehavior = original;
-        markGallerySettled();
-      } else if (wasLeaving) {
-        snapState = 'idle';
-      }
-      render();
     };
     let verticalIntentDirection = 0;
     const deliberateVertical = (dx, dy, now) => {
@@ -1155,85 +1157,23 @@ export default function ProjectsSequence() {
       pick: pickGalleryCard,
       hover: hoverGalleryCard,
       selectAndOpen(index) {
-        if (!canInteract() || index < 0 || index >= PROJECTS.length)
-          return false;
+        if (!canInteract() || index < 0 || index >= PROJECTS.length) return false;
         hoverGalleryCard(-1);
-        loopFocus = loopEnabled ? loopFocus : scrollFocus();
-        if (!loopEnabled) loopTarget = nearestGalleryIndex(loopFocus);
-        loopEnabled = true;
-        loopDragging = false;
-        // Focus the chosen side sheet FIRST; open its existing reader only
-        // after the paper is in the approved central position.
-        settleTo(index, () => setOpenedProject(PROJECTS[index]));
+        animatePageTo(sequenceY(index,...range(),PROJECTS.length),.38,()=>setOpenedProject(PROJECTS[index]),'sine.inOut');
         return true;
       },
       returnToGallery() {
-        measure();
-        cancelScrollTween();
-        const root = document.documentElement;
-        const previous = root.style.scrollBehavior;
-        root.style.scrollBehavior = 'auto';
-        window.scrollTo(0, galleryAnchor());
-        root.style.scrollBehavior = previous;
-        pinned.update();
-        syncFromScroll();
-        markGallerySettled();
+        measure(); cancelScrollTween();
+        scrollToIndex(activeRef.current,'instant');
+        pinned.update(); syncFromScroll(); render();
       },
-      hold() {
-        loopTween?.pause();
-      },
-      resume() {
-        if (!loopDragging) loopTween?.resume();
-      },
-      beginDrag() {
-        if (!canInteract()) return;
-        cancelTween();
-        loopFocus = loopEnabled ? loopFocus : scrollFocus();
-        if (!loopEnabled) loopTarget = nearestGalleryIndex(loopFocus);
-        loopEnabled = true;
-        loopDragging = true;
-        dragOrigin = loopFocus;
-        dragTarget = loopTarget;
-      },
-      drag(deltaX) {
-        if (!loopDragging) return;
-        const spacing = (width <= 700 ? Math.min(width * .46, 205) : Math.min(width * .218, 290));
-        // Drag follows the finger, but never previews more than one card.
-        const preview = clamp(deltaX, -spacing * .9, spacing * .9);
-        loopFocus = dragGalleryFocus(dragOrigin, preview, spacing);
-        // On larger displays, pointer events can outpace the display.
-        // Keep the newest exact focus and paint once via the existing clock.
-        // The approved phone path remains unchanged.
-        if (width > 700) { dragFramePending = true; wake(); }
-        else render();
-      },
-      release(direction) {
-        if (!loopDragging) return;
-        loopDragging = false;
-        // A short/cancelled swipe returns to its original card.
-        // Either intentional direction moves ONE card and then stops.
-        settleTo(stepGalleryFocus(dragTarget, direction));
-      },
+      hold(){}, resume(){}, beginDrag(){}, drag(){}, release(){},
       start(direction) {
         if (!canInteract()) return false;
-        hoverGalleryCard(-1);
-        loopFocus = loopEnabled ? loopFocus : scrollFocus();
-        if (!loopEnabled) loopTarget = nearestGalleryIndex(loopFocus);
-        loopEnabled = true;
-        loopDragging = false;
-        settleTo(stepGalleryFocus(loopTarget, direction));
+        scrollToIndex(Math.max(0,Math.min(PROJECTS.length-1,activeRef.current+direction)));
         return true;
       },
-      select(index) {
-        if (!canInteract()) return false;
-        hoverGalleryCard(-1);
-        loopFocus = loopEnabled ? loopFocus : scrollFocus();
-        if (!loopEnabled) loopTarget = nearestGalleryIndex(loopFocus);
-        loopEnabled = true;
-        loopDragging = false;
-        settleTo(index);
-        return true;
-      },
+      select(index) { scrollToIndex(index); return true; },
     };
     let stopToolsIntent = null;
     const clearToolsIntent = () => stopToolsIntent?.();
@@ -1290,7 +1230,7 @@ export default function ProjectsSequence() {
       event.preventDefault();
       clearToolsIntent();
       window.history.replaceState(null, '', '#work');
-      startLanding();
+      scrollToIndex(0);
     };
     const navigatePastGallery = event => {
       // Explicit About/Contact links must not be intercepted by the
@@ -1339,20 +1279,8 @@ export default function ProjectsSequence() {
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
-    window.addEventListener('wheel', onVerticalWheel,
-      { passive: false, capture: true });
-    // Wheel events must be heard over the artwork, captions AND controls.
-    // Listening only on the swipe plane misses trackpad gestures whenever
-    // a different overlay receives the event.
-    window.addEventListener('wheel', onGalleryWheel,
-      { passive: false, capture: true });
-    window.addEventListener('touchstart', onTouchStart, { passive: true, capture: true });
-    window.addEventListener('touchmove', onTouchMove,
-      { passive: false, capture: true });
-    window.addEventListener('touchend', onTouchEnd, { passive: true, capture: true });
-    const onTouchCancel = () => { touchOrigin = null; };
-    window.addEventListener('touchcancel', onTouchCancel, { passive: true, capture: true });
-    window.addEventListener('keydown', onScrollKey);
+    const onTouchCancel = () => { touchOrigin=null; };
+    // Only native page gestures advance the gallery, including touch and keys.
     document.addEventListener('click', navigateToGallery);
     document.addEventListener('click', navigatePastGallery);
     reduced.addEventListener?.('change', onReduced);
@@ -1370,6 +1298,7 @@ export default function ProjectsSequence() {
     ScrollTrigger.refresh();
     measure();
     syncFromScroll();
+    rememberReadingAnchor();
     window.addEventListener('jw-paper-fallback', render);
     window.addEventListener('jw-reader-change', wake);
     document.addEventListener('visibilitychange', wake);
@@ -1422,6 +1351,8 @@ export default function ProjectsSequence() {
       home.style.removeProperty('--jw-home-blow');
       if (aboutSection) {
         delete aboutSection.dataset.headingVisible;
+        delete aboutSection.dataset.sectionLabel;
+        aboutSection.style.removeProperty("--jw-logo-label-blend");
         aboutSection.style.removeProperty('--jw-about-intro-opacity');
         aboutSection.style.removeProperty('--jw-about-intro-lift');
       }

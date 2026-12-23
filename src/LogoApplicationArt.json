@@ -1,0 +1,224 @@
+{
+  "coffeeology": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/2bbf9e024d5ddd2210734f46cfa99d8e_coffeeology-1.webp",
+      "source": "Coffeeology-02-Cafe-and-Pour-Over.jpg",
+      "crop": [
+        0,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/4d2aa82c338e6344c52b10415505e0ef_coffeeology-2.webp",
+      "source": "Coffeeology-02-Cafe-and-Pour-Over.jpg",
+      "crop": [
+        0.5,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "crane-chow": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/0314d540509ff0222b37e6fd489c7b5d_crane-chow-1.webp",
+      "source": "Crane-Chow-01-Counter-Pickup.jpg",
+      "crop": [
+        0,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/badbf450920ae393c5a9608bc86113b0_crane-chow-2.webp",
+      "source": "Crane-Chow-Sidewalk-Lunch-Refined.png",
+      "crop": [
+        0.5,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "elite-dominion": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/1293a7b4db0935175de3ddd376b9a103_elite-dominion-1.webp",
+      "source": "Elite-Dominion-05-Flag-and-Legal-Services.jpg",
+      "crop": [
+        0,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/b8f9ce81f6fec080ef76ae097186aa7e_elite-dominion-2.webp",
+      "source": "Elite-Dominion-02-Letter-Size-Folio.jpg",
+      "crop": [
+        0,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "hasty-movers": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/c321e55096c2dd166b16d9bcd94626f6_hasty-movers-1.webp",
+      "source": "Hasty-Movers-Both-Boxes-Black-Logo.png",
+      "crop": [
+        0,
+        1,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/5161a2d931ec1125da359a28574e96e5_hasty-movers-2.webp",
+      "source": "Hasty-Movers-On-the-Job.jpg",
+      "crop": [
+        0,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "hoplock": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/ec7eba48342f2c6e0f19c2330fe72e6e_hoplock-1.webp",
+      "source": "HopLock-02-Mobile-Locksmith.jpg",
+      "crop": [
+        0,
+        0.5,
+        0.57
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/ef3828e05a4979a71cf76c1dd8204c79_hoplock-2.webp",
+      "source": "HopLock-02-Mobile-Locksmith.jpg",
+      "crop": [
+        0.5,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "inkzilla": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/5cfc201366c85e36383a08070c880a75_inkzilla-1.webp",
+      "source": "InKzilla-Instagram-In-Use.jpg",
+      "crop": [
+        0,
+        1,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/6a37e289d39949a4c91b84643721c3cc_inkzilla-2.webp",
+      "source": "InKzilla-Box-Outline-and-Packaging.png",
+      "crop": [
+        0.5,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "lander": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/f02a87adad32f02cffbf5a1c58656153_lander-1.webp",
+      "source": "Lander-02-In-Use.jpg",
+      "crop": [
+        0,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/cad657a24c958da542d096d6ba31c3fc_lander-2.webp",
+      "source": "Lander-02-In-Use.jpg",
+      "crop": [
+        0.5,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "motivx": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/93629cc53742a81fb77d91cdca40c11d_motivx-1.webp",
+      "source": "MotivX-02-In-Use-Wordmark-Led.jpg",
+      "crop": [
+        0,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/6f29debeffe9d4bc30893a3ff9712e6e_motivx-2.webp",
+      "source": "MotivX-02-In-Use-Wordmark-Led.jpg",
+      "crop": [
+        0.5,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "nurush": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/f5b744f8e97693150a45b5fc38f0b954_nurush-1.webp",
+      "source": "NURUSH-Grocery-Bag-Mockup.png",
+      "crop": [
+        0,
+        1,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/db47db19a8f96e76fe3caef54fa96011_nurush-2.webp",
+      "source": "NURUSH-Shop-Homepage-Instagram.png",
+      "crop": [
+        0,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "union-church": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/5eb8123d968f679fb74496b085527c09_union-church-1.webp",
+      "source": "Union-Church-02-Soft-Fade.jpg",
+      "crop": [
+        0.46,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "victor-valor": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/c4c3867fb7380b4c73b4e2aea1a76b8e_victor-valor-1.webp",
+      "source": "Victor-Valor-02-Outdoor-Pickup-Letter-Size-Folder.png",
+      "crop": [
+        0,
+        0.5,
+        0.5
+      ]
+    },
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/713d88e530111d1c9f2e94bea65fbbaa_victor-valor-2.webp",
+      "source": "Victor-Valor-02-Navy-Grant-Folder.png",
+      "crop": [
+        0.5,
+        1,
+        0.5
+      ]
+    }
+  ],
+  "vyra-studios": [
+    {
+      "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/3f4ce9859c4ca6505b934ea80951b44d_vyra-studios-1.webp",
+      "source": "Vyra-Studios-02-Editing-Suite.jpg",
+      "crop": [
+        0.48,
+        1,
+        0.5
+      ]
+    }
+  ]
+}

@@ -3,7 +3,7 @@
    The independent next wheel/swipe still unlocks the same card gallery. */
 #root .jw-projects-journey {
   position: relative;
-  height: 72svh;
+  height: 402svh;
   min-height: 520px;
   background: transparent;
   scroll-margin-top: 0;
@@ -396,4 +396,37 @@ body:not(.jw-live-paper-ready)
     box-shadow: none;
     border: 0;
   }
+}
+
+#root .jw-projects-stage__controls { touch-action: pan-y; }
+.jw-projects-stage__swipe-surface { cursor: default; }
+
+/* Keep the Projects wordmark, 3D profile and active case copy distinct.
+   Reserve the center for the original head/cards, never stretch the title. */
+@media(min-width:701px){
+ .jw-projects-stage__information h2{font-size:clamp(28px,4.55vw,72px);max-width:34vw;line-height:1.08;}
+ .jw-projects-stage__details{top:clamp(116px,16.5vh,185px);}
+}
+@media(max-width:700px){
+ .jw-projects-stage__information h2{left:7%;font-size:clamp(30px,7.8vw,48px);top:clamp(80px,11svh,110px);line-height:1.06;}
+ .jw-projects-stage__details{top:max(150px,19svh);left:45%;right:4%;width:51%;}
+ .jw-projects-stage__details h3{margin-bottom:12px;line-height:1.12;}
+}
+
+/* Both actions are peers: always one row, never a wrapped button stack.
+   Two equal flexible cells keep the full hit areas even on 320px phones. */
+.jw-projects-stage__case-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(5px,1vw,10px);align-items:stretch;}
+.jw-projects-stage__case-actions .jw-case-open-button{width:100%;min-width:0;min-height:44px;white-space:normal;line-height:1.15;text-align:center;padding:8px clamp(5px,1vw,13px);}
+.jw-projects-stage__case-actions .jw-case-open-button>span:first-child{min-width:0;}
+.jw-projects-stage__case-actions .jw-case-open-button:only-child{grid-column:1/-1;width:max-content;max-width:100%;}
+@media(max-width:900px){
+ .jw-projects-stage__case-actions .jw-case-open-button{font-size:clamp(10px,2.65vw,12px);padding:7px 5px;gap:3px;}
+ .jw-projects-stage__case-actions .jw-case-open-button__icon{display:none;}
+}
+
+/* On wide screens the actual paper sheet and DOM fallback share a bounded
+   height. This frees the lower gallery lane without sacrificing footer
+   controls or allowing cover art to obscure the tilting head. */
+@media(min-width:701px){
+ .jw-projects-stage__card{width:min(max(210px,26vw),370px,40svh);height:min(46svh,425px);}
 }

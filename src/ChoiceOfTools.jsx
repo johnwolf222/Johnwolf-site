@@ -1,4 +1,5 @@
 import React, {useEffect, useRef, useState} from 'react';
+import {sequenceFocus, sequenceY} from './ScrollLabMotion.mjs';
 import {wrapToolIndex, toolWheelPose, toolStepsFromDrag} from './about/tool-wheel-geometry.js';
 import './ChoiceOfTools.css';
 
@@ -41,85 +42,45 @@ export default function ChoiceOfTools() {
   const suppressClickUntil = useRef(0);
   const activeTool = CHOICE_OF_TOOLS[selectedIndex];
 
-  const rotate = delta => setSelectedIndex(current =>
-    wrapToolIndex(current + delta, CHOICE_OF_TOOLS.length));
-
-  // Wheel and trackpad scrolling rotates only when actually over an icon.
-  // Elsewhere, the page keeps its approved natural scrolling and snap.
-  useEffect(() => {
-    const wheel = wheelRef.current;
-    if (!wheel) return undefined;
-    let accumulated = 0;
-    let latest = 0;
-    const onWheel = event => {
-      if (event.ctrlKey || event.metaKey || !event.deltaY ||
-          Math.abs(event.deltaX) > Math.abs(event.deltaY) ||
-          !event.target.closest('.jw-about-tools__item')) return;
-      event.preventDefault();
-      const now = performance.now();
-      if (now - latest > 320) accumulated = 0;
-      latest = now;
-      accumulated += event.deltaY;
-      const steps = Math.trunc(accumulated / 65);
-      if (steps) {
-        rotate(Math.max(-3, Math.min(3, steps)));
-        accumulated -= steps * 65;
-      }
+  const stageRef = useRef(null);
+  const [focus, setFocus] = useState(0);
+  const [stageOpacity,setStageOpacity]=useState(1);
+  const seek = index => {
+    const node=stageRef.current;
+    if(!node)return;
+    const start=window.scrollY+node.getBoundingClientRect().top;
+    window.scrollTo({top:sequenceY(index,start,start+Math.max(1,node.offsetHeight-window.innerHeight),CHOICE_OF_TOOLS.length),behavior:'smooth'});
+  };
+  useEffect(()=>{
+    let frame=0;
+    const update=()=>{
+      frame=0;
+      const node=stageRef.current;if(!node)return;
+      const start=window.scrollY+node.getBoundingClientRect().top;
+      const next=sequenceFocus(window.scrollY,start,start+Math.max(1,node.offsetHeight-window.innerHeight),CHOICE_OF_TOOLS.length);
+      const exit=start+node.offsetHeight-window.innerHeight;
+      setStageOpacity(Math.max(0,1-Math.max(0,(window.scrollY-exit)/(window.innerHeight*.32))));
+      setFocus(next);
+      setSelectedIndex(Math.round(next));
     };
-    wheel.addEventListener('wheel', onWheel, {passive: false});
-    return () => wheel.removeEventListener('wheel', onWheel);
-  }, []);
-
-  const onPointerDown = event => {
-    if ((!mobile && !event.target.closest('.jw-about-tools__item')) ||
-        (event.pointerType === 'mouse' && event.button !== 0) || !event.isPrimary) return;
-    dragRef.current = {id: event.pointerId, x: event.clientX, y: event.clientY,
-      horizontal: mobile, index: selectedIndex, moving: false};
-  };
-  const onPointerMove = event => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    const traveled = drag.horizontal ? drag.x - event.clientX : drag.y - event.clientY;
-    const cross = drag.horizontal ? drag.y - event.clientY : drag.x - event.clientX;
-    if (!drag.moving && (Math.abs(traveled) < 12 || Math.abs(traveled) <= Math.abs(cross))) return;
-    if (!drag.moving) {
-      drag.moving = true;
-      try { event.currentTarget.setPointerCapture(event.pointerId); } catch {}
-    }
-    const steps = toolStepsFromDrag(traveled);
-    setSelectedIndex(wrapToolIndex(drag.index + steps, CHOICE_OF_TOOLS.length));
-  };
-  const onPointerUp = event => {
-    const drag = dragRef.current;
-    if (!drag || drag.id !== event.pointerId) return;
-    dragRef.current = null;
-    const distance = drag.horizontal ? drag.x - event.clientX : drag.y - event.clientY;
-    const cross = drag.horizontal ? drag.y - event.clientY : drag.x - event.clientX;
-    if (drag.moving || (Math.abs(distance) > 12 && Math.abs(distance) > Math.abs(cross))) {
-      const steps = toolStepsFromDrag(distance) ||
-        (Math.abs(distance) >= 28 ? Math.sign(distance) : 0);
-      setSelectedIndex(wrapToolIndex(drag.index + steps, CHOICE_OF_TOOLS.length));
-      suppressClickUntil.current = performance.now() + 350;
-    }
-    if (event.currentTarget.hasPointerCapture?.(event.pointerId))
-      event.currentTarget.releasePointerCapture(event.pointerId);
-  };
-  const onPointerCancel = () => { dragRef.current = null; };
-  const onKeyDown = event => {
-    const delta = event.key === 'ArrowUp' || event.key === 'ArrowLeft' ? -1 :
-      event.key === 'ArrowDown' || event.key === 'ArrowRight' ? 1 : 0;
-    if (!delta && event.key !== 'Home' && event.key !== 'End') return;
+    const schedule=()=>{if(!frame)frame=requestAnimationFrame(update);};
+    window.addEventListener('scroll',schedule,{passive:true});
+    window.addEventListener('resize',schedule,{passive:true});
+    const observer=new ResizeObserver(schedule);if(stageRef.current)observer.observe(stageRef.current);
+    update();
+    return()=>{window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);observer.disconnect();cancelAnimationFrame(frame);};
+  },[]);
+  const onKeyDown=event=>{
+    const delta=['ArrowUp','ArrowLeft'].includes(event.key)?-1:['ArrowDown','ArrowRight'].includes(event.key)?1:0;
+    if(!delta&&!['Home','End'].includes(event.key))return;
     event.preventDefault();
-    const next = event.key === 'Home' ? 0 :
-      event.key === 'End' ? CHOICE_OF_TOOLS.length - 1 :
-      wrapToolIndex(selectedIndex + delta, CHOICE_OF_TOOLS.length);
-    setSelectedIndex(next);
-    buttonsRef.current[next]?.focus();
+    const next=event.key==='Home'?0:event.key==='End'?CHOICE_OF_TOOLS.length-1:Math.max(0,Math.min(CHOICE_OF_TOOLS.length-1,selectedIndex+delta));
+    seek(next);buttonsRef.current[next]?.focus({preventScroll:true});
   };
-
   return (
-    <section id="about-tools" className="jw-about-tools"
+    <section id="about-tools" ref={stageRef} className="jw-about-tools"
       aria-labelledby="jw-about-tools-heading" data-active-tool={activeTool.id}>
+      <div className="jw-tools-scroll-stage" style={{opacity:stageOpacity}}>
       <div className="jw-about-tools__glow" aria-hidden="true"/>
       <h3 id="jw-about-tools-heading" className="jw-about-tools__heading">
         <span>MY </span><span>CHOICE OF TOOLS</span>
@@ -133,14 +94,12 @@ export default function ChoiceOfTools() {
         <p key={activeTool.id + '-detail'} className="jw-about-tools__description">
           {activeTool.detail}
         </p>
-        <p className="jw-about-tools__hint" aria-hidden="true">{mobile ? 'SWIPE LEFT OR RIGHT TO ROTATE' : 'SWIPE UP OR DOWN TO ROTATE'}</p>
+        <p className="jw-about-tools__hint" aria-hidden="true">SCROLL TO EXPLORE</p>
       </div>
       <div className="jw-about-tools__wheel" ref={wheelRef}
-        role="group" aria-label={mobile ? 'Tools wheel: swipe left or right, tap an icon, or use arrow keys' : 'Tools wheel: swipe vertically, click an icon, or use arrow keys'}
-        onPointerDown={onPointerDown} onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp} onPointerCancel={onPointerCancel}>
+        role="group" aria-label="Tools wheel: scroll vertically, select a tool, or use arrow keys">
         {CHOICE_OF_TOOLS.map((tool, index) => {
-          const pose = toolWheelPose(index, selectedIndex, CHOICE_OF_TOOLS.length);
+          const pose = toolWheelPose(index, focus, CHOICE_OF_TOOLS.length);
           return <button key={tool.id} type="button"
             ref={el => { buttonsRef.current[index] = el; }}
             className={'jw-about-tools__item' +
@@ -159,18 +118,12 @@ export default function ChoiceOfTools() {
             tabIndex={(mobile ? pose.mobileVisible : pose.visible) ? 0 : -1}
             aria-hidden={mobile ? !pose.mobileVisible : undefined}
             onKeyDown={onKeyDown}
-            onFocus={event => {
-              if (event.currentTarget.matches(':focus-visible'))
-                setSelectedIndex(index);
-            }}
-            onClick={() => {
-              if (performance.now() < suppressClickUntil.current) return;
-              setSelectedIndex(index);
-            }}>
+            onClick={() => seek(index)}>
             <img className="jw-about-tools__logo" src={tool.src} alt=""
               loading="lazy" decoding="async" draggable={false}/>
           </button>;
         })}
+      </div>
       </div>
     </section>
   );

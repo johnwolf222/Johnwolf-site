@@ -69,8 +69,8 @@ export function aboutIntroPose(progress, viewportHeight) {
 // Keep the approved GLB through the whole long-form story. Only at Contact
 // does it leave, with the same deterministic inverse while reverse scrolling.
 export function aboutHeadOpacity(scrollY, aboutBottom, viewportHeight) {
-  const start = aboutBottom - viewportHeight * .56;
-  const end = aboutBottom - viewportHeight * .08;
+  const start = aboutBottom - viewportHeight * 1.05;
+  const end = aboutBottom - viewportHeight * .67;
   return 1 - ease((scrollY - start) / Math.max(1, end - start));
 }
 
@@ -101,4 +101,23 @@ export function aboutToolsHeadOffset(progress, viewportWidth) {
 export function aboutHeadingReveal(scrollY, aboutTop, viewportHeight) {
   if (!Number.isFinite(aboutTop)) return 0;
   return ease((scrollY - aboutTop) / Math.max(1, viewportHeight * .09));
+}
+
+
+export function aboutLogoPhase(scrollY,aboutTop,viewportHeight) {
+  if(!Number.isFinite(aboutTop)||viewportHeight<=0)return 0;
+  const relative=(scrollY-aboutTop)/viewportHeight;
+  return ease((relative-.16)/.37)*(1-ease((relative-2.79)/.58));
+}
+// Direct lateral travel, subtly lifted on compact displays only to keep
+// the head clear of the two portrait cards. Story rest pose is unchanged.
+export function aboutLogoHeadOffset(scrollY,aboutTop,viewportHeight,viewportWidth){
+ const blend=aboutLogoPhase(scrollY,aboutTop,viewportHeight);
+ const phone=viewportWidth<=700;
+ const headX=-viewportWidth*(phone?.38:.31);
+ // Keep the head's silhouette ABOVE the full horizontal transit lane.
+ // On short phones, cancel the 260px artboard minimum before placing it.
+ const headY=phone?(-viewportHeight*.10-Math.max(0,260-viewportHeight*.5)):-viewportHeight*.20;
+ const targetScale=phone?(viewportHeight<520?.60:.68):.72;
+ return {x:headX*blend,y:headY*blend,scale:1+(targetScale-1)*blend};
 }

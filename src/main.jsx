@@ -261,7 +261,7 @@ function Contact(){
 
 
 function App(){
- useEffect(() => installSectionBoundarySnap(), []);
+ // Native scroll is the only progression engine inside the light-motion lab.
  return <div>
   <VisualContinuity/>
   <PurpleCursor/>

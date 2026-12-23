@@ -152,3 +152,7 @@ html.purple-native-cursor *::after{cursor:url("data:image/png;base64,iVBORw0KGgo
   }
   #root .about h2 { font-size: clamp(45px, 10vw, 70px); }
 }
+
+/* Scroll Lab: horizontal scene motion must not become document panning. */
+html,body,#root{max-inline-size:100%;overflow-x:clip;overflow-y:visible;}
+body,#root{min-inline-size:0;inline-size:100%;}

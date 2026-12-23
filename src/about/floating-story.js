@@ -163,7 +163,7 @@ export function installFloatingStory(scene,camera,stage,about){
   radiusY=mobile?vh*.115*worldPerPixel:clamp(vh*.214*worldPerPixel,.60,1.08);
   const fontPx=mobile?clamp(vw*.051,19,21):clamp(vw*.019,18,25);
   const lineHeightPx=fontPx*(mobile?1.45:1.47);
-  let nextTop=vh*(mobile?1.16:1.16);
+  let nextTop=window.innerHeight*4.01;
   articles.forEach((article,index)=>{
    const left=article.classList.contains('story-left');
    const paragraphs=[...article.querySelectorAll('p')];
@@ -246,6 +246,7 @@ export function installFloatingStory(scene,camera,stage,about){
    if(Number.isFinite(modelBounds.halfHeight))ry=Math.max(ry,modelBounds.halfHeight+.12);
   }
   const scrolling=scrollSmooth-aboutStart;
+  const storyCanPaint=window.scrollY>=aboutStart+3.01*window.innerHeight;
   const impactAge=performance.now()/1000-impactAt;
   const waveActive=impactAge>=0&&impactAge<1.7;
   const reduced=reducedMotion.matches;
@@ -280,7 +281,7 @@ export function installFloatingStory(scene,camera,stage,about){
    wave.strength.value=envelope;
    wave.amplitude.value=14.0;
    mesh.position.x=data.baseX;
-   mesh.visible=pixelY>-150&&pixelY<vh+150;
+   mesh.visible=storyCanPaint&&pixelY>-150&&pixelY<vh+150;
    // Each line has a list of its exact word advances measured by canvas.
    // Highlight only the token under the pointer, not the whole paragraph.
    const hovered=cursorInside&&mesh.visible

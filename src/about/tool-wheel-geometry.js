@@ -7,9 +7,9 @@ export function wrapToolIndex(index, length) {
   return ((index % length) + length) % length;
 }
 export function relativeToolOffset(index, selected, count) {
-  if (!Number.isInteger(index) || !Number.isInteger(selected) ||
+  if (!Number.isInteger(index) || !Number.isFinite(selected) ||
       !Number.isInteger(count) || count < 1) return 0;
-  const forward = wrapToolIndex(index - selected, count);
+  const forward = ((index-selected)%count+count)%count;
   return forward > count / 2 ? forward - count : forward;
 }
 export function toolWheelPose(index, active, count) {
@@ -27,10 +27,10 @@ export function toolWheelPose(index, active, count) {
     bottomY: (50 * (1 - Math.cos(angle))).toFixed(3) + '%',
     mobileX: (50 + 69 * Math.sin(mobileAngle)).toFixed(3) + '%',
     mobileY: (69 * (1 - Math.cos(mobileAngle))).toFixed(3) + 'vw',
-    mobileVisible: depth <= 2,
+    mobileVisible: depth <= 2.3,
     mobileOpacity: depth > 2 ? 0 : depth === 2 ? .78 : 1,
-    mobileScale: depth === 0 ? 1.32 : depth === 1 ? .93 : .74,
-    scale: depth === 0 ? 1.32 : depth === 1 ? .96 : depth === 2 ? .82 : .71,
+    mobileScale: depth <= 1 ? 1.32 - .39 * depth : depth <= 2 ? .93 - .19*(depth-1) : .74,
+    scale: depth <= 1 ? 1.32 - .36*depth : depth <= 2 ? .96-.14*(depth-1) : .82-.11*Math.min(1,depth-2),
     rotation: (-offset * 12) + 'deg',
     opacity: depth > 3 ? 0 : depth === 3 ? .38 : depth === 2 ? .72 : 1,
     visible: depth <= 3,

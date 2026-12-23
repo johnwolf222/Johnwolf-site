@@ -446,3 +446,23 @@
   #root .about.jw-about-experience .jw-about-message .jw-head-splittable { display: inline; white-space: nowrap; }
   .jw-about-footer { bottom: calc(max(100svh, 440px) + 100svh + 7px); }
 }
+
+@media(min-width:801px){.jw-about-message[data-story="1"]{top:401svh}.jw-about-message[data-story="2"]{top:485svh}.jw-about-message[data-story="3"]{top:570svh}.jw-about-message[data-story="4"]{top:660svh}}
+@media(max-width:800px),(min-width:701px) and (max-width:1366px) and (any-pointer:coarse){.jw-about-story-messages{padding-top:calc(100svh - 110px + 285svh)!important;}}
+
+#root .about.jw-about-experience .jw-about-footer{bottom:calc(var(--lab-tools-height) + 100svh + 7px);}
+
+
+/* The entire About/Tools section is a vertical document; its composite
+   layers may travel left or right without creating a swipeable page. */
+#root .about.jw-about-experience{
+ min-inline-size:0;max-inline-size:100%;
+ overflow-x:clip;overflow-y:visible;
+ touch-action:pan-y pinch-zoom;
+}
+
+/* A viewport resize can reflow the story while a logo is still active.
+   Visibility alone is gated (layout and scroll measurements stay intact). */
+#root .jw-about-experience:not([data-section-label="ABOUT"]) .jw-about-story-messages{
+ visibility:hidden;
+}

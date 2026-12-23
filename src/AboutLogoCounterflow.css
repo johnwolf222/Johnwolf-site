@@ -38,3 +38,67 @@
   .jw-about-logo-counterflow .jw-logo-group[aria-hidden="true"] { display: none; }
   .jw-about-logo-counterflow .jw-logo-slot { width: 16.666667%; padding-inline: 4px; }
 }
+
+
+/* One scroll-seekable editorial stage; real, compact portrait application
+   cards travel laterally. No visible border or surrounding container. */
+.jw-about-experience > .jw-logo-spotlight{top:68svh;height:301svh;display:block;visibility:visible;overflow:visible;z-index:17;}
+.jw-logo-spotlight-stage{position:sticky;top:12svh;height:78svh;width:100%;margin:0 auto;display:block;overflow:visible;}
+.jw-logo-spotlight-mark{position:absolute;top:1svh;left:50%;transform:translateX(-50%);width:min(57vw,460px);height:clamp(84px,24svh,220px);overflow:visible;}
+.jw-logo-spotlight-mark img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;will-change:transform,opacity;mix-blend-mode:multiply;}
+.jw-logo-spotlight-caption{position:absolute;top:26svh;left:50%;transform:translateX(-50%);max-width:80%;font:650 10px/1.35 'DM Sans',Arial,sans-serif;letter-spacing:.15em;text-transform:uppercase;color:#6a577e;text-align:center;}
+.jw-logo-application-cards{position:absolute;inset:0;overflow:visible;pointer-events:none;}
+.jw-logo-application-card{position:absolute;top:36svh;width:min(18vw,23svh,228px);aspect-ratio:4/5;overflow:hidden;border-radius:6px;will-change:transform,opacity;box-shadow:0 9px 24px rgba(27,15,48,.13);}
+.jw-logo-application-card.is-left{left:calc(50% - min(18vw,23svh,228px) - 12px);}
+.jw-logo-application-card.is-right{left:calc(50% + 12px);}
+.jw-logo-application-card.is-solo{left:calc(50% - min(9vw,11.5svh,114px));}
+.jw-logo-application-card img{width:100%;height:100%;display:block;object-fit:cover;}
+@media(max-width:700px){
+ .jw-logo-spotlight-mark{width:min(60vw,300px);height:20svh;top:4svh;}
+ .jw-logo-spotlight-caption{top:25svh;}
+ .jw-logo-application-card{top:40svh;width:min(34vw,24svh,155px);border-radius:5px;}
+ .jw-logo-application-card.is-left{left:calc(50% - min(34vw,24svh,155px) - 7px);}
+ .jw-logo-application-card.is-right{left:calc(50% + 7px);}
+ .jw-logo-application-card.is-solo{left:calc(50% - min(17vw,12svh,77.5px));}
+}
+@media(prefers-reduced-motion:reduce){
+ .jw-logo-spotlight-mark img,.jw-logo-application-card{transform:none!important;will-change:auto;}
+ .jw-logo-spotlight-mark img[aria-hidden="true"],.jw-logo-application-card[aria-hidden="true"]{opacity:0!important;}
+ .jw-logo-spotlight-stage[aria-hidden="false"] .jw-logo-spotlight-mark img[aria-hidden="false"],.jw-logo-spotlight-stage[aria-hidden="false"] .jw-logo-application-card[aria-hidden="false"]{opacity:1!important;}
+}
+
+/* Let the marks fly vertically but never allow an offscreen card to enlarge
+   the document's horizontal scrollable area. clip does not make a sticky
+   scroll container (unlike overflow:hidden on the showcase ancestor). */
+.jw-about-experience > .jw-logo-spotlight{
+ inset-inline:0;inline-size:100%;max-inline-size:100%;
+ overflow-x:clip;overflow-y:visible;
+ touch-action:pan-y pinch-zoom;
+}
+.jw-logo-spotlight-stage{inline-size:100%;max-inline-size:100%;}
+.jw-logo-spotlight-mark{
+ inset-inline:0;margin-inline:auto;transform:none;
+}
+.jw-logo-spotlight-caption{
+ inset-inline:0;margin-inline:auto;width:max-content;transform:none;
+}
+
+/* Editorial responsive sizing: tablet portraits are larger than phone
+   thumbnails, while desktop uses available vertical space rather than a
+   fixed phone-like maximum. The existing isolated head lane remains above
+   the card transit band. */
+@media(min-width:701px){
+ .jw-logo-spotlight-stage{
+  --showcase-card-width:min(20vw,25svh,320px);
+  --showcase-card-gap:clamp(12px,1.4vw,24px);
+ }
+ .jw-logo-spotlight-mark{width:min(46vw,56svh,580px);height:clamp(110px,24svh,280px);}
+ .jw-logo-application-card{width:var(--showcase-card-width);}
+ .jw-logo-application-card.is-left{left:calc(50% - var(--showcase-card-width) - var(--showcase-card-gap));}
+ .jw-logo-application-card.is-right{left:calc(50% + var(--showcase-card-gap));}
+ .jw-logo-application-card.is-solo{left:calc(50% - var(--showcase-card-width)/2);}
+}
+@media(min-width:701px) and (max-width:1024px){
+ .jw-logo-spotlight-stage{--showcase-card-width:min(25vw,25svh,240px);}
+ .jw-logo-spotlight-mark{width:min(52vw,52svh,470px);}
+}

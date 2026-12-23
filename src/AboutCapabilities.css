@@ -78,3 +78,5 @@
 @media (prefers-reduced-motion: reduce) {
   .jw-about-capabilities__track { will-change: auto; }
 }
+
+#root .about.jw-about-experience .jw-about-capabilities{bottom:var(--lab-tools-height);}
