@@ -69,9 +69,12 @@
 }
 .jw-projects-stage__card img {
   display: block;
-  width: 100%;
-  height: 100%;
+  width: auto;
+  height: auto;
+  max-width: 100%;
+  max-height: 100%;
   object-fit: contain;
+  border-radius: 6px;
   filter: drop-shadow(0 12px 14px rgba(32,14,45,.13));
   backface-visibility: visible;
   -webkit-user-drag: none;
@@ -324,6 +327,7 @@ body:not(.jw-live-paper-ready)
   height: var(--jw-hover-art-height, 100%);
   box-sizing: border-box;
   border: 1.5px solid #8750f1;
+  border-radius: 6px;
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -429,4 +433,9 @@ body:not(.jw-live-paper-ready)
    controls or allowing cover art to obscure the tilting head. */
 @media(min-width:701px){
  .jw-projects-stage__card{width:min(max(210px,26vw),370px,40svh);height:min(46svh,425px);}
+}
+/* The same subtle rounding as the logo application portraits. */
+@media (max-width: 700px) {
+  .jw-projects-stage__card img,
+  body:not(.jw-live-paper-ready) .jw-projects-stage__card.is-hovered::after { border-radius: 5px; }
 }

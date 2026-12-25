@@ -228,3 +228,18 @@ test('logo contact and color selection share the same viewport bottom centerline
  assert.match(css,/--jw-bottom-control-size: 44px/);
  assert.match(css,/bottom: var\(--jw-bottom-control-offset\)/);
 });
+
+test('project artwork rounds actual fitted images and the 3D sheets without changing their geometry', async()=>{
+ const css=readFileSync(new URL('../src/ProjectsSequence.css',import.meta.url),'utf8');
+ const gpu=readFileSync(new URL('../src/LivePaperRenderer.jsx',import.meta.url),'utf8');
+ assert.match(css,/\.jw-projects-stage__card img\s*\{[^}]*max-width: 100%;[^}]*max-height: 100%;[^}]*border-radius: 6px;/);
+ assert.match(css,/\.jw-projects-stage__card img,[\s\S]*?border-radius: 5px;/);
+ assert.match(gpu,/alpha \*= cornerAlpha;/);
+ assert.match(gpu,/uCardAspect\.value\.set\(item\.widthFactor, item\.heightFactor\)/);
+ const {createPaperShapes}=await import('../src/paperShapes.mjs');
+ const shapes=createPaperShapes(), {outline}=shapes.createCard(null,0);
+ const pts=outline.geometry.attributes.position;
+ assert.ok(pts.count>4);
+ for(let i=0;i<pts.count;i++)assert.ok(Math.abs(pts.getX(i))<.501 || Math.abs(pts.getY(i))<.501);
+ shapes.dispose();
+});

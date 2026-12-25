@@ -114,3 +114,12 @@ Five browser screen sizes (including 320×568) verified the row alignment
 within one CSS pixel at first, middle and last logo, artwork clearance,
 real tap/keyboard Contact landing and disappearance on exit. Phone
 screenshots visually checked. Production remains untouched.
+
+## Rounded project artwork
+Match the logo portraits with subtle rounded project-card corners: 6px
+desktop and 5px phone in the DOM fallback; UV-space aspect-correct alpha
+rounding in the common 3D paper renderer. The shared purple outline
+also follows a rounded path. No change to the paper mesh, flight,
+gallery sequence, or original artwork. All 192 tests and production
+bundle pass. Phone and desktop DOM browser checks pass; WebGL browser
+check in progress at checkpoint. Production remains untouched.

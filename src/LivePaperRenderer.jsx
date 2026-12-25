@@ -143,9 +143,19 @@ const PAPER_FRAGMENT = `
   uniform float uBehind;
   uniform float uOpacity;
   uniform vec2 uResolution;
+  uniform vec2 uCardAspect;
   void main() {
     vec4 paper = texture2D(uTexture, vUv);
+    // Rounded artwork in UV space: preserve the sheet mesh, trajectory,
+    // head occlusion and texture aspect while softening all four corners.
+    vec2 halfSize = .5 * uCardAspect;
+    float radius = .03 * min(uCardAspect.x, uCardAspect.y);
+    vec2 q = abs((vUv - .5) * uCardAspect) - halfSize + radius;
+    float edge = length(max(q, 0.)) + min(max(q.x, q.y), 0.) - radius;
+    float aa = max(fwidth(edge), .0001);
+    float cornerAlpha = 1. - smoothstep(-aa, aa, edge);
     float alpha = paper.a * uOpacity * vOpeningReveal;
+    alpha *= cornerAlpha;
     if (uBehind > .5) {
       vec2 uvScreen = gl_FragCoord.xy / uResolution;
       vec2 maskUV = (uvScreen - uHeadBounds.xy) /
@@ -375,6 +385,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         uniforms: {
           ...sharedUniforms,
           uTexture: { value: null },
+          uCardAspect: { value: new THREE.Vector2(1, 1) },
           uOpacity: { value: 0 },
           uBehind: { value: 1 },
           uCurl: { value: 0 },
@@ -677,6 +688,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         const aspect = Math.max(.08, Math.min(12, intrinsicW / intrinsicH));
         item.widthFactor = Math.min(1, aspect);
         item.heightFactor = Math.min(1, 1 / aspect);
+        item.material.uniforms.uCardAspect.value.set(item.widthFactor, item.heightFactor);
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.minFilter = THREE.LinearMipmapLinearFilter;
         texture.magFilter = THREE.LinearFilter;
