@@ -558,7 +558,7 @@ export default function ProjectsSequence() {
       id: 'jw-home-to-projects',
       trigger: home,
       start: 'top top',
-      end: () => '+=' + Math.round(stableStageHeight() * 4.25),
+      end: () => '+=' + Math.round(stableStageHeight() * 3),
       pin: true,
       pinSpacing: true,
       anticipatePin: 1,

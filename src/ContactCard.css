@@ -892,3 +892,7 @@ html:has(#contact-project-drawer[open]) { overflow: hidden; }
   #root .contact-drawer .contact-field select,
   #root .contact-drawer .contact-field textarea { font-size: 16px; }
 }
+
+/* Visible field labels; icons stay centred on the 48px control below. */
+#root .contact-drawer .contact-field__label { display: block; margin-bottom: 6px; font-size: 14px; font-weight: 500; }
+#root .contact-drawer .contact-field > .contact-field__icon { top: auto; bottom: 13px; transform: none; }
