@@ -31,7 +31,7 @@ export default function AboutLogoCounterflow(){
     {LOGOS.flatMap(([id,name],i)=>(applications[id]||[]).map((art,j)=>{
      const side=j===0?-1:1; const solo=applications[id].length===1; const p=logoApplicationPose(focus,i,side);
      return <div key={id+'-'+j} className={'jw-logo-application-card '+(solo?'is-solo':side<0?'is-left':'is-right')} data-brand={id} data-side={side} aria-hidden={i!==current} style={{opacity:p.opacity,transform:'translate3d('+p.x+'vw,0,0) scale('+p.scale+')'}}>
-       <img src={art.url} alt={i===current?name+' brand application '+(j+1):''} loading="eager" decoding="async" draggable={false}/>
+       <img src={art.localUrl || art.url} alt={i===current?name+' brand application '+(j+1):''} loading="eager" decoding="async" draggable={false}/>
      </div>;
     }))}
    </div>

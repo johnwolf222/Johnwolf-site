@@ -423,7 +423,9 @@ test('paper GPU redraws stop in About and Tools but preserve Home/Projects and r
   assert.equal(needsPaperFrame(1, .8, false, false), true, 'reverse entrance redraws');
   assert.equal(needsPaperFrame(.5, 1, false, false), true, 'reverse Home redraws');
   const sequence = read('../src/ProjectsSequence.jsx');
-  assert.match(sequence, /if \(needsPaperFrame\(p, handoff, isShown, showing\)\)/);
+  assert.match(sequence, /const paperActive = needsPaperFrame\(p, handoff, isShown, false\)/);
+  assert.match(sequence, /if \(paperActive \|\| paperWasActive\)/);
+  assert.match(sequence, /paperWasActive = paperActive/);
   assert.match(sequence, /gpuPaperRef\.current\?\.draw\(p\)/);
   const head = read('../src/HomepageHead.jsx');
   assert.match(head, /lastStoryChapter\.getBoundingClientRect\(\)\.bottom > -80/);

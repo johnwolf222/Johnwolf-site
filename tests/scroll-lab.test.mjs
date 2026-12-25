@@ -173,3 +173,17 @@ test('native and GSAP callbacks never render the same scroll position twice; rev
  assert.match(seq,/seekTravel\(y, pinned\)/);
  assert.match(seq,/seekTravel\(window.scrollY, self, true\)/);
 });
+
+test('seven-brand application portraits resolve locally and preserve their source crops', async () => {
+  const {readFile,stat}=await import('node:fs/promises');
+  const manifest=JSON.parse(await readFile(new URL('../src/LogoApplicationArt.json',import.meta.url),'utf8'));
+  const ids=['coffeeology','hasty-movers','inkzilla','lander','nurush','union-church','vyra-studios'];
+  let count=0;
+  for(const id of ids) for(const [i,art] of manifest[id].entries()){
+    assert.equal(art.localUrl,'/logo-applications/'+id+'-'+(i+1)+'.webp');
+    assert.ok(art.source&&art.crop.length===3&&art.url.startsWith('https://'));
+    assert.ok((await stat(new URL('../public'+art.localUrl,import.meta.url))).size>1000);
+    count++;
+  }
+  assert.equal(count,12);
+});

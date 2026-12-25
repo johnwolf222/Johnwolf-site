@@ -366,6 +366,7 @@ export default function ProjectsSequence() {
     }
 
     let dragFramePending = false;
+    let paperWasActive = false;
     function render() {
       if (disposed) return;
       dragFramePending = false;
@@ -522,7 +523,8 @@ export default function ProjectsSequence() {
       // the continuously animated 20MB head and slowing down iOS Safari.
       // Render the full transition, then ONE final exit frame to clear it;
       // reverse scrolling naturally resumes the exact same poses.
-      if (needsPaperFrame(p, handoff, isShown, showing)) {
+      const paperActive = needsPaperFrame(p, handoff, isShown, false);
+      if (paperActive || paperWasActive) {
         const orbitOffset = mobileHeadOrbitOffset();
         for (let i = 0; i < CARD_COUNT; i++) {
           if (cardRefs.current[i]) {
@@ -531,6 +533,7 @@ export default function ProjectsSequence() {
         }
         gpuPaperRef.current?.draw(p);
       }
+      paperWasActive = paperActive;
 
       const nextActive = nearestGalleryIndex(galleryFocus);
       if (nextActive !== active) {

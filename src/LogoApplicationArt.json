@@ -7,7 +7,8 @@
         0,
         0.5,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/coffeeology-1.webp"
     },
     {
       "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/4d2aa82c338e6344c52b10415505e0ef_coffeeology-2.webp",
@@ -16,7 +17,8 @@
         0.5,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/coffeeology-2.webp"
     }
   ],
   "crane-chow": [
@@ -67,7 +69,8 @@
         0,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/hasty-movers-1.webp"
     },
     {
       "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/5161a2d931ec1125da359a28574e96e5_hasty-movers-2.webp",
@@ -76,7 +79,8 @@
         0,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/hasty-movers-2.webp"
     }
   ],
   "hoplock": [
@@ -107,7 +111,8 @@
         0,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/inkzilla-1.webp"
     },
     {
       "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/6a37e289d39949a4c91b84643721c3cc_inkzilla-2.webp",
@@ -116,7 +121,8 @@
         0.5,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/inkzilla-2.webp"
     }
   ],
   "lander": [
@@ -127,7 +133,8 @@
         0,
         0.5,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/lander-1.webp"
     },
     {
       "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/cad657a24c958da542d096d6ba31c3fc_lander-2.webp",
@@ -136,7 +143,8 @@
         0.5,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/lander-2.webp"
     }
   ],
   "motivx": [
@@ -167,7 +175,8 @@
         0,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/nurush-1.webp"
     },
     {
       "url": "https://media.base44.com/images/public/6b2b09c5eedce0f66c5afeba/db47db19a8f96e76fe3caef54fa96011_nurush-2.webp",
@@ -176,7 +185,8 @@
         0,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/nurush-2.webp"
     }
   ],
   "union-church": [
@@ -187,7 +197,8 @@
         0.46,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/union-church-1.webp"
     }
   ],
   "victor-valor": [
@@ -218,7 +229,8 @@
         0.48,
         1,
         0.5
-      ]
+      ],
+      "localUrl": "/logo-applications/vyra-studios-1.webp"
     }
   ]
 }
