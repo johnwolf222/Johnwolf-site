@@ -60,12 +60,12 @@ test('reader has navigation, looping media, comparison and marker rules',()=>{
  assert.ok(reader.includes('video.defaultMuted=true'));
  assert.ok(reader.includes('video.loop=true'));
 });
-test('NURUSH opens from both its case-study cover and the approved Nurusa featured card',()=>{
+test('NURUSH opens from both its case-study cover and the approved NURUSH featured card',()=>{
  assert.equal(byId.nurush.name,'NURUSH');
  assert.equal(caseStudyId({name:'Nurusa'},data.studies),'nurush');
  assert.ok(reader.includes('onClick={()=>{setActive(item.id);setDetails(false);}}'));
  assert.ok(reader.includes('const lookup=Object.fromEntries(entries.map(item=>[item.id,item]))'));
- assert.ok(gallery.includes("name: 'Nurusa'"));
+ assert.ok(gallery.includes("name: 'NURUSH'"));
 });
 test('existing 21-card choreography remains; gallery case study actions clickable',()=>{
  assert.ok(gallery.includes('const CARD_COUNT = 21'));
@@ -87,7 +87,7 @@ test('all visible gallery sheets can be outlined and selected before the reader 
  assert.ok(shapes.includes('new THREE.LineLoop('), 'perspective-correct purple outline');
  assert.ok(shapes.includes('color: 0x8750f1'), 'signature purple');
  assert.ok(gallery.includes('selectAndOpen(index) {'), 'side sheets are actionable');
- assert.ok(gallery.includes('settleTo(index, () => setOpenedProject(PROJECTS[index]))'),
+ assert.ok(gallery.includes('animatePageTo(sequenceY(index,...range(),PROJECTS.length),.38,()=>setOpenedProject(PROJECTS[index])'),
    'selected side sheet settles in front before opening');
  assert.ok(gallery.includes('galleryControlsRef.current.pick(event.clientX, event.clientY)'),
    'a click must hit an actual card, not only the center rectangle');
@@ -100,8 +100,8 @@ test('every case-study close restores section two and the gallery button reads A
  assert.ok(gallery.includes('const closeCaseStudy = React.useCallback('));
  assert.ok(gallery.includes('onClose={closeCaseStudy}'));
  assert.ok(gallery.includes('returnToGallery() {'));
- assert.ok(gallery.includes('window.scrollTo(0, galleryAnchor())'));
- assert.ok(gallery.includes('markGallerySettled()'));
+ assert.ok(gallery.includes("scrollToIndex(activeRef.current,'instant')"));
+ assert.ok(gallery.includes('pinned.update(); syncFromScroll(); render();'));
  assert.ok(gallery.includes('>All case studies</button>'));
  assert.ok(!gallery.includes('Explore all seven'));
  assert.ok(!gallery.includes('>Explore all ↗</button>'));

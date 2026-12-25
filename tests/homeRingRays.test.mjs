@@ -42,7 +42,8 @@ test('optical effect fades before paper enters the projects gallery', () => {
 test('color separation is confined to ring crossing and section exit', () => {
   assert.match(post, /float throatWidth = max\(1\.0, uRingRadius \* \(0\.11 \/ 0\.312\)\)/);
   assert.match(post, /float holePosition = \(distanceFromHole - uRingRadius\) \/ throatWidth/);
-  assert.match(post, /exp\(-pow\(\(holePosition \+ 1\.0\) \/ 0\.60, 2\.0\)\)/);
+  assert.match(post, /float holeDist = \(holePosition \+ 1\.0\) \/ 0\.60;/);
+  assert.match(post, /float holeWeight = uNearRays \* exp\(-holeDist \* holeDist\)/);
   assert.match(post, /float edgeWeight = uEdgeRays \* ease01/);
   assert.match(post, /float nearReach = throatWidth \* holeWeight \* 0\.46;/);
   assert.match(post, /float edgeReach = shorter \* edgeWeight \* 0\.058;/);
@@ -63,7 +64,8 @@ test('inner rim optics align with the reference throat, without changing edge op
 test('the center optical pass creates a clear hole with colored paper on its inner rim', () => {
   assert.match(post, /float innerRim = max\(1\.0, uRingRadius - throatWidth\)/);
   assert.match(post, /float innerVisibility = 1\.0 -/);
-  assert.match(post, /exp\(-pow\(distanceFromHole \/ max\(1\.0, innerRim \* 0\.82\), 2\.0\)\)/);
+  assert.match(post, /float innerDist = distanceFromHole \/ max\(1\.0, innerRim \* 0\.82\)/);
+  assert.match(post, /ease01\(uRayStrength\) \* exp\(-innerDist \* innerDist\)/);
   assert.match(post, /vec3 spectralWeight\(float t\)/);
   assert.match(post, /colorAccum \+= ink\.rgb \* wavelength/);
   assert.match(post, /coverAccum \+= ink\.a \* wavelength/);

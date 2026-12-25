@@ -445,7 +445,7 @@ export default function ProjectsSequence() {
         headPlacement.scale += (.82 - headPlacement.scale) * toolsBlend;
       }
       const intro = reduced.matches
-        ? { opacity: 1, lift: 0 }
+        ? { opacity: aboutIntroPose(handoff, height).opacity, lift: 0 }
         : aboutIntroPose(handoff, height);
 
       // Fade all Home lettering IN PLACE. Do not move any text off the page,
@@ -1506,7 +1506,7 @@ export default function ProjectsSequence() {
         <div
           className={'jw-projects-stage__swipe-surface' +
             (dragging ? ' is-dragging' : '')}
-          aria-label="Swipe left or right to change projects; select any visible card to bring it to the front and open its case study"
+          aria-label="Scroll vertically to change projects; select any visible card to bring it to the front and open its case study"
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerLeave={() => galleryControlsRef.current?.hover(-1)}

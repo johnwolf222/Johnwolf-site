@@ -103,11 +103,11 @@ test('all seven original scenes and their paper/head animation systems remain in
   assert.match(homepage, /Shared cards render once outside Home and Work/);
 });
 
-test('homepage replaces arrow buttons with an accessible animated swipe-up cue', () => {
+test('homepage replaces arrow buttons with an accessible animated scroll-down cue', () => {
   assert.doesNotMatch(homepage, /jw-new-home__buttons|Previous discipline|Next discipline/);
   assert.doesNotMatch(css, /jw-new-home__buttons/);
   assert.match(homepage, /className="jw-new-home__swipe-cue" href="#work"/);
-  assert.match(homepage, /aria-label="Swipe up or tap to explore selected work"/);
+  assert.match(homepage, /aria-label="Scroll down or tap to explore selected work"/);
   assert.match(css, /\.jw-new-home__swipe-cue \{[\s\S]*?left: 50%;[\s\S]*?bottom: 0;/);
   assert.match(css, /@keyframes jw-swipe-cue-rise/);
   assert.match(css, /\.jw-new-home__swipe-cue-chevrons::before/);
@@ -132,7 +132,7 @@ test('natural section boundaries preserve the existing direction-specific geomet
   assert.deepEqual(naturalSectionTargets(),['about','about-capabilities','about-tools','contact']);
   const source=read('../src/about/section-boundary-snap.js');
   const app=read('../src/main.jsx');
-  assert.match(app,/installSectionBoundarySnap\(\)/);
+  assert.doesNotMatch(app,/installSectionBoundarySnap\(\)/, "native scrolling must not install automatic section snapping");
   assert.doesNotMatch(source,/ScrollTrigger|preventDefault|pin:/);
   assert.match(source,/window\.addEventListener\('touchstart',onTouchStart,\{passive:true\}\)/);
   assert.match(source,/window\.removeEventListener\('touchend',onTouchEnd\)/);
@@ -140,18 +140,14 @@ test('natural section boundaries preserve the existing direction-specific geomet
   assert.match(source,/consumed\.has\(node\),scrollDirection/);
   assert.match(source,/top < 0 && direction >= 0/);
 });
-test('a first gesture on every device starts the complete 21-card transition, reverse is preserved', () => {
-  const seq = read('../src/ProjectsSequence.jsx');
-  assert.match(seq, /HOME_AUTO_LAND_PHASE, 1\.001\)/);
-  assert.match(seq, /const duration = homeGalleryTransitionDuration\(/);
-  assert.match(seq, /markGallerySettled, 'sine\.inOut'/);
-  assert.match(seq, /const returnViewports = Math\.abs\(window\.scrollY - pinned\.start\)/);
-  assert.match(seq, /queuedGalleryDeparture = origin\.direction/);
-  assert.match(seq, /next === 'about'\) leaveForAbout\(\)/);
-  assert.match(seq, /next === 'home'\) leaveForHome\(\)/);
-  assert.match(seq, /animatePageTo\(pinned\.start, duration,/);
-  assert.match(seq, /returnViewports, true/);
-  assert.match(seq, /pinSpacing: true/);
+test('native scrolling seeks the complete 21-card transition reversibly', () => {
+ const seq=read('../src/ProjectsSequence.jsx');
+ assert.match(seq,/const CARD_COUNT = 21/);
+ assert.match(seq,/travel.progress = clamp\(\(y - trigger.start\)/);
+ assert.match(seq,/seekTravel\(window.scrollY, self\)/);
+ assert.match(seq,/pinSpacing: true/);
+ assert.match(seq,/window.addEventListener\('scroll', onScroll, \{ passive: true \}\)/);
+ assert.doesNotMatch(seq,/window.addEventListener\('wheel', onVerticalWheel/);
 });
 
 test('mobile About chapters use content-driven flow rather than fixed viewport positions', () => {
@@ -173,18 +169,17 @@ test('mobile About chapters use content-driven flow rather than fixed viewport p
   assert.doesNotMatch(about, /<HomepageHead|head-interactive\.glb/);
 });
 
-test('mobile Tools wheel selects a centered icon with touch and keyboard access', () => {
+test('mobile Tools wheel seeks centered icons with vertical scrolling and keyboard access', () => {
  const source=read('../src/ChoiceOfTools.jsx');
  assert.match(source,/const \[selectedIndex, setSelectedIndex\] = useState\(0\)/);
- assert.match(source,/toolWheelPose\(index, selectedIndex, CHOICE_OF_TOOLS\.length\)/);
- assert.match(source,/onPointerDown=\{onPointerDown\} onPointerMove=\{onPointerMove\}/);
- assert.match(source,/onPointerUp=\{onPointerUp\} onPointerCancel=\{onPointerCancel\}/);
- assert.match(source,/pointerType|toolStepsFromDrag/);
+ assert.match(source,/toolWheelPose\(index, focus, CHOICE_OF_TOOLS.length\)/);
+ assert.match(source,/sequenceFocus\(window.scrollY,start/);
+ assert.match(source,/setSelectedIndex\(Math.round\(next\)\)/);
  assert.match(source,/onKeyDown=\{onKeyDown\}/);
  assert.match(source,/aria-pressed=\{index === selectedIndex\}/);
- assert.match(source,/setSelectedIndex\(index\)/);
- assert.doesNotMatch(source,/centeredToolScrollLeft|row\.scrollTo\(/,
-  'old horizontal strip no longer controls tool selection');
+ assert.match(source,/onClick=\{\(\) => seek\(index\)\}/);
+ assert.match(source,/window.addEventListener\('scroll',schedule,\{passive:true\}\)/);
+ assert.doesNotMatch(source,/onPointerMove=|centeredToolScrollLeft|row.scrollTo\(/);
 });
 
 test('mobile head reacts to a deliberate tap and follows touch without blocking scrolling', () => {
@@ -196,7 +191,7 @@ test('mobile head reacts to a deliberate tap and follows touch without blocking 
   const source = read('../src/HomepageHead.jsx');
   assert.match(source, /let headTouch = null;/);
   assert.match(source, /headTouch\.id !== event\.pointerId/);
-  assert.match(source, /window\.innerWidth > 800 \|\| !aboutIsVisible\(\)/);
+  assert.match(source, /if \(event.pointerType === 'touch'\)/);
   assert.match(source, /isMobileHeadTap\(initial\.x, initial\.y,/);
   assert.match(source, /reactToHeadContact\(initial\.contact\)/);
   assert.match(source, /window\.addEventListener\('pointerup', onPointerUp\)/);

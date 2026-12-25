@@ -13,7 +13,10 @@ test('the center opening feeds each vertex over a curved physical rim', () => {
   assert.match(vertex, /float arcEnd = radius \* \(3\.141593 - \.872665\)/);
   assert.match(vertex, /vec2 vertexOnRim = openingCurve\(distance, arcRadius\)/);
   assert.match(vertex, /float depthBase = uFocal - uFocal \/ \.55 - arcRadius;/);
-  assert.match(vertex, /vec3 rimWorld = radial \* vertexOnRim\.x \+/);
+  assert.match(vertex, /vec3 rimWorld = rimCenter \+ uOpeningScale \* \(/);
+  assert.match(vertex, /radial \* \(vertexOnRim\.x - centerOnRim\.x\)/);
+  assert.match(vertex, /vec3\(0\.0, 0\.0, vertexOnRim\.y - centerOnRim\.y\)/);
+  assert.match(vertex, /mix\(ordinaryWorld, rimWorld, rimGate\)/);
   assert.match(vertex, /float distance = centerTravel - position\.y \* uSheetExtent;/);
   assert.match(source, /uOuterRim: \{ value: 1 \}/);
   assert.match(source, /uFocal: \{ value: FOCAL \}/);

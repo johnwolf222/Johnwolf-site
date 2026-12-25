@@ -187,3 +187,10 @@ test('seven-brand application portraits resolve locally and preserve their sourc
   }
   assert.equal(count,12);
 });
+
+test('reduced-motion preserves the About intro paint gate and native gallery wording',()=>{
+ const src=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+ assert.match(src,/opacity: aboutIntroPose\(handoff, height\).opacity, lift: 0/);
+ assert.match(src,/aria-label="Scroll vertically to change projects/);
+ assert.doesNotMatch(src,/aria-label="Swipe left or right to change projects/);
+});

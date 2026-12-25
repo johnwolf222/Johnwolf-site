@@ -5,13 +5,14 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "npm run test:motion && npm run test:cases && vite build",
+    "build": "npm test && vite build",
     "preview": "vite preview --host 0.0.0.0",
     "predev": "node scripts/restore-approved-project-cards.mjs && node scripts/restore-brewty-media.mjs && node scripts/restore-case-study-covers.mjs",
     "prebuild": "node scripts/restore-approved-project-cards.mjs && node scripts/restore-brewty-media.mjs && node scripts/restore-case-study-covers.mjs",
-    "test:motion": "node --test tests/spiralGalleryMotion.test.mjs tests/mobileHomepage.test.mjs",
+    "test:motion": "node --test tests/spiralGalleryMotion.test.mjs tests/mobileHomepage.test.mjs tests/scroll-lab.test.mjs tests/direct-inquiry.test.mjs",
     "test:cases": "node --test tests/caseStudies.test.mjs",
-    "pretest:cases": "node scripts/restore-brewty-media.mjs && node scripts/restore-case-study-covers.mjs"
+    "pretest:cases": "node scripts/restore-brewty-media.mjs && node scripts/restore-case-study-covers.mjs",
+    "test": "node --test tests/*.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^9.122.0",

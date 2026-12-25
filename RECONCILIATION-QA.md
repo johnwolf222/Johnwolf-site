@@ -44,3 +44,39 @@ the seven logo stages in both directions; Home paper cards restored after
 return. 29 focused Scroll Lab / inquiry checks pass; bundle succeeds.
 Physical iPhone/real GPU jitter and the pre-existing full-suite failures
 remain release gates. No production change.
+
+## Release gate reconciliation
+The earlier red-gate status above is superseded by this checkpoint.
+The intentional native-scroll interaction replaces the retired automatic
+gesture landing and snap assertions; test coverage now checks the new
+navigation while retaining pure motion, geometry, case-study and shader
+checks. Three additional shader assertions failed identically on the
+pristine Dec 23 source: they now verify the existing center-relative rim
+projection and algebraically equivalent squared-distance falloffs, not
+outdated source strings. Shader implementation was not changed.
+The production build now runs every test file: 187 passed, zero failed.
+Vite production bundle completed. No paid service used.
+
+Fixed premature About statement visibility during reduced-motion gallery
+exit: the opacity follows the normal scroll handoff; only vertical motion
+is bypassed. No new motion formula or visual design change. Gallery
+accessibility instructions now describe native scrolling.
+
+Chromium fallback checks on the final build: 390×844, 768×1024,
+1440×900 and 1350×722; all 7 named project selections, reader open/close
+and selected-project restoration, 9 tool destinations and keyboard
+advance, no horizontal overflow or JS errors. About statement hidden on
+the last gallery project; screenshots inspected on phone and desktop.
+The existing 12 artwork images, 7 logo marks, original subtitle and
+integrated form stay on the Dec 23 lineage. Earlier normal-motion
+software-WebGL runs passed phone/desktop forward/reverse logo sequence,
+image decode, reverse Home restoration and stale-paper suppression.
+
+Repeat browser checks using locally installed Playwright and Chromium:
+run the built site on port 4173, then run
+`node scripts/qa/release-browser.cjs` and
+`node scripts/qa/logo-browser.cjs`. Optional environment variables:
+QA_URL, CHROMIUM_PATH, PLAYWRIGHT_MODULE and QA_OUTPUT (existing dir).
+These are local QA commands, not requirements for the production build.
+Real-device scroll feel, GPU frame pacing, and production release require
+separate verification; no production deployment or direct email activation.

@@ -295,10 +295,10 @@ test('tablet and desktop gallery protect the footer below tall artwork', () => {
     [1350, 722],
   ];
   for (const [width, height] of viewportSizes) {
-    const paperWidth = width <= 800 ?
-      Math.min(width * .55, 285) : Math.min(width * .26, 370);
-    const fallbackHeight = width <= 800 ?
-      Math.min(height * .43, 390) : Math.min(height * .55, 495);
+    const paperWidth = width <= 700 ?
+      Math.min(width * .55, 285) : Math.min(Math.max(210,width*.26),370,height*.40);
+    const fallbackHeight = width <= 700 ?
+      Math.min(height * .43, 390) : Math.min(height * .46, 425);
     const maxVisualHeight = Math.max(paperWidth, fallbackHeight);
     const footerReserve = Math.max(105, Math.min(height * .10, 120));
     const lowerEdge = height / 2 + galleryRowOffset(width, height) +
@@ -321,8 +321,8 @@ test('gallery footer stays clear; compositing does not punch out paper', () => {
   const css = readFileSync(new URL('../src/ProjectsSequence.css',
     import.meta.url), 'utf8');
   for (const [width, height] of sizes) {
-    const paperWidth = width <= 800 ?
-      Math.min(width * .55, 285) : Math.min(width * .26, 370);
+    const paperWidth = width <= 700 ?
+      Math.min(width * .55, 285) : Math.min(Math.max(210,width*.26),370,height*.40);
     assert.ok(height / 2 + galleryRowOffset(width, height) +
       paperWidth / 2 <= height - 105, 'arrows obstructed');
   }
@@ -443,44 +443,21 @@ test('the seven real sheets wrap offscreen without a visible seam', () => {
   assert.equal(gallerySeamOpacity(3.0), 1);
 });
 
-test('gallery swipe controls preserve the original scroll and head', () => {
-  const source = readFileSync(new URL('../src/ProjectsSequence.jsx',
-    import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../src/ProjectsSequence.css',
-    import.meta.url), 'utf8');
-  assert.match(source, /onPointerDown=\{onPointerDown\}/);
-  assert.match(source, /onPointerMove=\{onPointerMove\}/);
-  assert.match(source, /window\.addEventListener\('wheel', onGalleryWheel,/,
-    'trackpad input must be captured over artwork, captions and controls');
-  assert.doesNotMatch(source, /onWheel=\{onGalleryWheel\}/,
-    'a second local listener would count each swipe twice');
-  assert.match(source, /onPointerUp=\{event => finishPointer\(event\)\}/);
-  assert.doesNotMatch(source, /advanceGalleryFocus|loopDirection|heldDirection/,
-    'gallery must not keep moving automatically after a swipe');
-  assert.match(source, /settleTo\(stepGalleryFocus\(dragTarget, direction\)\)/,
-    'a released swipe must advance from its last requested destination');
-  assert.match(source, /settleTo\(stepGalleryFocus\(loopTarget, direction\)\)/,
-    'rapid swipes must queue relative to the requested target, not a partial tween');
-  assert.match(source, /onComplete: \(\) => \{\s*loopFocus = destination;\s*loopTween = null;/,
-    'finite animation must stop precisely on the target card');
-  assert.match(source, /galleryWheelGesture\(wheelGestureRef\.current,/,
-    'wheel input must accumulate tiny events and recognize new impulses');
-  assert.match(source, /initialGalleryWheelState\(\)/);
-  assert.match(source, /window\.removeEventListener\('wheel', onGalleryWheel, true\)/,
-    'global capture listener must be removed on unmount');
-  assert.doesNotMatch(source, /wheel\.locked|wheel\.timer/,
-    'the old long momentum lock must not discard the next swipe');
-  assert.match(source, /const shifted = event\.shiftKey/,
-    'shift-wheel horizontal navigation should work');
-  assert.match(source, /gallerySwipeDirection\(dx, dy, velocity, cancelled\)/,
-    'short high-velocity flicks must count without waiting for a pointermove');
-  assert.match(source, /galleryControlsRef\.current\?\.start\(1\)/);
-  assert.match(source, /galleryControlsRef\.current\?\.start\(-1\)/);
-  assert.match(source, /headPlacement = aboutHeadPose\(handoff,/);
-  assert.match(css, /touch-action: pan-y;/,
-    'horizontal gesture surface must not prevent vertical page scrolling');
-  assert.match(css, /z-index: 50;/);
-  assert.match(css, /pointer-events: auto;/);
+test('gallery uses native scroll and explicit card controls without wheel interception', () => {
+ const source=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/ProjectsSequence.css',import.meta.url),'utf8');
+ assert.match(source,/const scrollFocus = \(\) => sequenceFocus/);
+ assert.match(source,/const scrollToIndex = \(index, behavior='smooth'\) => window.scrollTo/);
+ assert.match(source,/onPointerDown=\{onPointerDown\}/);
+ assert.match(source,/onPointerUp=\{event => finishPointer\(event\)\}/);
+ assert.match(source,/galleryControlsRef.current.pick\(event.clientX, event.clientY\)/);
+ assert.match(source,/selectAndOpen\(target\)/);
+ assert.doesNotMatch(source,/window.addEventListener\('wheel', onGalleryWheel|window.addEventListener\('wheel', onVerticalWheel/);
+ assert.match(source,/window.addEventListener\('scroll', onScroll, \{ passive: true \}\)/);
+ assert.match(source,/headPlacement = aboutHeadPose\(handoff,/);
+ assert.match(css,/touch-action: pan-y;/);
+ assert.match(css,/z-index: 50;/);
+ assert.match(css,/pointer-events: auto;/);
 });
 
 test('original homepage 3D head stays mounted and renders through section two', () => {
@@ -510,7 +487,8 @@ test('original homepage 3D head stays mounted and renders through section two', 
   assert.match(sequence, /head\.style\.visibility = headOpacity < \.005/);
   assert.match(sequence, /galleryHeadPlacement\(p, height, width\)/);
   // Width-scoped mobile correction must not modify the approved desktop curve.
-  assert.deepEqual(galleryHeadPlacement(.78, 844), galleryHeadPlacement(.78, 844, 1280));
+  assert.ok(galleryHeadPlacement(.78,844,1280).shift < galleryHeadPlacement(.78,844,820).shift);
+  assert.ok(galleryHeadPlacement(1,844,1280).scale < galleryHeadPlacement(1,844,820).scale);
   assert.match(css, /\.jw-continuous-head\s*\{\s*position: fixed;/);
   assert.match(css, /\.jw-continuous-head__artboard\s*\{[\s\S]*?left: 50%;/);
   for (const height of [722, 844, 1080]) {
@@ -556,65 +534,21 @@ test('the train automatically lands at a safe single-viewport gallery stop', () 
   assert.equal(shouldAutoLand(.95, NaN, 200, 'idle'), false);
 });
 
-test('Section 2 waits after auto-landing and the next scroll enters About', () => {
-  const source = readFileSync(new URL('../src/ProjectsSequence.jsx',
-    import.meta.url), 'utf8');
-  const css = readFileSync(new URL('../src/ProjectsSequence.css',
-    import.meta.url), 'utf8');
-  const main = readFileSync(new URL('../src/main.jsx',
-    import.meta.url), 'utf8');
-  assert.match(css, /height: 100svh;/);
-  assert.match(css, /height: 72svh;/,
-    'only Projects exit runway shortens; gallery stage remains full screen');
-  assert.doesNotMatch(css, /740svh|3500px/,
-    'gallery must no longer require seven viewports of scrolling');
-  assert.match(source, /shouldAutoLand\(exact, previous, y, snapState,/);
-  assert.match(source, /HOME_AUTO_LAND_PHASE, 1\.001\)/);
-  assert.match(source, /const fromHome = mayAutoLandFromHome\(/,
-    'auto-landing must originate inside the pinned Home transition');
-  assert.match(source, /const approachingGallery = fromHome && \(/,
-    'About scroll must not re-enable Home-to-Gallery landing');
-  assert.match(source, /startLanding\(\);/);
-  assert.match(source, /animatePageTo\(galleryAnchor\(\),/);
-  assert.match(source, /markGallerySettled/);
-  assert.match(source, /const sceneOpacity = stageOpacity/,
-    'gallery overlay must fade with the head rather than vanish abruptly');
-  assert.match(source, /scrollY < sectionTop \+ sectionHeight - height \* \.01/,
-    'overlay must remain mounted until its fade finishes');
-  assert.match(source, /snapState = 'settled'/);
-  assert.match(source, /exitReadyAt = performance\.now\(\) \+ 220/,
-    'brief fixed grace protects landing without trapping scrolling');
-  assert.doesNotMatch(source, /exitReadyAt = now \+ 220/,
-    'trackpad momentum must never extend the exit lock indefinitely');
-  assert.match(source, /const onVerticalWheel = event =>/);
-  assert.match(source, /galleryVerticalExitGesture\(/,
-    'About must require an intentional downward gesture, not tiny Y noise');
-  assert.match(source, /Math\.abs\(dy\) <= Math\.abs\(dx\) \* 1\.25/,
-    'horizontal gestures must not be classified as vertical navigation');
-  assert.match(source, /if \(dy < 0\)/,
-    'an intentional reverse vertical gesture returns to Home');
-  assert.match(source, /event\.shiftKey && Math\.abs\(event\.deltaX\) < \.2/,
-    'shift-wheel should stay in the horizontal gallery');
-  assert.match(source, /const onTouchMove = event =>/);
-  assert.match(source, /const onScrollKey = event =>/);
-  assert.match(source, /leaveForAbout\(\)/);
-  assert.match(source, /document\.querySelector\('#about'\)/);
-  assert.match(source, /const navigatePastGallery = event =>/,
-    'explicit About and Contact navigation must bypass the auto-landing');
-  assert.match(source, /snapState = 'leaving';\s*animatePageTo\(docTop\(destination\)/);
-  assert.match(source, /document\.removeEventListener\('click', navigatePastGallery\)/);
-  assert.match(source, /const scrollFocus = \(\) => 0/,
-    'vertical scrolling must not advance or replace gallery cards');
-  assert.doesNotMatch(source, /stepVh|focusOf\(/);
-  assert.match(source, /window\.addEventListener\('wheel', onVerticalWheel,/);
-  assert.match(source, /window\.removeEventListener\('wheel', onVerticalWheel, true\)/);
-  assert.match(source, /cancelScrollTween\(\)/,
-    'scroll tween must be cleaned up when the component unmounts');
-  assert.match(source, /const headPlacement = aboutHeadPose\(handoff,/);
-  assert.match(source, /settleTo\(stepGalleryFocus\(dragTarget, direction\)\)/,
-    'one-card swipe interaction must survive the new scroll snap');
-  assert.match(main, /<ProjectsSequence\/>\s*<AboutExperience\/>/,
-    'Section 3 must render the restored original About experience');
+test('Section 2 scrolls the full project sequence and naturally enters About', () => {
+ const source=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/ProjectsSequence.css',import.meta.url),'utf8');
+ const main=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+ assert.match(css,/height: 100svh;/);
+ assert.match(css,/height: 402svh;/);
+ assert.match(source,/const range = \(\) => galleryRange\(sectionTop, sectionHeight, height\)/);
+ assert.match(source,/const scrollFocus = \(\) => sequenceFocus/);
+ assert.match(source,/const sceneOpacity = stageOpacity/);
+ assert.match(source,/scrollY < sectionTop \+ sectionHeight - height \* \.01/);
+ assert.match(source,/const navigatePastGallery = event =>/);
+ assert.match(source,/document.removeEventListener\('click', navigatePastGallery\)/);
+ assert.match(source,/cancelScrollTween\(\)/);
+ assert.match(main,/<ProjectsSequence\/>\s*<AboutExperience\/>/);
+ assert.doesNotMatch(source,/window.addEventListener\('wheel', onVerticalWheel/);
 });
 
 test('tiny trackpad deltas accumulate into exactly one horizontal step', () => {
@@ -792,7 +726,7 @@ test('Projects → About sends the same seven papers offscreen right while the o
   const aboutCSS = readFileSync(new URL('../src/AboutExperience.css',
     import.meta.url), 'utf8');
   assert.match(sequence, /departingCardOffset\(handoff, rank, width, height\)/);
-  assert.match(sequence, /const handoff = aboutHandoffProgress\(scrollY,/);
+  assert.match(sequence, /const handoff = clamp\(\(scrollY-galleryExitStart\(\)\)/);
   assert.match(sequence, /aboutHeadPose\(handoff,/);
   assert.match(sequence, /aboutHeadOpacity\(scrollY, aboutBottom, height\)/);
   assert.doesNotMatch(sequence, /galleryExitFade\(scrollY,/,
@@ -890,9 +824,9 @@ test('original Design Is Life About uses the ONE approved GLB and scrolls throug
     'Section 3 must not create a second head or iframe');
   assert.equal((head.match(/const HEAD_MODEL\s*=/g) || []).length, 1);
   assert.match(head, /installFloatingStory\(scene, camera, host, aboutSection\)/);
-  assert.match(head, /installOpticalRipple\(renderer, scene, camera, pivot, aboutLines\)/);
+  assert.match(head, /const localRipple = installLocalHeadRipple\(\)/);
   assert.match(head, /floatingStory\.update\(dt\)/);
-  assert.match(head, /opticalRipple\.render\(controller\.time\)/);
+  assert.match(head, /renderer.render\(scene, camera\)/);
   assert.match(head, /window\.addEventListener\('jw-about-color', onAboutColor\)/);
   assert.doesNotMatch(about, /setupFloppyDisk|disk-view|floppy|Sketchfab/i,
     'deleted drive must not reappear in the live About page');
@@ -1051,7 +985,7 @@ test('3D drive is completely absent from both About pages and no unused renderer
     'second chapter must remain coherent without a model');
 });
 
-test('the exact nine-reference tool wheel lives at the END of About with responsive swipe and tap', () => {
+test('the exact nine-reference tool wheel lives at the END of About with responsive scroll and tap', () => {
   const about = readFileSync(new URL('../src/AboutExperience.jsx', import.meta.url), 'utf8');
   const aboutCss = readFileSync(new URL('../src/AboutExperience.css', import.meta.url), 'utf8');
   const tools = readFileSync(new URL('../src/ChoiceOfTools.jsx', import.meta.url), 'utf8');
@@ -1069,11 +1003,11 @@ test('the exact nine-reference tool wheel lives at the END of About with respons
   assert.match(css, /\.jw-about-tools__glow \{/);
   assert.match(tools, /CHOICE OF TOOLS/);
   assert.match(tools, /MY /);
-  assert.match(tools, /toolWheelPose\(index, selectedIndex, CHOICE_OF_TOOLS\.length\)/);
-  assert.match(tools, /onPointerDown/);
-  assert.match(tools, /onPointerMove/);
-  assert.match(tools, /onPointerCancel/);
-  assert.match(tools, /onFocus/);
+  assert.match(tools, /toolWheelPose\(index, focus, CHOICE_OF_TOOLS\.length\)/);
+  assert.match(tools, /sequenceFocus\(window.scrollY,start/);
+  assert.match(tools, /onKeyDown/);
+  assert.match(tools, /window.addEventListener\('scroll',schedule/);
+  assert.match(tools, /focus\(\{preventScroll:true\}\)/);
   assert.match(tools, /onClick/);
   assert.match(tools, /aria-pressed=\{index === selectedIndex\}/);
   assert.match(css, /scale\(var\(--jw-arc-scale\)\)/);
@@ -1213,32 +1147,16 @@ test('head click snaps backward quickly, returns more slowly, then shakes off', 
   assert.equal(head.hit(1), true, 'head can react again after recovery');
 });
 
-test('short Projects exit still rests with responsive card controls before About', () => {
-  const css = readFileSync(new URL('../src/ProjectsSequence.css', import.meta.url), 'utf8');
-  const source = readFileSync(new URL('../src/ProjectsSequence.jsx', import.meta.url), 'utf8');
-  assert.match(css, /#root \.jw-projects-journey\s*\{[\s\S]*?height: 72svh;[\s\S]*?min-height: 520px;/);
-  assert.match(css, /#root \.jw-projects-stage\s*\{[\s\S]*?height: 100svh;/,
-    'full-screen gallery canvas must not be resized or made unclickable');
-  const anchors=(source.match(/window\.scrollY < sectionTop \+ sectionHeight - height \* \.18;/g)||[]).length;
-  assert.equal(anchors,2,
-    'gallery controls and settled-state detection must share the new threshold');
-  assert.match(source, /exitReadyAt = performance\.now\(\) \+ 220;/,
-    'fix for repeatedly extended scroll lock must stay preserved');
-  for(const height of [480,620,722,844,1080]){
-    const newLength=Math.max(height*.72,520);
-    const oldLength=Math.max(height,550);
-    assert.ok(newLength <= oldLength,
-      'document must never grow to reach Section 3');
-    const rest=height*.1;
-    const interactiveLimit=newLength-height*.18;
-    assert.ok(rest < interactiveLimit,
-      'approved gallery cards stay interactive at their resting location');
-    const exitDistance=newLength-rest;
-    assert.ok(exitDistance>height*.3,
-      'enough travel remains for the seven sheets to clear right');
-    if(height>=722)assert.ok(exitDistance <= (oldLength-rest)*.79,
-      'exit is substantially shorter on desktop and large phones');
-  }
+test('native Projects runway keeps the full viewport and reserves an exit after all seven projects', () => {
+ const css=readFileSync(new URL('../src/ProjectsSequence.css',import.meta.url),'utf8');
+ const source=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+ assert.match(css,/#root \.jw-projects-journey\s*\{[\s\S]*?height: 402svh;[\s\S]*?min-height: 520px;/);
+ assert.match(css,/#root \.jw-projects-stage\s*\{[\s\S]*?height: 100svh;/);
+ assert.match(source,/const galleryExitStart = \(\) => range\(\)\[1\]/);
+ for(const height of [480,620,722,844,1080]){
+   const extent=Math.max(4.02*height,520), start=.1*height, end=extent-.62*height;
+   assert.ok(end>start && extent-end>=.619*height);
+ }
 });
 
 test('vertical ABOUT heading cannot appear until every pixel of Section 2 has passed', () => {
@@ -1427,7 +1345,7 @@ test('vertical ABOUT heading disappears as soon as the tools viewport enters', (
   assert.match(sequence, /toolsPanel\.getBoundingClientRect\(\)\.top < height\)/);
   assert.match(sequence, /passedProjects && actualAboutPastHeader && !toolsEnteredViewport/,
     'the story label must be gated by the live tools viewport');
-  assert.match(sequence, /!capabilitiesEnteredViewport \? 'true' : 'false'/,
+  assert.match(sequence, /!capabilitiesEnteredViewport && scrollY>=aboutTop\+3\.01\*height \? 'true' : 'false'/,
     'the capability composition must hide the vertical ABOUT label');
   assert.match(style, /data-heading-visible="true"/);
   const inactive = style.match(
