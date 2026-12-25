@@ -6,6 +6,7 @@ const fieldLengths = {name:120,email:254,projectType:120,message:6000};
 const json = (status, data, headers={}) => Response.json(data,{status,headers:{'cache-control':'no-store',...headers}});
 function resendKey(config) { return config.CONTACT_RESEND_API_KEY || config.RESEND_API_KEY; }
 function originAllowed(config, origin) {
+ if (config.CONTACT_QA_ORIGIN) return /^https:\/\/[a-z0-9-]+\.netlify\.app$/i.test(config.CONTACT_QA_ORIGIN) && origin === config.CONTACT_QA_ORIGIN;
  return allowedOrigins.has(origin) || (config.VERCEL_ENV==='preview' && /^[a-z0-9-]+\.vercel\.app$/i.test(config.VERCEL_URL||'') && origin==='https://'+config.VERCEL_URL);
 }
 function allow(config) {
@@ -71,3 +72,4 @@ export function chooseInquiryHandler({ env=process.env, transport=globalThis.fet
   }
  };
 }
+
