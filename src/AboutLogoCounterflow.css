@@ -106,9 +106,10 @@
 /* One restrained invitation in the existing bottom reserve; the artwork
    remains non-interactive and native vertical scrolling is unchanged. */
 .jw-logo-spotlight-contact{
- position:absolute;z-index:2;inset-inline:0;bottom:0;
+ position:fixed;z-index:2;inset-inline:0;
+ bottom:calc(var(--jw-bottom-control-offset) + (var(--jw-bottom-control-size) - 44px)/2);
  margin-inline:auto;width:max-content;max-width:calc(100% - 32px);
- min-height:44px;padding:10px 20px;display:inline-flex;align-items:center;
+ height:44px;min-height:44px;padding:10px 20px;display:inline-flex;align-items:center;
  justify-content:center;gap:12px;box-sizing:border-box;pointer-events:auto;
  background:#fff;color:#7540d8;border:1px solid rgba(117,64,216,.32);
  border-radius:999px;text-decoration:none;font:600 13px/1.3 'DM Sans',Arial,sans-serif;
@@ -119,6 +120,3 @@
  background:#7540d8;color:#fff;border-color:#7540d8;
 }
 .jw-logo-spotlight-contact:focus-visible{outline:2px solid #5729aa;outline-offset:3px;}
-@media(max-height:480px) and (orientation:landscape){
- .jw-logo-spotlight-contact{bottom:-2svh;}
-}

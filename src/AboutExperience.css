@@ -13,6 +13,8 @@
   background: transparent;
   color: #17151b;
   scroll-margin-top: 0;
+  --jw-bottom-control-offset: clamp(22px, 4vh, 40px);
+  --jw-bottom-control-size: 34px;
 }
 .jw-about-experience * { box-sizing: border-box; }
 /* The approved purple ABOUT heading is now vertical and STICKY throughout
@@ -153,11 +155,11 @@
   position: fixed;
   z-index: 30;
   right: clamp(22px, 4vw, 65px);
-  bottom: clamp(22px, 4vh, 40px);
+  bottom: var(--jw-bottom-control-offset);
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: var(--jw-bottom-control-size);
+  height: var(--jw-bottom-control-size);
   padding: 0;
   background: rgba(255, 255, 255, .9);
   border: 1px solid #cec7d8;
@@ -349,11 +351,12 @@
     opacity: 0;
     pointer-events: none;
   }
+  #root .about.jw-about-experience {
+    --jw-bottom-control-offset: max(18px, env(safe-area-inset-bottom));
+    --jw-bottom-control-size: 44px;
+  }
   .jw-about-color-switch {
-    width: 44px;
-    height: 44px;
     right: max(16px, env(safe-area-inset-right));
-    bottom: max(18px, env(safe-area-inset-bottom));
   }
   /* Overrides desktop story offsets and any inline top left by a
      desktop-to-phone rotation without replacing or remounting the GLB. */

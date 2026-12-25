@@ -103,3 +103,14 @@ Tools and first/middle/last tool scroll positions at 390×844, 390×664,
 measured title clearance, right tool selected, no horizontal overflow.
 Phone screenshots visually inspected. Repeat with
 `node scripts/qa/tools-heading.cjs`. No changes to production.
+
+## Logo invitation alignment
+The Contact shortcut stays horizontally centered in the viewport, now
+sharing the exact bottom centerline of the head color control. Both use
+the same responsive safe-area offset and switch diameter; the 44px CTA
+height is retained. This gives the logo/portrait art more space without
+moving the artwork or color toggle. 191 tests and production build pass.
+Five browser screen sizes (including 320×568) verified the row alignment
+within one CSS pixel at first, middle and last logo, artwork clearance,
+real tap/keyboard Contact landing and disappearance on exit. Phone
+screenshots visually checked. Production remains untouched.

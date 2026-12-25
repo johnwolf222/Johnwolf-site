@@ -199,7 +199,7 @@ test('logo introduction has a touch-friendly contact shortcut only while active'
  const jsx=readFileSync(new URL('../src/AboutLogoCounterflow.jsx',import.meta.url),'utf8');
  const css=readFileSync(new URL('../src/AboutLogoCounterflow.css',import.meta.url),'utf8');
  assert.match(jsx,/\{active && <a className="jw-logo-spotlight-contact" href="#contact">/);
- assert.match(css,/\.jw-logo-spotlight-contact\{[\s\S]*?bottom:0;[\s\S]*?min-height:44px;[\s\S]*?pointer-events:auto;/);
+ assert.match(css,/\.jw-logo-spotlight-contact\{[\s\S]*?position:fixed;[\s\S]*?bottom:calc\(var\(--jw-bottom-control-offset\) \+ \(var\(--jw-bottom-control-size\) - 44px\)\/2\);[\s\S]*?min-height:44px;[\s\S]*?pointer-events:auto;/);
  assert.match(css,/\.jw-logo-spotlight-contact:focus-visible\{outline:/);
 });
 
@@ -218,4 +218,13 @@ test('tool selection stops at the actual sticky stage boundary on short viewport
  assert.match(jsx,/sequenceY\(index,start,start\+stickyTravel\(node\)/);
  assert.match(jsx,/sequenceFocus\(window\.scrollY,start,start\+stickyTravel\(node\)/);
  assert.match(jsx,/const exit=start\+stickyTravel\(node\)/);
+});
+
+test('logo contact and color selection share the same viewport bottom centerline',()=>{
+ const css=readFileSync(new URL('../src/AboutExperience.css',import.meta.url),'utf8');
+ assert.match(css,/--jw-bottom-control-offset: clamp\(22px, 4vh, 40px\)/);
+ assert.match(css,/--jw-bottom-control-size: 34px/);
+ assert.match(css,/--jw-bottom-control-offset: max\(18px, env\(safe-area-inset-bottom\)\)/);
+ assert.match(css,/--jw-bottom-control-size: 44px/);
+ assert.match(css,/bottom: var\(--jw-bottom-control-offset\)/);
 });
