@@ -102,3 +102,23 @@
  .jw-logo-spotlight-stage{--showcase-card-width:min(25vw,25svh,240px);}
  .jw-logo-spotlight-mark{width:min(52vw,52svh,470px);}
 }
+
+/* One restrained invitation in the existing bottom reserve; the artwork
+   remains non-interactive and native vertical scrolling is unchanged. */
+.jw-logo-spotlight-contact{
+ position:absolute;z-index:2;inset-inline:0;bottom:0;
+ margin-inline:auto;width:max-content;max-width:calc(100% - 32px);
+ min-height:44px;padding:10px 20px;display:inline-flex;align-items:center;
+ justify-content:center;gap:12px;box-sizing:border-box;pointer-events:auto;
+ background:#fff;color:#7540d8;border:1px solid rgba(117,64,216,.32);
+ border-radius:999px;text-decoration:none;font:600 13px/1.3 'DM Sans',Arial,sans-serif;
+ box-shadow:0 5px 18px rgba(36,19,66,.07);touch-action:manipulation;
+}
+.jw-logo-spotlight-contact span{font-size:16px;line-height:1;}
+.jw-logo-spotlight-contact:hover,.jw-logo-spotlight-contact:focus-visible{
+ background:#7540d8;color:#fff;border-color:#7540d8;
+}
+.jw-logo-spotlight-contact:focus-visible{outline:2px solid #5729aa;outline-offset:3px;}
+@media(max-height:480px) and (orientation:landscape){
+ .jw-logo-spotlight-contact{bottom:-2svh;}
+}

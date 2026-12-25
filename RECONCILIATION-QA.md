@@ -80,3 +80,13 @@ QA_URL, CHROMIUM_PATH, PLAYWRIGHT_MODULE and QA_OUTPUT (existing dir).
 These are local QA commands, not requirements for the production build.
 Real-device scroll feel, GPU frame pacing, and production release require
 separate verification; no production deployment or direct email activation.
+
+## Logo-to-contact invitation
+Added a restrained “Let’s work together” anchor only during the logo
+showcase; it uses the existing Contact navigation rather than creating a
+new route or changing the animation. The 44px minimum target is keyboard
+accessible, and disappears outside that sequence. 188 tests pass; build
+succeeds. A real Chromium tap/keyboard activation at 390×844, 320×568,
+768×1024, 1440×900 and 1350×722 reached #contact, with first, middle, and
+last logo artwork unobstructed and zero overflow. Repeat with
+`node scripts/qa/logo-contact.cjs`. No production deployment.

@@ -194,3 +194,11 @@ test('reduced-motion preserves the About intro paint gate and native gallery wor
  assert.match(src,/aria-label="Scroll vertically to change projects/);
  assert.doesNotMatch(src,/aria-label="Swipe left or right to change projects/);
 });
+
+test('logo introduction has a touch-friendly contact shortcut only while active',()=>{
+ const jsx=readFileSync(new URL('../src/AboutLogoCounterflow.jsx',import.meta.url),'utf8');
+ const css=readFileSync(new URL('../src/AboutLogoCounterflow.css',import.meta.url),'utf8');
+ assert.match(jsx,/\{active && <a className="jw-logo-spotlight-contact" href="#contact">/);
+ assert.match(css,/\.jw-logo-spotlight-contact\{[\s\S]*?bottom:0;[\s\S]*?min-height:44px;[\s\S]*?pointer-events:auto;/);
+ assert.match(css,/\.jw-logo-spotlight-contact:focus-visible\{outline:/);
+});

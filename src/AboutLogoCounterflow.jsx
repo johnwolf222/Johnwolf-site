@@ -35,6 +35,7 @@ export default function AboutLogoCounterflow(){
      </div>;
     }))}
    </div>
+   {active && <a className="jw-logo-spotlight-contact" href="#contact">Let’s work together <span aria-hidden="true">↗</span></a>}
   </div>
  </div>;
 }
