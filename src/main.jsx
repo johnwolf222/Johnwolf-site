@@ -23,55 +23,7 @@ function PurpleCursor(){
  return null;
 }
 // Client-friendly groupings of the services already presented across About.
-// Native optgroups keep keyboard, screen-reader and phone pickers accessible.
-const contactProjectGroups = [
- [
-  "Branding & strategy",
-  [
-   "Logo design",
-   "Brand identity",
-   "Brand strategy",
-   "Brand evaluation",
-   "Concept development",
-   "Design systems",
-   "Creative direction"
-  ]
- ],
- [
-  "Web & product",
-  [
-   "Website design",
-   "Website development",
-   "UI/UX design",
-   "Product design",
-   "Product research",
-   "Digital prototyping",
-   "AI prompt development"
-  ]
- ],
- [
-  "Visual & print",
-  [
-   "Visual design",
-   "Illustration",
-   "Packaging design",
-   "Stationery design",
-   "Print design & prepress",
-   "Typography",
-   "Marketing collateral",
-   "Art direction"
-  ]
- ],
- [
-  "Content & consulting",
-  [
-   "Content creation",
-   "Content guidelines",
-   "Visual storytelling",
-   "Creative consulting"
-  ]
- ]
-];
+const contactProjectTypes = ['Logo design','Brand identity','Website design','Something else'];
 
 const contactServices = [
  ['Logo design', 'A distinctive mark for a new business or a brand ready for a refresh, with versions that work across print and digital.'],
@@ -93,9 +45,20 @@ function ContactIcon({kind}){
 function Contact(){
  const [status,setStatus]=useState(''),[sending,setSending]=useState(false);
  const [projectFiles,setProjectFiles]=useState([]),[fileNotice,setFileNotice]=useState('');
- const filePickerRef=useRef(null);
+ const filePickerRef=useRef(null),pendingInquiry=useRef(null);
+ const [directReady,setDirectReady]=useState(false);
+
  const drawerRef=useRef(null),tabRef=useRef(null),dragRef=useRef(null),closeTimer=useRef(null);
  const [drawerOpen,setDrawerOpen]=useState(false),[drawerClosing,setDrawerClosing]=useState(false);
+ useEffect(()=>{
+  if(!drawerOpen || import.meta.env.VITE_CONTACT_DIRECT_ENABLED!=='true')return;
+  const ctrl=new AbortController();
+  const timeout=setTimeout(()=>ctrl.abort(),3000);
+  fetch('/api/project-inquiry',{headers:{Accept:'application/json'},signal:ctrl.signal,cache:'no-store'})
+   .then(r=>r.ok?r.json():null).then(data=>{if(!ctrl.signal.aborted)setDirectReady(data?.ready===true);})
+   .catch(()=>{}).finally(()=>clearTimeout(timeout));
+  return()=>{ctrl.abort();clearTimeout(timeout);setDirectReady(false);};
+ },[drawerOpen]);
  const openDrawer=()=>{
   const dialog=drawerRef.current;
   if(!dialog||dialog.open)return;
@@ -137,7 +100,7 @@ function Contact(){
   setProjectFiles(current=>current.filter((_,item)=>item!==index));
   setFileNotice('');
  };
- const endpoint=import.meta.env.VITE_CONTACT_ENDPOINT?.trim();
+ const endpoint=directReady&&projectFiles.length===0?'/api/project-inquiry':null;
  const email=import.meta.env.VITE_CONTACT_EMAIL?.trim() || 'johnwolfvision@gmail.com';
  const canContact=Boolean(endpoint||email);
  const submit=async event=>{
@@ -145,6 +108,7 @@ function Contact(){
   const form=event.currentTarget;
   if(sending||!canContact)return;
   const inquiry=Object.fromEntries(new FormData(form));
+  if(inquiry.faxNumber && !endpoint)return;
   if(!endpoint){
    const subject=encodeURIComponent(`Project inquiry — ${inquiry.projectType}`);
    const fileInstructions=projectFiles.length
@@ -159,20 +123,17 @@ function Contact(){
   }
   setSending(true);setStatus('');
   try{
-   const hasAttachments=projectFiles.length>0;
-   const payload=hasAttachments?new FormData(form):JSON.stringify(inquiry);
-   if(hasAttachments){
-    projectFiles.forEach(file=>payload.append('attachments',file,file.name));
-   }
-   // Multipart boundaries are supplied by the browser; JSON remains the
-   // unchanged format for inquiries without project files.
-   const headers=hasAttachments?{Accept:'application/json'}:{'Content-Type':'application/json',Accept:'application/json'};
-   const response=await fetch(endpoint,{method:'POST',headers,body:payload});
-   if(!response.ok)throw new Error('Delivery failed');
-   setStatus(hasAttachments?'Thank you. Your inquiry and project files have been submitted.':'Thank you. Your inquiry has been submitted.');
+   const body=JSON.stringify(inquiry);
+   if(pendingInquiry.current?.body!==body)pendingInquiry.current={body,key:crypto.randomUUID()};
+   const headers={'Content-Type':'application/json',Accept:'application/json','Idempotency-Key':pendingInquiry.current.key};
+   const response=await fetch(endpoint,{method:'POST',headers,body,signal:AbortSignal.timeout(9000)});
+   const receipt=await response.json();
+   if(response.status!==202||receipt.accepted!==true)throw new Error('Delivery unconfirmed');
+   pendingInquiry.current=null;
+   setStatus('Thanks. The email service accepted your inquiry for delivery.');
    form.reset();setProjectFiles([]);setFileNotice('');
    if(filePickerRef.current)filePickerRef.current.value='';
-  }catch{setStatus('Your inquiry could not be sent. Your details are still here so you can try again.')}
+  }catch{setStatus('We couldn’t confirm your inquiry was sent. Your details are still here so you can retry.')}
   finally{setSending(false)}
  };
  return <section id="contact" className="contact-section" aria-labelledby="contact-heading">
@@ -202,22 +163,18 @@ function Contact(){
     <p>Tell me about your vision. I’ll be in touch to explore the details.</p>
    </div>
    <div className="contact-field-pair">
-    <label className="contact-field"><span className="contact-field__sr">Name</span><ContactIcon kind="name"/><input name="name" autoComplete="name" required maxLength={120} placeholder="Name"/></label>
-    <label className="contact-field"><span className="contact-field__sr">Email</span><ContactIcon kind="email"/><input name="email" type="email" autoComplete="email" required maxLength={254} placeholder="Email"/></label>
+    <label className="contact-field"><span className="contact-field__label">Name</span><ContactIcon kind="name"/><input name="name" autoComplete="name" required maxLength={120} /></label>
+    <label className="contact-field"><span className="contact-field__label">Email</span><ContactIcon kind="email"/><input name="email" type="email" autoComplete="email" required maxLength={254} /></label>
    </div>
-   <label className="contact-field"><span className="contact-field__sr">Project Type</span><ContactIcon kind="type"/>
+   <label className="contact-field"><span className="contact-field__label">Project Type</span><ContactIcon kind="type"/>
     <select name="projectType" defaultValue="" required>
      <option value="" disabled>Select a project type</option>
-     {contactProjectGroups.map(([group, options]) =>
-      <optgroup key={group} label={group}>
-       {options.map(option => <option key={option} value={option}>{option}</option>)}
-      </optgroup>
-     )}
-     <option value="Something else">Something else</option>
+     {contactProjectTypes.map(type => <option key={type} value={type}>{type}</option>)}
     </select>
    </label>
    <label className="contact-field contact-field--message"><span className="contact-field__title"><ContactIcon kind="message"/>Project Details</span><textarea name="message" rows={3} required maxLength={6000} placeholder="Share your goals, ideas, timeline, or anything else you’d like me to know…"/></label>
-   <div className="contact-files" aria-label="Project attachments">
+   <input type="text" name="faxNumber" autoComplete="off" hidden tabIndex={-1}/>
+   {endpoint?<p className="contact-files__help">This sends your contact details and project message for John Wolf Vision to respond. Don’t include sensitive information. Send any files separately by email.</p>:<div className="contact-files" aria-label="Project attachments">
     <div className="contact-files__header">
      <span className="contact-files__label">Project files <span>(optional)</span></span>
      <span className="contact-files__count">{projectFiles.length} / {MAX_PROJECT_FILES}</span>
@@ -244,11 +201,9 @@ function Contact(){
      </li>)}
     </ul>}
     <p className={'contact-files__help'+(fileNotice?' contact-files__help--error':'')} aria-live="polite">
-     {fileNotice||(!endpoint
-      ? 'Selected files stay on your device. Attach them in your email app after it opens.'
-      : 'Up to three files can be included with your submission.')}
+     {fileNotice||'Selected files stay on your device. Attach them in your email app after it opens.'}
     </p>
-   </div>
+   </div>}
    </div>
    <div className="contact-form__action">
    <button className="contact-submit" type="submit" disabled={sending||!canContact} aria-describedby="contact-submit-status">{sending?'Sending…':endpoint?'Submit Project':'Open email draft'}</button>

@@ -161,3 +161,15 @@ test('project title matches approved NURUSH brand spelling',()=>{
  assert.match(seq,/name: 'NURUSH'/);
  assert.doesNotMatch(seq,/name: 'Nurusa'/);
 });
+import {createScrollSeekGate} from '../src/ScrollLabMotion.mjs';
+test('native and GSAP callbacks never render the same scroll position twice; reversal and refresh still paint',()=>{
+ const gate=createScrollSeekGate();
+ assert.ok(gate(100,0,1000));assert.equal(gate(100,0,1000),false);
+ assert.ok(gate(200,0,1000));assert.equal(gate(200,0,1000),false);
+ assert.ok(gate(100,0,1000));assert.ok(gate(100,0,1200));
+ assert.equal(gate(100,0,1200),false);assert.ok(gate(100,0,1200,true));
+ const seq=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
+ assert.match(seq,/if \(!shouldSeek\(y, trigger.start, trigger.end, force\)\) return/);
+ assert.match(seq,/seekTravel\(y, pinned\)/);
+ assert.match(seq,/seekTravel\(window.scrollY, self, true\)/);
+});

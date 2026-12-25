@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
-import { sequenceFocus, sequenceY, galleryRange } from './ScrollLabMotion.mjs';
+import { sequenceFocus, sequenceY, galleryRange, createScrollSeekGate } from './ScrollLabMotion.mjs';
 import { navigationClock } from './navigationClock.mjs';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ProjectsSequence.css';
@@ -555,7 +555,9 @@ export default function ProjectsSequence() {
     // A paused GSAP tween could retain its previous rendered value when
     // jumping across the pin boundary on reverse, leaving the GLB and
     // orbit cards in different phases.
-    const seekTravel = (y, trigger) => {
+    const shouldSeek = createScrollSeekGate();
+    const seekTravel = (y, trigger, force = false) => {
+      if (!shouldSeek(y, trigger.start, trigger.end, force)) return;
       travel.progress = clamp((y - trigger.start) /
         Math.max(trigger.end - trigger.start, 1));
       render();
@@ -574,7 +576,7 @@ export default function ProjectsSequence() {
       },
       onRefresh: self => {
         measure();
-        seekTravel(window.scrollY, self);
+        seekTravel(window.scrollY, self, true);
       },
     });
 
@@ -756,10 +758,7 @@ export default function ProjectsSequence() {
       lastNativePosition = y;
       lastPinStart = pinned.start;
       lastPinEnd = pinned.end;
-      const exact = clamp((y - pinned.start) /
-        Math.max(pinned.end - pinned.start, 1));
-      travel.progress = exact;
-      render();
+      seekTravel(y, pinned);
       // The lab has no auto-landing or scroll interception. Native scroll
       // reaches each focus and then advances to the existing About handoff.
       if (snapState !== 'leaving' && snapState !== 'landing') snapState='idle';
@@ -839,7 +838,7 @@ export default function ProjectsSequence() {
           else if(anchor.node?.isConnected) provisional=docTop(anchor.node)+anchor.fraction*anchor.node.getBoundingClientRect().height-(anchor.edge?0:window.innerHeight*.5);
           if(Number.isFinite(provisional)){
             window.scrollTo({top:Math.max(0,Math.min(provisional,document.documentElement.scrollHeight-window.innerHeight)),left:0,behavior:'instant'});
-            seekTravel(window.scrollY,pinned);
+            seekTravel(window.scrollY,pinned,true);
           }
         }
 
@@ -875,7 +874,7 @@ export default function ProjectsSequence() {
             const finish = () => {
               pinned.update();
               lastNativePosition=window.scrollY; lastPinStart=pinned.start; lastPinEnd=pinned.end;
-              seekTravel(window.scrollY,pinned);
+              seekTravel(window.scrollY,pinned,true);
               viewportWidth=window.innerWidth; viewportHeight=window.innerHeight;
               rotationPending=false; rotationFrame=0; rotationTimer=0;
               delete root.dataset.tabletRotating;
@@ -891,7 +890,7 @@ export default function ProjectsSequence() {
                 stableSince=now;
                 window.scrollTo({top:destination,left:0,behavior:'instant'});
                 pinned.update();
-                seekTravel(window.scrollY,pinned);
+                seekTravel(window.scrollY,pinned,true);
               }
               if (rotationInterrupted || now-started>=700 ||
                   (now-started>=360 && now-stableSince>=160)) {

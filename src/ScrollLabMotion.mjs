@@ -38,3 +38,13 @@ export function logoApplicationPose(focus,index,side){
  const opacity=entering?smooth((d+.80)/.45):1-smooth((d-.39)/.33);
  return {x:side*86*amount,opacity,scale:1-.08*amount};
 }
+// GSAP and the native scroll listener can report the same position in one
+// frame. Render once for that position, while refresh/resize can repaint it.
+export function createScrollSeekGate(){
+ let previous=null;
+ return (y,start,end,force=false)=>{
+  const same=previous&&previous[0]===y&&previous[1]===start&&previous[2]===end;
+  previous=[y,start,end];
+  return force||!same;
+ };
+}

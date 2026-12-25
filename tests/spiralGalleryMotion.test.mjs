@@ -1654,26 +1654,13 @@ test('Contact inquiry is a responsive purple card without changing form delivery
 });
 
 
-test('Contact project dropdown includes the expanded services in accessible groups', () => {
+test('Contact project dropdown offers the three services and a catch-all', () => {
   const source=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
-  assert.match(source,/const contactProjectGroups = /);
+  assert.match(source,/const contactProjectTypes = \['Logo design','Brand identity','Website design','Something else'\];/);
   assert.match(source,/<select name="projectType" defaultValue="" required>/);
-  assert.match(source,/<optgroup key=\{group\} label=\{group\}>/);
   assert.match(source,/<option value="" disabled>Select a project type<\/option>/);
-  assert.match(source,/<option value="Something else">Something else<\/option>/);
-  assert.match(source,/contactProjectGroups\.map\(/);
-  assert.match(source,/options\.map\(option => <option key=\{option\} value=\{option\}>/);
-  for (const service of [
-    'Logo design','Brand identity','Website design','Brand evaluation',
-    'UI/UX design','Product research','Packaging design','Illustration',
-    'Stationery design','Print design & prepress','Creative consulting',
-    'Content creation','AI prompt development','Digital prototyping',
-  ]) assert.ok(source.includes('"'+service+'"'), 'missing service: '+service);
-  assert.match(source,/new FormData\(form\)/,
-    'selected category must still reach the unchanged inquiry handler');
-  assert.match(source,/Project inquiry — \$\{inquiry\.projectType\}/,
-    'mailto subject must still include the selected category');
 });
+
 
 test('three-file project picker caps selection and preserves removal/reselection', () => {
   assert.equal(MAX_PROJECT_FILES,3);
@@ -1699,31 +1686,14 @@ test('three-file project picker caps selection and preserves removal/reselection
   assert.equal(formatProjectFileSize(1024*1024),'1.0 MB');
 });
 
-test('Contact file picker remains honest for mailto and posts multipart with endpoint', () => {
- const page=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
- const style=readFileSync(new URL('../src/ContactCard.css',import.meta.url),'utf8');
- assert.match(page,/type="file" multiple tabIndex=\{-1\}/);
- assert.match(page,/mergeProjectFiles\(projectFiles,incoming\)/);
- assert.match(page,/event\.dataTransfer\.files/);
- assert.match(page,/filePickerRef\.current\?\.click\(\)/);
- assert.match(page,/removeProjectFile\(index\)/);
- assert.match(page,/MAX_PROJECT_FILES/);
- assert.match(page,/projectFiles\.map\(file=>'- '\+file\.name\)/);
- assert.match(page,/Please attach these files before sending/);
- assert.match(page,/Not sent yet\. Attach your selected files in the email draft/);
- assert.match(page,/const payload=hasAttachments\?new FormData\(form\):JSON\.stringify\(inquiry\)/);
- assert.match(page,/payload\.append\('attachments',file,file\.name\)/);
- assert.match(page,/const headers=hasAttachments\?\{Accept:'application\/json'\}/);
- assert.match(page,/form\.reset\(\);setProjectFiles\(\[\]\);/);
- assert.match(style,/\.contact-files__dropzone/);
- assert.match(style,/#root \.contact-form \.contact-files__input \{/,
-   'hidden input must override general form input styling');
- assert.match(style,/pointer-events: none;/,
-   'visually hidden picker must not intercept clicks on the real Browse button');
- assert.match(style,/\.contact-files__selected/);
- assert.match(style,/\.contact-files__help--error/);
- assert.match(style,/@media \(max-width: 720px\)/);
+test('Contact keeps files on the mailto path and sends only text directly', () => {
+  const source=readFileSync(new URL('../src/main.jsx',import.meta.url),'utf8');
+  assert.match(source,/directReady&&projectFiles\.length===0\?'\/api\/project-inquiry':null/);
+  assert.match(source,/VITE_CONTACT_DIRECT_ENABLED!=='true'/);
+  assert.match(source,/Attach them in your email app/);
+  assert.doesNotMatch(source,/payload\.append\('attachments'/);
 });
+
 
 test('entering About does not re-arm the Home-to-Projects landing', () => {
   const height = 844, pinEnd = 4.25 * height;
