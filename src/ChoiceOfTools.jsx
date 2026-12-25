@@ -45,11 +45,15 @@ export default function ChoiceOfTools() {
   const stageRef = useRef(null);
   const [focus, setFocus] = useState(0);
   const [stageOpacity,setStageOpacity]=useState(1);
+  // A short landscape viewport may have a 510px sticky stage. Its
+  // actual rendered height determines the last stable tool position.
+  const stickyTravel = node => Math.max(1,node.offsetHeight -
+    (node.querySelector('.jw-tools-scroll-stage')?.offsetHeight || window.innerHeight));
   const seek = index => {
     const node=stageRef.current;
     if(!node)return;
     const start=window.scrollY+node.getBoundingClientRect().top;
-    window.scrollTo({top:sequenceY(index,start,start+Math.max(1,node.offsetHeight-window.innerHeight),CHOICE_OF_TOOLS.length),behavior:'smooth'});
+    window.scrollTo({top:sequenceY(index,start,start+stickyTravel(node),CHOICE_OF_TOOLS.length),behavior:'smooth'});
   };
   useEffect(()=>{
     let frame=0;
@@ -57,8 +61,8 @@ export default function ChoiceOfTools() {
       frame=0;
       const node=stageRef.current;if(!node)return;
       const start=window.scrollY+node.getBoundingClientRect().top;
-      const next=sequenceFocus(window.scrollY,start,start+Math.max(1,node.offsetHeight-window.innerHeight),CHOICE_OF_TOOLS.length);
-      const exit=start+node.offsetHeight-window.innerHeight;
+      const next=sequenceFocus(window.scrollY,start,start+stickyTravel(node),CHOICE_OF_TOOLS.length);
+      const exit=start+stickyTravel(node);
       setStageOpacity(Math.max(0,1-Math.max(0,(window.scrollY-exit)/(window.innerHeight*.32))));
       setFocus(next);
       setSelectedIndex(Math.round(next));

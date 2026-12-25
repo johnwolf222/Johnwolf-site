@@ -5,7 +5,8 @@
 
 
 /* John Wolf: portrait-led editorial hero */
-.header{height:68px;position:absolute;padding:0 clamp(24px,4.5vw,70px);justify-content:center;z-index:20}
+:root{--jw-navigation-height:68px}
+.header{height:var(--jw-navigation-height);position:absolute;padding:0 clamp(24px,4.5vw,70px);justify-content:center;z-index:20}
 .header .wordmark{position:absolute;left:clamp(24px,4.5vw,70px);font-size:12px;letter-spacing:-.04em}
 .header nav{gap:clamp(25px,4vw,65px);font-size:11px;font-weight:500}
 .hero-reference{background:#fff;min-height:100svh;padding:0;display:grid;grid-template-columns:51% 49%;align-items:stretch;isolation:isolate}

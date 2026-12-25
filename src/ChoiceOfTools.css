@@ -239,3 +239,20 @@
 .jw-about-tools__item,.jw-about-tools__wheel{touch-action:pan-y!important;}
 .jw-about-tools__item{transition:none!important;cursor:pointer;}
 #root .about.jw-about-experience .jw-about-capabilities{bottom:var(--lab-tools-height);}
+
+/* The tools stage rests at viewport top under a 68px fixed navigation.
+   Use the same header height token plus breathing room at every rest point,
+   including compact phones and landscape. No change to the tool wheel. */
+#root .about.jw-about-experience .jw-about-tools__heading {
+  top: max(calc(var(--jw-navigation-height, 68px) + 16px), clamp(58px, 17svh, 115px));
+}
+@media (max-width: 600px) {
+  #root .about.jw-about-experience .jw-about-tools__heading {
+    top: calc(var(--jw-navigation-height, 68px) + 16px);
+  }
+}
+@media (max-height: 590px) and (min-width: 601px) {
+  #root .about.jw-about-experience .jw-about-tools__heading {
+    top: calc(var(--jw-navigation-height, 68px) + 16px);
+  }
+}

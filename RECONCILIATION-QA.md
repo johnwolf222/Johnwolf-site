@@ -90,3 +90,16 @@ succeeds. A real Chromium tap/keyboard activation at 390×844, 320×568,
 768×1024, 1440×900 and 1350×722 reached #contact, with first, middle, and
 last logo artwork unobstructed and zero overflow. Repeat with
 `node scripts/qa/logo-contact.cjs`. No production deployment.
+
+## Tools heading clearance
+Reproduced under fixed 68px navigation: 390×664 heading overlaps by 12px;
+320×568 by 16px; 844×390 by 20px, with the last landscape tool leaving
+its sticky stage prematurely. Use shared navigation height plus 16px
+minimum clearance, preserve the desktop title offset if larger, and
+calculate tool scroll travel from the actual sticky stage height.
+190 tests passed. Built successfully. Actual Chromium navigation to
+Tools and first/middle/last tool scroll positions at 390×844, 390×664,
+320×568, 768×1024, 1440×900, and 844×390 all passed: at least 15px
+measured title clearance, right tool selected, no horizontal overflow.
+Phone screenshots visually inspected. Repeat with
+`node scripts/qa/tools-heading.cjs`. No changes to production.

@@ -202,3 +202,20 @@ test('logo introduction has a touch-friendly contact shortcut only while active'
  assert.match(css,/\.jw-logo-spotlight-contact\{[\s\S]*?bottom:0;[\s\S]*?min-height:44px;[\s\S]*?pointer-events:auto;/);
  assert.match(css,/\.jw-logo-spotlight-contact:focus-visible\{outline:/);
 });
+
+test('tools heading clearance follows the same fixed navigation height on every viewport',()=>{
+ const css=readFileSync(new URL('../src/ChoiceOfTools.css',import.meta.url),'utf8');
+ const global=readFileSync(new URL('../src/style.css',import.meta.url),'utf8');
+ assert.match(global,/--jw-navigation-height:68px/);
+ assert.match(global,/\.header\{height:var\(--jw-navigation-height\)/);
+ assert.match(css,/top: max\(calc\(var\(--jw-navigation-height, 68px\) \+ 16px\), clamp/);
+ assert.match(css,/@media \(max-width: 600px\) \{\s*#root \.about\.jw-about-experience \.jw-about-tools__heading \{\s*top: calc\(var\(--jw-navigation-height, 68px\) \+ 16px\)/);
+});
+
+test('tool selection stops at the actual sticky stage boundary on short viewports',()=>{
+ const jsx=readFileSync(new URL('../src/ChoiceOfTools.jsx',import.meta.url),'utf8');
+ assert.match(jsx,/node\.querySelector\('\.jw-tools-scroll-stage'\)\?\.offsetHeight/);
+ assert.match(jsx,/sequenceY\(index,start,start\+stickyTravel\(node\)/);
+ assert.match(jsx,/sequenceFocus\(window\.scrollY,start,start\+stickyTravel\(node\)/);
+ assert.match(jsx,/const exit=start\+stickyTravel\(node\)/);
+});
