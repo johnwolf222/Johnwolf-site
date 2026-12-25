@@ -63,3 +63,25 @@ test('reject superficially successful replies; provider rejection/throw reports 
   assert.deepEqual(await response.json(),{accepted:false,code:'delivery_unconfirmed'});
  }
 });
+
+
+test('native Resend integration key works without legacy key; explicit key takes precedence',async()=>{
+ for(const legacy of ['', 'EXPLICIT-TEST-KEY']){
+  const h=chooseInquiryHandler({env:{...env,CONTACT_RESEND_API_KEY:legacy,RESEND_API_KEY:'NATIVE-TEST-KEY'},transport:async(url,request)=>{
+   assert.equal(request.headers.Authorization,'Bearer '+(legacy||'NATIVE-TEST-KEY'));
+   return Response.json({id:'fake-local-receipt'});
+  }});
+  assert.equal((await h(create())).status,202);
+ }
+});
+test('preview origin is constrained to its own deployment and is unavailable in production',async()=>{
+ const preview='https://jwv-test-abc.vercel.app';
+ const config={...env,VERCEL_URL:'jwv-test-abc.vercel.app'};
+ const ok=async()=>Response.json({id:'fake-local-receipt'});
+ const h=chooseInquiryHandler({env:{...config,VERCEL_ENV:'preview'},transport:ok});
+ assert.equal((await h(create(good,{origin:preview}))).status,202);
+ assert.equal((await h(create(good,{origin:'https://other.vercel.app'}))).status,403);
+ assert.equal((await h(create(good,{origin:preview,'sec-fetch-site':'cross-site'}))).status,403);
+ const live=chooseInquiryHandler({env:{...config,VERCEL_ENV:'production'},transport:failIfCalled});
+ assert.equal((await live(create(good,{origin:preview}))).status,403);
+});

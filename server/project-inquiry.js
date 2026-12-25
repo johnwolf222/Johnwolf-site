@@ -4,9 +4,13 @@ const uuidPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-
 const limit = 20_000;
 const fieldLengths = {name:120,email:254,projectType:120,message:6000};
 const json = (status, data, headers={}) => Response.json(data,{status,headers:{'cache-control':'no-store',...headers}});
+function resendKey(config) { return config.CONTACT_RESEND_API_KEY || config.RESEND_API_KEY; }
+function originAllowed(config, origin) {
+ return allowedOrigins.has(origin) || (config.VERCEL_ENV==='preview' && /^[a-z0-9-]+\.vercel\.app$/i.test(config.VERCEL_URL||'') && origin==='https://'+config.VERCEL_URL);
+}
 function allow(config) {
  return config.CONTACT_DIRECT_ENABLED==='true' && config.CONTACT_RATE_LIMIT_READY==='true'
-   && config.CONTACT_RESEND_API_KEY && config.CONTACT_INQUIRY_FROM && config.CONTACT_INQUIRY_TO;
+   && resendKey(config) && config.CONTACT_INQUIRY_FROM && config.CONTACT_INQUIRY_TO;
 }
 async function boundedJson(request) {
  const reader=request.body?.getReader(), chunks=[];
@@ -27,7 +31,7 @@ export function chooseInquiryHandler({ env=process.env, transport=globalThis.fet
   if(request.method==='GET') return json(200,{ready});
   if(request.method!=='POST') return json(405,{accepted:false},{allow:'GET, POST'});
   if(!ready) return json(503,{accepted:false,code:'unavailable'});
-  if(!allowedOrigins.has(request.headers.get('origin')) ||
+  if(!originAllowed(env, request.headers.get('origin')) ||
     (request.headers.get('sec-fetch-site') && request.headers.get('sec-fetch-site')!=='same-origin'))
     return json(403,{accepted:false,code:'origin'});
   if(request.headers.get('content-type')?.split(';')[0].toLowerCase()!=='application/json')
@@ -54,7 +58,7 @@ export function chooseInquiryHandler({ env=process.env, transport=globalThis.fet
   try{
    const upstream=await transport('https://api.resend.com/emails',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(6500),
-    headers:{Authorization:'Bearer '+env.CONTACT_RESEND_API_KEY,'Content-Type':'application/json','Idempotency-Key':'jwv-inquiry/'+key},
+    headers:{Authorization:'Bearer '+resendKey(env),'Content-Type':'application/json','Idempotency-Key':'jwv-inquiry/'+key},
     body:JSON.stringify({from:env.CONTACT_INQUIRY_FROM,to:[env.CONTACT_INQUIRY_TO],
      reply_to:fields.email,subject:'New John Wolf Vision project inquiry',
      text: 'Name: '+fields.name+'\nEmail: '+fields.email+'\nProject type: '+fields.projectType+'\n\n'+fields.message})
