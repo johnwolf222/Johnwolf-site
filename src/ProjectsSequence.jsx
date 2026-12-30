@@ -1,7 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { gsap } from 'gsap';
-import { sequenceFocus, sequenceY, galleryRange, createScrollSeekGate } from './ScrollLabMotion.mjs';
+import { sequenceFocus, sequenceY, galleryRange, createScrollSeekGate, gallerySettleTarget } from './ScrollLabMotion.mjs';
 import { navigationClock } from './navigationClock.mjs';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import './ProjectsSequence.css';
@@ -183,6 +183,13 @@ export default function ProjectsSequence() {
     // finite scroll tween near Home, then land at the gallery's resting position.
     // The NEXT independent downward gesture enters Section 3 (About).
     let scrollTween = null;
+    let gallerySettleTimer = 0;
+    let gallerySettling = false;
+    let galleryPointerDown = false;
+    const clearGallerySettleTimer = () => {
+      clearTimeout(gallerySettleTimer);
+      gallerySettleTimer = 0;
+    };
     let snapState = 'idle'; // idle | landing | settled | leaving
     let exitReadyAt = 0;
     // Keep a second distinct swipe made while the gallery is landing.
@@ -225,7 +232,11 @@ export default function ProjectsSequence() {
 
     const range = () => galleryRange(sectionTop, sectionHeight, height);
     const scrollFocus = () => sequenceFocus(rotationPending && !rotationInterrupted && Number.isFinite(stableReadingAnchor?.sectionRelative) ? sectionTop+stableReadingAnchor.sectionRelative*sectionHeight : window.scrollY,...range(),PROJECTS.length);
-    const scrollToIndex = (index, behavior='smooth') => window.scrollTo({top:sequenceY(index,...range(),PROJECTS.length),behavior});
+    const scrollToIndex = (index, behavior='smooth') => {
+      clearGallerySettleTimer();
+      if (gallerySettling) cancelScrollTween();
+      window.scrollTo({top:sequenceY(index,...range(),PROJECTS.length),behavior});
+    };
     const galleryExitStart = () => range()[1];
     const canInteract = () =>
       travel.progress >= TRAIN_END - .0001 &&
@@ -639,6 +650,8 @@ export default function ProjectsSequence() {
       previousScrollBehavior = null;
     };
     const cancelScrollTween = () => {
+      clearGallerySettleTimer();
+      gallerySettling = false;
       scrollTween?.kill();
       scrollTween = null;
       delete document.documentElement.dataset.jwReturningHome;
@@ -783,8 +796,8 @@ export default function ProjectsSequence() {
       lastPinStart = pinned.start;
       lastPinEnd = pinned.end;
       seekTravel(y, pinned);
-      // The lab has no auto-landing or scroll interception. Native scroll
-      // reaches each focus and then advances to the existing About handoff.
+      // Native scroll remains the motion clock and can pass freely through
+      // the gallery. Only a completed desktop gesture settles to a focus.
       if (snapState !== 'leaving' && snapState !== 'landing') snapState='idle';
     };
     const wake = () => {
@@ -815,9 +828,44 @@ export default function ProjectsSequence() {
       }
       lastAnimationFrame = 0;
     };
+    // Wait for the physical scroll/momentum to finish before centering a
+    // project. Never intercept native motion or settle outside the runway.
+    const queueGallerySettle = () => {
+      clearGallerySettleTimer();
+      if (width <= 700 || isTabletStory() || disposed || rotationPending ||
+          galleryPointerDown || openedRef.current || scrollTween ||
+          travel.progress < TRAIN_END - .0001) return;
+      const [start, end] = range();
+      if (gallerySettleTarget(window.scrollY,start,end,PROJECTS.length) === null) return;
+      gallerySettleTimer = window.setTimeout(() => {
+        gallerySettleTimer = 0;
+        if (disposed || rotationPending || galleryPointerDown ||
+            openedRef.current || scrollTween || width <= 700 || isTabletStory() ||
+            travel.progress < TRAIN_END - .0001) return;
+        const target = gallerySettleTarget(window.scrollY,...range(),PROJECTS.length);
+        if (target === null) return;
+        animatePageTo(target, .32, () => {}, 'power2.out');
+        gallerySettling = Boolean(scrollTween);
+      }, 200);
+    };
+    const interruptGallerySettle = event => {
+      if (width <= 700 || isTabletStory()) return;
+      if (event.type === 'keydown' &&
+          !['ArrowUp','ArrowDown','PageUp','PageDown','Home','End',' '].includes(event.key)) return;
+      clearGallerySettleTimer();
+      if (gallerySettling) cancelScrollTween();
+      if (event.type === 'pointerdown') galleryPointerDown = true;
+      else queueGallerySettle();
+    };
+    const releaseGalleryPointer = () => {
+      if (!galleryPointerDown) return;
+      galleryPointerDown = false;
+      queueGallerySettle();
+    };
     const onScroll = () => {
       syncFromScroll();
       wake();
+      queueGallerySettle();
     };
     const onResize = () => {
       // Safari emits resize when browser chrome hides, even when the
@@ -1299,6 +1347,10 @@ export default function ProjectsSequence() {
     for (const event of ['pointerdown','touchstart','wheel','keydown'])
       window.addEventListener(event, interruptRotation, {passive:true,capture:true});
     window.addEventListener('scroll', onScroll, { passive: true });
+    for (const event of ['wheel','pointerdown','keydown'])
+      window.addEventListener(event, interruptGallerySettle, {passive:true,capture:true});
+    for (const event of ['pointerup','pointercancel','blur'])
+      window.addEventListener(event, releaseGalleryPointer, true);
     window.addEventListener('resize', onResize);
     window.addEventListener('orientationchange', onResize);
     window.visualViewport?.addEventListener('resize', onResize);
@@ -1352,6 +1404,10 @@ export default function ProjectsSequence() {
       for (const event of ['pointerdown','touchstart','wheel','keydown'])
         window.removeEventListener(event, interruptRotation, true);
       window.removeEventListener('scroll', onScroll);
+      for (const event of ['wheel','pointerdown','keydown'])
+        window.removeEventListener(event, interruptGallerySettle, true);
+      for (const event of ['pointerup','pointercancel','blur'])
+        window.removeEventListener(event, releaseGalleryPointer, true);
       window.removeEventListener('resize', onResize);
       window.removeEventListener('orientationchange', onResize);
       window.visualViewport?.removeEventListener('resize', onResize);

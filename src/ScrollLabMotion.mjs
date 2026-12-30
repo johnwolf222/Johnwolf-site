@@ -48,3 +48,12 @@ export function createScrollSeekGate(){
   return force||!same;
  };
 }
+
+// Only the project runway may settle. Home and About remain native,
+// scroll-seekable scenes; endpoints must not pull visitors back into Work.
+export function gallerySettleTarget(y,start,end,count){
+ if(!Number.isFinite(y)||end<=start||count<2||y<=start||y>=end)return null;
+ const index=Math.round(sequenceFocus(y,start,end,count));
+ const target=sequenceY(index,start,end,count);
+ return Math.abs(target-y)<=1 ? null : target;
+}
