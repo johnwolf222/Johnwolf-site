@@ -243,3 +243,18 @@ test('project artwork rounds actual fitted images and the 3D sheets without chan
  for(let i=0;i<pts.count;i++)assert.ok(Math.abs(pts.getX(i))<.501 || Math.abs(pts.getY(i))<.501);
  shapes.dispose();
 });
+
+import {gallerySettleTarget} from '../src/ScrollLabMotion.mjs';
+test('desktop project settle centers the nearest artwork from either scroll direction',()=>{
+ for(const h of [700,936,1080]){
+  const [start,end]=galleryRange(4200,4.02*h,h);
+  for(let i=0;i<6;i++){
+   for(const fraction of [.1,.24,.49,.51,.76,.9]){
+    const y=sequenceY(i+fraction,start,end,7);
+    assert.equal(gallerySettleTarget(y,start,end,7),sequenceY(Math.round(i+fraction),start,end,7));
+   }
+  }
+  for(let i=0;i<7;i++)assert.equal(gallerySettleTarget(sequenceY(i,start,end,7),start,end,7),null);
+  for(const y of [start-100,start,end,end+100])assert.equal(gallerySettleTarget(y,start,end,7),null);
+ }
+});

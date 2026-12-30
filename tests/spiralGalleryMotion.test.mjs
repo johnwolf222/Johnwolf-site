@@ -454,7 +454,7 @@ test('gallery uses native scroll and explicit card controls without wheel interc
  const source=readFileSync(new URL('../src/ProjectsSequence.jsx',import.meta.url),'utf8');
  const css=readFileSync(new URL('../src/ProjectsSequence.css',import.meta.url),'utf8');
  assert.match(source,/const scrollFocus = \(\) => sequenceFocus/);
- assert.match(source,/const scrollToIndex = \(index, behavior='smooth'\) => window.scrollTo/);
+ assert.match(source,/const scrollToIndex = \(index, behavior='smooth'\) => \{[\s\S]*?window.scrollTo/);
  assert.match(source,/onPointerDown=\{onPointerDown\}/);
  assert.match(source,/onPointerUp=\{event => finishPointer\(event\)\}/);
  assert.match(source,/galleryControlsRef.current.pick\(event.clientX, event.clientY\)/);
