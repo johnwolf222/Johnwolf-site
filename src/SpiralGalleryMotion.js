@@ -65,16 +65,14 @@ function arcAngle(fraction, a, b) {
 }
 
 // Phone aspect ratios previously made the orbit taller than it was wide.
-// Keep the desktop ellipse unchanged; mobile uses one shared physical radius.
+// Every display class uses one physical radius; retain the approved mobile radius.
 export function galleryOrbitRadii(width, height) {
   if (width <= 700) {
     const radius = Math.min(width * .40, height * .35, 265);
     return { x: radius, y: radius };
   }
-  return {
-    x: Math.min(width * .37, 500),
-    y: Math.min(height * .35, 265),
-  };
+  const radius = Math.min(width * .37, height * .49, 400);
+  return { x: radius, y: radius };
 }
 
 function orbitAt(phase, slot, width, height) {
@@ -282,7 +280,7 @@ export function spiralGalleryPose(phase, index, rank, width, height, target) {
     ? emergence * mix(1, target.opacity, smooth(phase, .955, TRAIN_END))
     : emergence;
   const front = phase > OFFSCREEN_START ||
-    (Math.sin(path.angle) > .10 && phase > .40);
+    (width <= 700 && Math.sin(path.angle) > .10 && phase > .40);
   return {
     x, y: y - cameraLift, z, scale, rx, ry, rz,
     opacity, front, settle, start: BEFORE_ORBIT.start, end: TRAIN_END,

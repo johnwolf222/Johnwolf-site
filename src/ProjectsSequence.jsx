@@ -16,7 +16,7 @@ import {
   aboutIntroPose, aboutHeadOpacity, aboutHeadingReveal,
   aboutToolsHeadBlend, aboutToolsHeadOffset, aboutLogoHeadOffset,
 } from './AboutHandoffMotion.js';
-import { BEFORE_ORBIT, spiralGalleryPose, galleryHeadPlacement, galleryRowOffset, GALLERY_FOCAL, TRAIN_START, TRAIN_END } from './SpiralGalleryMotion.js';
+import { BEFORE_ORBIT, spiralGalleryPose, galleryHeadPlacement, galleryCameraProgress, CAMERA_DESCENT, galleryRowOffset, GALLERY_FOCAL, TRAIN_START, TRAIN_END } from './SpiralGalleryMotion.js';
 import {
   wrapGalleryFocus, wrappedGalleryDistance, nearestGalleryIndex,
   stepGalleryFocus, dragGalleryFocus, gallerySeamOpacity,
@@ -269,6 +269,22 @@ export default function ProjectsSequence() {
       return mobileOrbitPivot || { x: 0, y: 0 };
     }
 
+    // Desktop orbit uses the actual rendered head center, not the stale
+    // silhouette. Read once per frame, then correct the paper projection.
+    function desktopHeadOrbitOffset(phase) {
+      if (width <= 700 || phase < BEFORE_ORBIT.start || phase > .89) return { x: 0, y: 0 };
+      const surface = head.querySelector('.jw-new-home__head-canvas');
+      if (!surface) return { x: 0, y: 0 };
+      const rect = surface.getBoundingClientRect();
+      const scale = Number.parseFloat(head.style.getPropertyValue('--jw-head-scale')) || 1;
+      const localX = Number.parseFloat(head.style.getPropertyValue('--jw-visible-head-orbit-x')) || 0;
+      const localY = Number.parseFloat(head.style.getPropertyValue('--jw-visible-head-orbit-y')) || 0;
+      return {
+        x: rect.left + rect.width * .5 + localX * scale - width * .5,
+        y: rect.top + rect.height * .5 + localY * scale - height * .5,
+      };
+    }
+
     function positionCard(card, index, phase, galleryFocus, handoff, orbitOffset) {
       const {spotlight, rank} = cardSlots[index];
 
@@ -298,10 +314,15 @@ export default function ProjectsSequence() {
         ? 1 - smooth(phase, .82, .89)
         : 0;
       const depthCorrection = (GALLERY_FOCAL - finalZ) / GALLERY_FOCAL;
+      const desktopBlend = width > 700
+        ? smooth(phase, .285, .295) * (1 - smooth(phase, .82, .89)) : 0;
+      const cameraLift = height * CAMERA_DESCENT * galleryCameraProgress(phase);
       const finalX = (started ? motion.x : flight.x) + depart.x +
-        orbitOffset.x * orbitBlend * depthCorrection;
+        orbitOffset.x * orbitBlend * depthCorrection +
+        orbitOffset.x * desktopBlend * depthCorrection;
       const finalY = (started ? motion.y : flight.y) + depart.y +
-        orbitOffset.y * orbitBlend * depthCorrection;
+        orbitOffset.y * orbitBlend * depthCorrection +
+        (orbitOffset.y * depthCorrection + cameraLift) * desktopBlend;
       const finalScale = started ? motion.scale : flight.scale;
       const rotX = started ? motion.rx : flight.rx;
       const rotY = (started ? motion.ry : flight.ry) + depart.ry;
@@ -525,7 +546,7 @@ export default function ProjectsSequence() {
       // reverse scrolling naturally resumes the exact same poses.
       const paperActive = needsPaperFrame(p, handoff, isShown, false);
       if (paperActive || paperWasActive) {
-        const orbitOffset = mobileHeadOrbitOffset();
+        const orbitOffset = width <= 700 ? mobileHeadOrbitOffset() : desktopHeadOrbitOffset(p);
         for (let i = 0; i < CARD_COUNT; i++) {
           if (cardRefs.current[i]) {
             positionCard(cardRefs.current[i], i, p, galleryFocus, handoff, orbitOffset);

@@ -527,7 +527,11 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
       }
       sharedUniforms.uHeadOpacity.value =
         Math.max(0, Math.min(1, Number(head?.style.opacity || '1')));
-      canvas.style.zIndex = progress < .275 ? '1' : '12';
+      // Desktop ring is physically behind the transparent 3D head canvas.
+      // Its real rendered alpha provides occlusion; a prerecorded mask
+      // would create a visible displaced ghost outline.
+      const desktopRearOrbit = width > 700 && progress >= .275 && progress <= .82;
+      canvas.style.zIndex = progress < .275 ? '1' : desktopRearOrbit ? '10' : '12';
       const rayFade = Math.max(0, Math.min(1, 1 - progress / .18));
       const rayStrength = rayFade * rayFade * (3 - 2 * rayFade);
       if (rayStrength > .001) coverage.begin(width,height,rayStrength);
@@ -552,7 +556,7 @@ const LivePaperRenderer = forwardRef(function LivePaperRenderer(props, ref) {
         item.mesh.visible = true;
         item.outline.visible = progress >= 0.985 &&
           hoveredIndex === item.index && pose.opacity > .08;
-        item.material.uniforms.uBehind.value = pose.front ? 0 : 1;
+        item.material.uniforms.uBehind.value = desktopRearOrbit || pose.front ? 0 : 1;
         item.mesh.position.set(pose.x, -pose.y, pose.z);
         const sheetSize = sheetExtent * pose.scale;
         item.mesh.scale.set(

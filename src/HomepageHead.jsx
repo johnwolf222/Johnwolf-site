@@ -236,7 +236,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
     // Project each visible mesh's eight local bounding-box corners through
     // the actual head camera: no GPU readback, guesswork or canvas midpoint.
     const publishVisibleHeadOrbit = () => {
-      if (!geometry || (window.innerWidth > 800 && !isTabletStory())) return;
+      if (!geometry) return;
       const layer = host.closest('.jw-continuous-head');
       if (!layer) return;
       geometry.updateWorldMatrix(true, true);
@@ -277,9 +277,7 @@ export default function HomepageHead({ reducedMotion = false, onImpact, onAnchor
           }));
         }
       }
-      // Tablet prose consumes only the head envelope; keep the original
-      // Home and Projects orbit behavior untouched on wider screens.
-      if (window.innerWidth > 800) return;
+      // All viewport classes publish the real projected head center.
       // Store the face's LOCAL offset from its own GLB canvas center.
       // Unlike the old window.innerHeight-based subtraction this remains
       // invariant if Safari grows its visual viewport, or Projects scales
