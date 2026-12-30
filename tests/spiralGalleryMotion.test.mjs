@@ -95,7 +95,7 @@ test('all 21 cards stay finite, solid and at bounded 3D scale', () => {
   }
 });
 
-test('mobile paper orbit is circular and desktop retains the approved ellipse', () => {
+test('paper orbit is circular on phones and desktop', () => {
   for (const [width, height] of [[375, 812], [390, 844], [430, 932], [700, 850]]) {
     const radii = galleryOrbitRadii(width, height);
     assert.equal(radii.x, radii.y,
@@ -111,8 +111,15 @@ test('mobile paper orbit is circular and desktop retains the approved ellipse', 
   }
   for (const [width, height] of [[1350, 722], [1920, 1080]]) {
     const radii = galleryOrbitRadii(width, height);
-    assert.equal(radii.x, Math.min(width * .37, 500));
-    assert.equal(radii.y, Math.min(height * .35, 265));
+    assert.equal(radii.x, radii.y);
+    assert.equal(radii.x, Math.min(width * .37, height * .49, 400));
+    for (const slot of [0, 5, 10, 15, 20]) {
+      const p = clockwiseTrack(.40, slot, width, height);
+      const t = (.40 - .285) / .145;
+      const growth = t * t * t * (t * (t * 6 - 15) + 10);
+      assert.ok(Math.abs(Math.hypot(p.x, p.y) - radii.x * growth) < .05);
+      assert.equal(pose(.42, slot, width, height).front, false);
+    }
   }
   const sequence = readFileSync(new URL('../src/ProjectsSequence.jsx', import.meta.url), 'utf8');
   assert.match(sequence, /function mobileHeadOrbitOffset\(\)/);
