@@ -82,58 +82,52 @@
       "name": "Riches Cosmetics",
       "eyebrow": "COSMETICS · BRAND IDENTITY",
       "highlight": "#BFA18B",
-      "intro": "I approached Riches Cosmetics with a vision to create an identity that went beyond traditional beauty branding. I wanted to build something confident, sophisticated, and intentional—a brand that didn't rely on extravagance to communicate its value. Confidence isn't something you put on. It's something you already possess. Riches would serve as a reminder of that confidence, rather than a promise to create it.",
+      "intro": "Confidence isn't something you put on. It's something you already possess. I built the Riches Cosmetics identity around that belief, using a restrained black-and-white palette, an expressive serif wordmark and editorial imagery to evoke quiet strength. Every element, from the portrait to the packaging, was designed as a reminder of that confidence.",
       "beats": [],
       "highlights": [
         "Confidence isn't something you put on",
         "reminder of that confidence"
       ],
-      "cover": "/brands/riches/case-study-cover-2026.png",
-      "tileCover": "/brands/riches/case-study-cover-2026.png",
+      "cover": "/brands/riches/riches-portrait-dec30.jpg",
+      "tileCover": "/brands/riches/riches-portrait-dec30.jpg",
       "sections": [
         {
           "type": "image",
-          "src": "/brands/riches/primary-mark.webp",
-          "alt": "Riches Cosmetics primary wordmark"
+          "src": "/brands/riches/riches-mood-board-dec30.jpg",
+          "alt": "Riches Cosmetics monochromatic mood board"
         },
         {
           "type": "text",
-          "body": "Not beauty, but a reminder of confidence. Confidence isn't something you put on. It's something you already possess.",
+          "body": "Quiet power, not ornament. The black panther became a visual reference for poise and presence, translated into tonal patterns, sculptural contrasts and matte black packaging. The result is a cohesive identity that feels refined before a product is even opened.",
           "emphasis": [
-            "reminder of confidence",
-            "Confidence isn't something you put on"
-          ]
-        },
-        {
-          "type": "grid",
-          "columns": 2,
-          "srcs": [
-            "/brands/riches/editorial-portrait.webp",
-            "/brands/riches/the-code.webp",
-            "/brands/riches/the-mark.webp",
-            "/brands/riches/image-overview.webp"
-          ],
-          "alts": [
-            "Editorial portrait",
-            "Brand code",
-            "The Riches wordmark",
-            "Riches image direction"
+            "Quiet power, not ornament",
+            "poise and presence"
           ]
         },
         {
           "type": "image",
-          "src": "/brands/riches/typography.webp",
-          "alt": "Riches Cosmetics typography"
+          "src": "/brands/riches/riches-palette-dec30.png",
+          "alt": "Riches black and white color palette"
         },
         {
           "type": "image",
-          "src": "/brands/riches/the-palette.webp",
-          "alt": "Riches Cosmetics color palette"
+          "src": "/brands/riches/riches-wordmark-dec30.jpg",
+          "alt": "Riches primary wordmark with black panther"
         },
         {
           "type": "image",
-          "src": "/brands/riches/palette-overview.webp",
-          "alt": "Riches palette usage"
+          "src": "/brands/riches/riches-packaging-dec30.jpg",
+          "alt": "Riches Cosmetics complete packaging collection"
+        },
+        {
+          "type": "image",
+          "src": "/brands/riches/riches-packaging-detail-dec30.jpg",
+          "alt": "Riches face cream packaging pattern and wordmark detail"
+        },
+        {
+          "type": "image",
+          "src": "/brands/riches/riches-products-dec30.jpg",
+          "alt": "Riches matte black cosmetics product collection"
         }
       ],
       "mediaToAttach": [],
