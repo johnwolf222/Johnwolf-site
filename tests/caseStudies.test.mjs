@@ -13,9 +13,10 @@ const reader=read('src/CaseStudyReader.jsx');
 const gallery=read('src/ProjectsSequence.jsx');
 const stylesheet=read('src/ProjectsSequence.css');
 const viewerStyles=read('src/CaseStudyReader.css');
-test('the original eight approved case studies remain intact and Trovay is ninth',()=>{
+test('the original eight approved studies remain intact; Trovay and Hasty extend the library',()=>{
  assert.deepEqual(data.studies.slice(0,7).map(s=>s.id),expected);
- assert.equal(data.studies.length,9);
+ assert.equal(data.studies.length,10);
+ assert.equal(data.studies[9].id,'hasty-movers');
  assert.equal(data.studies[8].id,'trovay');
  assert.equal(data.studies[7].id,'suggested-solutions');
  data.studies.forEach(s=>{assert.ok(s.intro.includes('I '),s.id+' first person');assert.ok(s.highlight.startsWith('#'),s.id+' marker color');});
@@ -376,7 +377,7 @@ test('reader artwork preloads for high-speed scrolling while the gallery index s
   'finger gestures must not be converted into scripted drag');
 });
 
-test('all nine stories follow the NURUSH editorial rhythm using approved information only',async()=>{
+test('all ten stories follow the NURUSH editorial rhythm using approved information only',async()=>{
  const {caseStudyStory}=await import('../src/caseStudyStory.mjs');
  for(const study of data.studies){
   const story=caseStudyStory(study);
@@ -489,7 +490,7 @@ test('every published study has a unique canonical URL that survives a reload',(
   assert.equal(caseStudyId({name:study.name},data.studies),study.id);
   hashes.add(url.hash);
  }
- assert.equal(hashes.size,9);
+ assert.equal(hashes.size,10);
 });
 test('legacy Riches link, library, close and invalid paths have safe outcomes',()=>{
  const old='https://johnwolfvision.com/?case-study=riches&utm_source=dm';
@@ -688,4 +689,17 @@ test('Trovay replaces Better Mate in the same featured artwork slot and opens it
   assert.ok(existsSync(resolve(root,'public'+path)));
   assert.ok(artworkSize(path)?.width>0);
  }
+});
+
+ test('Hasty Movers adds six distinct originals without replacing a featured project',async()=>{
+ const study=byId['hasty-movers'];
+ const paths=[study.cover,...study.sections.map(s=>s.src),study.closingArtwork];
+ assert.deepEqual(paths,["/brands/hasty-movers/identity-dec31.png", "/brands/hasty-movers/customer-boxes-dec31.png", "/brands/hasty-movers/fleet-wrap-dec31.png", "/brands/hasty-movers/packing-tape-dec31.png", "/brands/hasty-movers/packing-scene-dec31.png", "/brands/hasty-movers/booking-app-dec31.png"]);
+ const {artworkSize}=await import('../src/caseArtwork.js');
+ const {createHash}=await import('node:crypto');
+ const hashes=["a2b527632b4f4fd12f8bb0ad2845d294b3844dba0f89c3e2525a7215b1c57f9e", "756a043896637f6c6171bdae4327015fae567776da2feb37e427b76f93958349", "f175dd2bf02e1e789496b771ef4e0eb2a15e0cc60480c8e649d326f7574970f6", "7cd17e52a798dce4a0086bc19b86dcf56e16dbc888f96a637e585bd5bbd8e42a", "55c5c3f635f3a6b838bc3077270a35b2499ed20bb6214f200a067d55753fa3b0", "8f03c883a020cc455603104f076e0b015edc90e6af87781c588fa72826ade23a"];
+ for(const [i,path] of paths.entries()){assert.deepEqual(artworkSize(path),{width:1376,height:768});assert.equal(createHash('sha256').update(readFileSync(resolve(root,'public'+path))).digest('hex'),hashes[i]);}
+ assert.equal(new Set(paths).size,6);
+ assert.equal(readCaseRoute('https://johnwolfvision.com/#work/hasty-movers',data.studies).id,'hasty-movers');
+ assert.ok(!gallery.includes("id: 'hasty-movers'"));
 });
