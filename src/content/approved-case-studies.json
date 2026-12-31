@@ -37,6 +37,7 @@
         "personality people could remember"
       ],
       "cover": "/brands/chick-muy-caliente/case-study-cover-2026.png",
+      "closingArtwork": "/brands/chick-muy-caliente/case-study-cover-2026.png",
       "tileCover": "/brands/chick-muy-caliente/case-study-cover-2026.png",
       "sections": [
         {
@@ -148,6 +149,7 @@
         "Different expressions of love"
       ],
       "cover": "/brands/bring-love-back/cover.webp",
+      "closingArtwork": "/brands/bring-love-back/cover.webp",
       "sections": [
         {
           "type": "image",
@@ -201,6 +203,7 @@
         "a signature they could proudly leave behind"
       ],
       "cover": "/brands/inkzilla/case-study-cover-2026.png",
+      "closingArtwork": "/brands/inkzilla/case-study-cover-2026.png",
       "sections": [
         {
           "type": "image",
@@ -268,6 +271,7 @@
         "steam rising"
       ],
       "cover": "/brands/brewty/case-study-cover-2026.png",
+      "closingArtwork": "/brands/brewty/case-study-cover-2026.png",
       "sections": [
         {
           "type": "image",
@@ -314,6 +318,7 @@
         "everyone gets to speak, laugh, and be heard"
       ],
       "cover": "/brands/chit-chat/speech-bubble-logo.webp",
+      "closingArtwork": "/brands/chit-chat/podcast-hosts.webp",
       "tileCover": "/brands/chit-chat/stories-cover.webp",
       "sections": [
         {
@@ -365,6 +370,7 @@
         "healthy choices"
       ],
       "cover": "/brands/nurush/nurush-produce-wordmark-dec31.jpg",
+      "closingArtwork": "/brands/nurush/nurush-wordmark-study-dec31.png",
       "tileCover": "/brands/nurush/stories-cover.webp",
       "sections": [
         {
@@ -435,6 +441,7 @@
       "assetState": "Installed four user-approved full-width case-study images, including cover and three UX comparison boards",
       "source": "independent UX proposals; not commissioned or implemented",
       "cover": "/brands/suggested-solutions/cover.webp",
+      "closingArtwork": "/brands/suggested-solutions/cover.webp",
       "tileCover": "/brands/suggested-solutions/cover.webp",
       "layoutToPreserve": "Exact user-approved designs, original aspect ratios, no crop; three proposals shown sequentially as complete images with the supplied built-in text and comparisons."
     }
