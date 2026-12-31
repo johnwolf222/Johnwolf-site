@@ -452,10 +452,10 @@
       "highlight": "#7CC4C0",
       "intro": "I wanted to create a travel identity that centered on the experience of getting away together. Trovay brings a boutique travel concept to life for two people, with a visual language that captures the anticipation, intimacy, and discovery of a shared escape.",
       "beats": [
-        "Travel. Love. Away. These three ideas shaped the name and the promise behind it: Two tickets. One escape.",
-        "The palette draws on the warmth of sand and sunset, balanced by seafoam and deep ocean tones. I carried those colors into boarding passes and passport covers so the identity feels consistent from planning to departure.",
-        "I extended the experience into a mobile booking concept, keeping the same visual voice as the physical travel touchpoints.",
-        "From luggage tags to the airport campaign, the goal was to make every touchpoint feel like the beginning of a shared adventure."
+        "Travel. Love. Away. These three ideas shaped the name and the promise: Two tickets. One escape. I designed the identity around the anticipation of a journey shared by two.",
+        "I carried that promise into the airport experience, from coordinated luggage tags to a palette of sunset coral, warm shell, sand, seafoam, ocean blue and deep coast.",
+        "I extended the identity into a mobile booking concept, balancing warm imagery with a clear and intuitive path to planning a trip together.",
+        "The Lisbon airport campaign brings the story full circle, inviting travelers to imagine their next shared escape."
       ],
       "highlights": [
         "getting away together",
@@ -463,40 +463,30 @@
         "Two tickets. One escape.",
         "shared adventure"
       ],
-      "cover": "/brands/trovay/cover.webp",
+      "cover": "/brands/trovay/coastline-dec31.png",
       "tileCover": "/brands/trovay/cover.webp",
-      "closingArtwork": "/brands/trovay/airport-gate.webp",
+      "closingArtwork": "/brands/trovay/lisbon-ad-dec31.png",
       "sections": [
         {
           "type": "image",
-          "src": "/brands/trovay/the-name.webp",
-          "alt": "The name: travel, love, away"
+          "src": "/brands/trovay/airport-travelers-dec31.png",
+          "alt": "Two travelers walking through an airport with coordinated Trovay luggage tags"
         },
         {
           "type": "image",
-          "src": "/brands/trovay/boarding-passes.webp",
-          "alt": "Six coastal palette colors applied to boarding passes"
+          "src": "/brands/trovay/palette-dec31.png",
+          "alt": "Six coastal colors presented as travel-inspired boarding passes"
         },
         {
           "type": "image",
-          "src": "/brands/trovay/passport-covers.webp",
-          "alt": "Passport covers in the Trovay color collection"
-        },
-        {
-          "type": "image",
-          "src": "/brands/trovay/mobile-booking.webp",
-          "alt": "The Trovay booking experience on a mobile phone"
-        },
-        {
-          "type": "image",
-          "src": "/brands/trovay/luggage-tags.webp",
-          "alt": "Branded luggage tags on two travelers’ bags"
+          "src": "/brands/trovay/booking-dec31.png",
+          "alt": "Trovay mobile travel booking concept at an airport"
         }
       ],
       "mediaToAttach": [],
       "layoutToPreserve": "Full-frame original artwork in editorial order; distinct closing artwork fills the reading-cycle seam.",
-      "source": "Trovay supplied design artwork and user-approved cover",
-      "assetState": "Original design artwork encoded in WebP for web display"
+      "source": "Five user-supplied landscape case-study artworks and independently approved vertical card cover",
+      "assetState": "Original supplied PNGs preserved at 1376 × 768; no cropping"
     }
   ],
   "upcoming": []
