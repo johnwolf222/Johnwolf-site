@@ -53,6 +53,13 @@ const artwork = {
   '/brands/suggested-solutions/tag-friends.webp': {width:1679, height:937},
   '/brands/suggested-solutions/select-more.webp': {width:1376, height:768},
   '/brands/suggested-solutions/write-more.webp': {width:1376, height:768},
+  '/brands/trovay/cover.webp': {width:1080, height:1350},
+  '/brands/trovay/the-name.webp': {width:1080, height:1350},
+  '/brands/trovay/boarding-passes.webp': {width:1080, height:1350},
+  '/brands/trovay/passport-covers.webp': {width:1080, height:1350},
+  '/brands/trovay/mobile-booking.webp': {width:1080, height:1350},
+  '/brands/trovay/luggage-tags.webp': {width:1080, height:1350},
+  '/brands/trovay/airport-gate.webp': {width:1080, height:1350},
 };
 export const artworkSize = src => artwork[src];
 

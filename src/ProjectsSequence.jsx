@@ -34,7 +34,7 @@ gsap.registerPlugin(ScrollTrigger);
 export const PROJECTS = [
   { image: 9, name: 'Riches Cosmetics', description: 'Cosmetics branding and visual identity.' },
   { image: 7, name: 'Chick Muy Caliente', description: 'Branding and promotional design.' },
-  { image: 5, name: 'Better Mate', description: 'An expressive identity for Better Mate.' },
+  { image: 5, id: 'trovay', name: 'Trovay', description: 'Boutique travel branding and digital experience for two.' },
   { image: 11, name: 'Brewty', description: 'Coffee branding and visual identity.' },
   { image: 2, name: 'NURUSH', description: 'Healthy food service branding.' },
   { image: 1, name: 'Inkzilla', description: 'Tattoo shop identity and visual design.' },
