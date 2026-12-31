@@ -313,7 +313,7 @@ export default function CaseStudyReader({selectedProject,onSelect,onClose}){
   <div className="jw-case-sheet" ref={sheetRef}>
 
    <button type="button" className="jw-case-details-toggle" onClick={()=>setDetails(x=>!x)} aria-expanded={details}>{details?'Close details':'View details'}<span className="jw-case-details-icon" aria-hidden="true">{details?'−':'+'}</span></button>
-   {details&&<aside className="jw-case-details"><h3>{study?.name||'Case studies'}</h3><p>{study?.intro||'Eight case studies by John Wolf.'}</p><p>{study?'Swipe left or right to switch studies. Scroll vertically to read; the story repeats continuously.':'Select a study to read its creative story and view the original artwork.'}</p></aside>}
+   {details&&<aside className="jw-case-details"><h3>{study?.name||'Case studies'}</h3><p>{study?.intro||`Explore all ${entries.length} case studies by John Wolf.`}</p><p>{study?'Swipe left or right to switch studies. Scroll vertically to read; the story repeats continuously.':'Select a study to read its creative story and view the original artwork.'}</p></aside>}
    {!study?<div className="jw-case-library" aria-label="All case studies">
      <div className="jw-case-library__intro"><span>JOHN WOLF · CASE STUDIES</span><h2>All case studies</h2><p>Explore all {entries.length} case studies, each focused on the creative decisions and finished work.</p></div>
      <div className="jw-case-library__grid">{entries.map(item=><button type="button" className={'jw-case-tile'+(item.tileCover?' jw-case-tile--custom-cover':'')} key={item.id} onClick={()=>{setActive(item.id);setDetails(false);}} style={{'--jw-case-color':item.highlight}}>

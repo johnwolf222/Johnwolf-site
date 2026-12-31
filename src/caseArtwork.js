@@ -1,5 +1,11 @@
 // Intrinsic dimensions of the approved files. CSS controls displayed size.
 const artwork = {
+  '/brands/hasty-movers/identity-dec31.png': {width:1376, height:768},
+  '/brands/hasty-movers/customer-boxes-dec31.png': {width:1376, height:768},
+  '/brands/hasty-movers/fleet-wrap-dec31.png': {width:1376, height:768},
+  '/brands/hasty-movers/packing-tape-dec31.png': {width:1376, height:768},
+  '/brands/hasty-movers/packing-scene-dec31.png': {width:1376, height:768},
+  '/brands/hasty-movers/booking-app-dec31.png': {width:1376, height:768},
   '/brands/chick-muy-caliente/case-study-cover-2026.png': {width:1376, height:768},
   '/brands/chick-muy-caliente/campaign-artwork.webp': {width:901, height:462},
   '/brands/chick-muy-caliente/logo-identity.webp': {width:1090, height:623},
