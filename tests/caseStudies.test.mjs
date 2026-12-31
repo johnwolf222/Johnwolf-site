@@ -603,7 +603,11 @@ test('every study fills the credits-to-opening seam while preserving the exact R
  assert.equal(byId.riches.closingArtwork,path);
  assert.deepEqual(artworkSize(path),{width:1920,height:1080});
  assert.equal(createHash('sha256').update(readFileSync(resolve(root,'public'+path))).digest('hex'),'019520839fb69ed505b6e8124338b4202701623c1b1babae71911cb7afd2306a');
- assert.equal(byId.nurush.closingArtwork,'/brands/nurush/nurush-wordmark-study-dec31.png');
+ const nurushClosing='/brands/nurush/nurush-closing-white-logo-dec31.jpg';
+ assert.equal(byId.nurush.closingArtwork,nurushClosing);
+ assert.deepEqual(artworkSize(nurushClosing),{width:1440,height:810});
+ assert.equal(createHash('sha256').update(readFileSync(resolve(root,'public'+nurushClosing))).digest('hex'),'34f76c3f067d459fd43363bbbd2f6750c6a9330dd81544c6bc6ab46b3bf2a78e');
+ assert.ok(![byId.nurush.cover,...byId.nurush.sections.map(s=>s.src)].includes(nurushClosing));
  for(const study of data.studies){
   assert.ok(study.closingArtwork,study.id+' must fill the reading-cycle seam');
   assert.ok(artworkSize(study.closingArtwork)?.width,study.id+' must use dimensioned artwork');
