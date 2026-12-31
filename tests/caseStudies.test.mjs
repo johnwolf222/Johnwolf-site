@@ -680,7 +680,9 @@ test('Trovay replaces Better Mate in the same featured artwork slot and opens it
  assert.equal(readCaseRoute(url.href,data.studies).id,'trovay');
  assert.notEqual(study.closingArtwork,study.cover);
  assert.ok(!study.sections.some(s=>s.src===study.closingArtwork));
- assert.equal(new Set([study.cover,...study.sections.map(s=>s.src),study.closingArtwork]).size,7);
+ assert.equal(new Set([study.cover,...study.sections.map(s=>s.src),study.closingArtwork]).size,5);
+ assert.equal(study.tileCover,'/brands/trovay/cover.webp');
+ assert.deepEqual([study.cover,...study.sections.map(s=>s.src),study.closingArtwork],['coastline-dec31.png','airport-travelers-dec31.png','palette-dec31.png','booking-dec31.png','lisbon-ad-dec31.png'].map(name=>'/brands/trovay/'+name));
  const {artworkSize}=await import('../src/caseArtwork.js');
  for(const path of [study.cover,...study.sections.map(s=>s.src),study.closingArtwork]){
   assert.ok(existsSync(resolve(root,'public'+path)));
