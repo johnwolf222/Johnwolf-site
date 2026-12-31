@@ -41,6 +41,7 @@ const artwork = {
   '/brands/chit-chat/microphone-doodles.webp': {width:1679, height:937},
   '/brands/chit-chat/podcast-hosts.webp': {width:1376, height:768},
   '/brands/nurush/nurush-produce-wordmark-dec31.jpg': {width:1739, height:1024},
+  '/brands/nurush/nurush-closing-white-logo-dec31.jpg': {width:1440, height:810},
   '/brands/nurush/nurush-wordmark-study-dec31.png': {width:1376, height:768},
   '/brands/nurush/nurush-market-palette-dec31.png': {width:1376, height:768},
   '/brands/nurush/nurush-grocery-bag-dec31.png': {width:1376, height:768},
