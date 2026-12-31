@@ -32,7 +32,7 @@ test('brand-specific approved layouts and effects remain captured',()=>{
  assert.ok(byId.nurush.sections.some(s=>s.src==='/brands/nurush/green-identity.webp'));
  assert.equal(byId['inkzilla'].highlight.toUpperCase(),'#DC342E');
  assert.equal(byId['chick-muy-caliente'].highlight.toUpperCase(),'#F0BB28');
- assert.ok(byId.riches.sections.some(s=>s.type==='grid'&&s.columns===2&&s.srcs.length===4));
+ assert.equal(byId.riches.sections.filter(s=>s.type==='image').length,6);
  assert.ok(byId['bring-love-back'].sections.some(s=>s.type==='compare'));
  assert.ok(byId['bring-love-back'].sections.some(s=>s.type==='video'));
  assert.equal(byId.brewty.sections[0].type,'image');
@@ -187,9 +187,7 @@ test('original user-supplied case-study covers are byte-exact and shown without 
  const {createHash}=await import('node:crypto');
  const covers=[
   ['chick-muy-caliente','/brands/chick-muy-caliente/case-study-cover-2026.png',1376,768,
-   '7e4c4a200b3a9f0e000d04996aaced77e5a6d4b58d51851c42cd626f81b95b9a'],
-  ['riches','/brands/riches/case-study-cover-2026.png',1920,1080,
-   'a211fa47b9c49f6d6bb2e7c2748ce8b1be3d793ab7add6505c84cf45ed14b712']
+   '7e4c4a200b3a9f0e000d04996aaced77e5a6d4b58d51851c42cd626f81b95b9a']
  ];
  for(const [id,path,width,height,sha256] of covers){
   const study=byId[id];
@@ -552,4 +550,47 @@ test('the Chit-Chat podcast card links directly to its approved study',()=>{
  const url=caseRouteUrl('https://johnwolfvision.com/#work',project,data.studies);
  assert.equal(url.hash,'#work/chit-chat');
  assert.equal(readCaseRoute(url.href,data.studies).id,project.id);
+});
+
+test('Riches replaces its entire visible artwork sequence with seven byte-exact supplied originals',async()=>{
+ const {createHash}=await import('node:crypto');
+ const {artworkSize}=await import('../src/caseArtwork.js');
+ const expected=[
+  [
+    "/brands/riches/riches-portrait-dec30.jpg",
+    "97e2c1cf72dcebe2e89b3f98f594686c65ce102566ef0672c301a6e5a162146e"
+  ],
+  [
+    "/brands/riches/riches-mood-board-dec30.jpg",
+    "dccbbd1b85cf500fc9c71396a506b023ce95b63be0e9193bc7e101f396f46fb1"
+  ],
+  [
+    "/brands/riches/riches-palette-dec30.png",
+    "5f693ba49b5c3bfc859dafcbe6f8ba051e3143361de500f6852d5e7445182be3"
+  ],
+  [
+    "/brands/riches/riches-wordmark-dec30.jpg",
+    "0dc09f8f7f7c1d259ff16c9c6cd9f978283862e8adf7adfcf84638d4dfe85a79"
+  ],
+  [
+    "/brands/riches/riches-packaging-dec30.jpg",
+    "8ec0043504fa6415eb62b2684c0307e6fac4a0c07968db946b16e3a4dcfb1d61"
+  ],
+  [
+    "/brands/riches/riches-packaging-detail-dec30.jpg",
+    "2487b613d59cd9c148289ccb6767624148e65e4971a52c6104f01b2d8f25520d"
+  ],
+  [
+    "/brands/riches/riches-products-dec30.jpg",
+    "4d5d1c8413fe31046fbeca2d3e718d0c1fa383ad175f875ac47b30ee4f06d845"
+  ]
+];
+ const study=byId.riches;
+ assert.equal(study.tileCover,expected[0][0]);
+ assert.deepEqual([study.cover,...study.sections.filter(s=>s.type==='image').map(s=>s.src)],expected.map(a=>a[0]));
+ for(const [path,hash] of expected){
+  assert.equal(createHash('sha256').update(readFileSync(resolve(root,'public'+path))).digest('hex'),hash);
+  assert.ok(artworkSize(path)?.width>0);
+ }
+ assert.equal(study.sections.filter(s=>s.type==='text').length,1);
 });
