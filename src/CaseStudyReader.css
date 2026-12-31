@@ -382,3 +382,8 @@
  .jw-case-study-heading{font-size:clamp(32px,8vw,47px);letter-spacing:-.045em;}
  .jw-case-narrative p{font-size:clamp(18px,4.8vw,22px);line-height:1.55;}
 }
+
+/* A supplied closing portrait fills the credits-to-next-cycle seam only. */
+.jw-case-cycle--with-seam{padding-bottom:0}
+.jw-case-cycle--with-seam .jw-case-end{padding-bottom:24px}
+.jw-case-cycle--with-seam .jw-case-seam-art{margin:0 auto}

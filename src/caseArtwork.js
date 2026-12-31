@@ -22,6 +22,7 @@ const artwork = {
   '/brands/riches/riches-packaging-dec30.jpg': {width:1536, height:864},
   '/brands/riches/riches-packaging-detail-dec30.jpg': {width:1536, height:864},
   '/brands/riches/riches-products-dec30.jpg': {width:1536, height:864},
+  '/brands/riches/riches-closing-portrait-dec31.png': {width:1920, height:1080},
   '/brands/bring-love-back/cover.webp': {width:1672, height:941},
   '/brands/bring-love-back/heart-echo.webp': {width:1672, height:941},
   '/brands/bring-love-back/better-half-linework.webp': {width:1920, height:1080},

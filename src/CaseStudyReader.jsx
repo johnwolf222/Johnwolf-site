@@ -103,7 +103,7 @@ function StoryMedia({section,cycle}){
 }
 function OneCycle({study,cycle}){
  const story=caseStudyStory(study);
- return <div className="jw-case-cycle" {...(cycle===1 ? {} : {'aria-hidden':true,inert:''})}>
+ return <div className={'jw-case-cycle'+(study.closingArtwork?' jw-case-cycle--with-seam':'')} {...(cycle===1 ? {} : {'aria-hidden':true,inert:''})}>
   <div className="jw-case-narrative">
    <span className="jw-case-section-label">{study.eyebrow} · THE IDEA & THE EXECUTION</span>
    <h2 className="jw-case-study-heading">{study.name}</h2>
@@ -119,6 +119,7 @@ function OneCycle({study,cycle}){
    {story.closing.map((text,i)=><p key={i}><Ink phrases={study.highlights}>{text}</Ink></p>)}
   </div>}
   <div className="jw-case-end"><span>DESIGN BY JOHN WOLF</span><b>{study.name}</b></div>
+  {study.closingArtwork&&<figure className="jw-case-image jw-case-seam-art"><img {...artworkSize(study.closingArtwork)} src={study.closingArtwork} alt={study.name+' closing brand portrait'} loading="eager" decoding="async" draggable={false}/></figure>}
  </div>;
 }
 export default function CaseStudyReader({selectedProject,onSelect,onClose}){
