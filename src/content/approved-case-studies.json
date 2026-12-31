@@ -352,71 +352,55 @@
       "name": "NURUSH",
       "eyebrow": "HEALTHY FOOD SERVICE · BRAND IDENTITY",
       "highlight": "#126311",
-      "intro": "I set out to create more than a name for a healthy food service. The challenge was to shape a name and feeling that would be memorable, timeless, and immediately connected to nourishment. I wanted the identity to feel fresh without following a passing trend, and simple enough to remain recognizable wherever the brand appears.",
+      "intro": "Healthy food should feel inviting before the first bite. I developed NURUSH as a fresh, approachable identity for a healthy food service, shaping the familiar word nourish into a name with its own personality. The visual language connects the color and abundance of a market with the simplicity of everyday nourishment.",
       "beats": [
-        "The result is a distinctive direction, not a claim of measured market performance. The name, logo, and green palette give NURUSH a cohesive foundation designed for recognition and longevity.",
-        "My goal was for the identity to communicate care and freshness at a glance, while leaving the name room to grow with the brand."
+        "From the produce-filled lettering to the grocery bag, the identity brings the same sense of freshness into each expression of the brand.",
+        "The result is a brand designed to make healthy choices feel familiar, welcoming and part of everyday life."
       ],
       "highlights": [
-        "memorable",
-        "timeless",
-        "NURUSH",
+        "Healthy food should feel inviting",
+        "fresh, approachable identity",
         "nourish",
-        "name, logo, and color",
-        "green palette",
-        "cohesive foundation"
+        "everyday nourishment",
+        "healthy choices"
       ],
-      "cover": "/brands/nurush/stories-cover.webp",
+      "cover": "/brands/nurush/nurush-produce-wordmark-dec31.jpg",
       "tileCover": "/brands/nurush/stories-cover.webp",
       "sections": [
         {
+          "type": "image",
+          "src": "/brands/nurush/nurush-wordmark-study-dec31.png",
+          "alt": "Outline wordmark study with orange and peach references"
+        },
+        {
           "type": "text",
-          "body": "The brand problem was to create a name and feeling that people could remember and that would stay relevant over time. I approached the challenge through three connected decisions: name, logo, and color.",
+          "body": "The wordmark takes its cues from fruit and leaves, while the palette balances rich Market Green and Harvest Orange with soft oat and cream tones. Together, those details make the identity feel grounded in real food, while giving it enough flexibility to travel from packaging to other brand applications.",
           "emphasis": [
-            "name and feeling",
-            "name, logo, and color"
+            "fruit and leaves",
+            "Market Green and Harvest Orange",
+            "grounded in real food"
           ]
         },
         {
           "type": "image",
-          "src": "/brands/nurush/green-identity.webp",
-          "alt": "NURUSH identity in white against a food photography composition with a transparent green overlay and white frame"
-        },
-        {
-          "type": "text",
-          "body": "NURUSH is a play on the word nourish. The familiar meaning suggests food, care, and wellbeing, while the altered spelling gives the name a distinct personality. I built the logo around bold, approachable lettering and a sprout detail to connect the identity to freshness and growth.",
-          "emphasis": [
-            "NURUSH",
-            "nourish",
-            "sprout detail"
-          ]
+          "src": "/brands/nurush/nurush-market-palette-dec31.png",
+          "alt": "Market Green, Harvest Orange, Market Oat and Kitchen Cream palette"
         },
         {
           "type": "image",
-          "src": "/logos/nurush.webp",
-          "alt": "NURUSH green wordmark and sprout symbol"
+          "src": "/brands/nurush/nurush-grocery-bag-dec31.png",
+          "alt": "NURUSH reusable grocery bag with fresh vegetables in a warm kitchen"
         },
         {
-          "type": "text",
-          "body": "The green color reinforces the idea of freshness and nourishment. Paired with white and food imagery, it creates an identity that can feel clear, grounded, and energetic without adding unnecessary complexity.",
-          "emphasis": [
-            "green color",
-            "freshness and nourishment"
-          ]
-        },
-        {
-          "type": "text",
-          "body": "The design outcome is a memorable name and a coordinated logo and color direction. This is an assessment of the creative solution—not an assertion of tested customer recall, market growth, or other unmeasured business results.",
-          "emphasis": [
-            "memorable name",
-            "coordinated logo and color direction"
-          ]
+          "type": "image",
+          "src": "/brands/nurush/nurush-primary-logo-dec31.png",
+          "alt": "NURUSH primary green wordmark and fruit-inspired detail"
         }
       ],
       "mediaToAttach": [],
-      "layoutToPreserve": "Original supplied clean Stories Behind the Work cover stays unchanged. Case study uses the user's green food composition and approved NURUSH logo, with NURUSH green highlights; no fabricated market performance.",
+      "layoutToPreserve": "Keep the approved Stories Behind the Work tile and existing project choreography. Present the five supplied original artworks in sequence without cropping or altering them.",
       "source": "user-provided NURUSH brand images and creative brief",
-      "assetState": "original cover and logo existing; additional supplied green identity artwork installed"
+      "assetState": "five byte-exact user-supplied artwork originals"
     },
     {
       "id": "suggested-solutions",
