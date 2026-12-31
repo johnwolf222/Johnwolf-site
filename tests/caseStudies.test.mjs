@@ -594,3 +594,15 @@ test('Riches replaces its entire visible artwork sequence with seven byte-exact 
  }
  assert.equal(study.sections.filter(s=>s.type==='text').length,1);
 });
+
+test('only Riches fills the credits-to-opening seam with the exact supplied closing portrait',async()=>{
+ const {createHash}=await import('node:crypto');
+ const {artworkSize}=await import('../src/caseArtwork.js');
+ const path='/brands/riches/riches-closing-portrait-dec31.png';
+ assert.equal(byId.riches.closingArtwork,path);
+ assert.deepEqual(artworkSize(path),{width:1920,height:1080});
+ assert.equal(createHash('sha256').update(readFileSync(resolve(root,'public'+path))).digest('hex'),'019520839fb69ed505b6e8124338b4202701623c1b1babae71911cb7afd2306a');
+ assert.ok(data.studies.filter(s=>s.closingArtwork).length===1);
+ const reader=readFileSync(resolve(root,'src/CaseStudyReader.jsx'),'utf8');
+ assert.match(reader,/jw-case-end[^\n]+\n\s+\{study\.closingArtwork&&<figure className="jw-case-image jw-case-seam-art"/);
+});
