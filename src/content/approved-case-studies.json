@@ -487,6 +487,53 @@
       "layoutToPreserve": "Full-frame original artwork in editorial order; distinct closing artwork fills the reading-cycle seam.",
       "source": "Five user-supplied landscape case-study artworks and independently approved vertical card cover",
       "assetState": "Original supplied PNGs preserved at 1376 × 768; no cropping"
+    },
+    {
+      "id": "hasty-movers",
+      "name": "Hasty Movers",
+      "eyebrow": "MOVING SERVICES · BRAND IDENTITY",
+      "highlight": "#EEA81C",
+      "intro": "I wanted Hasty Movers to feel as approachable as it is capable. Moving is an emotional and practical transition, so the visual identity needed to express momentum without sacrificing the feeling of care and reassurance.",
+      "beats": [
+        "I built the wordmark around a sweeping, energetic script and straightforward moving icons. The amber, black and white palette gives the identity a recognizable presence while keeping information easy to read.",
+        "I extended the same visual language from branded boxes and packing tape to uniforms and fleet wraps. Each application makes the brand recognizable at a different moment in the moving experience.",
+        "I carried the identity into a mobile booking concept, using clear fields and a strong amber action to help customers move from planning to requesting a quote."
+      ],
+      "highlights": [
+        "momentum",
+        "care and reassurance",
+        "recognizable presence",
+        "mobile booking concept"
+      ],
+      "cover": "/brands/hasty-movers/identity-dec31.png",
+      "tileCover": "/brands/hasty-movers/identity-dec31.png",
+      "sections": [
+        {
+          "type": "image",
+          "src": "/brands/hasty-movers/customer-boxes-dec31.png",
+          "alt": "Mover carrying Hasty branded cardboard boxes"
+        },
+        {
+          "type": "image",
+          "src": "/brands/hasty-movers/fleet-wrap-dec31.png",
+          "alt": "Black and amber Hasty truck wrap concept from multiple angles"
+        },
+        {
+          "type": "image",
+          "src": "/brands/hasty-movers/packing-tape-dec31.png",
+          "alt": "Three branded packing-tape colorways in amber, black and white"
+        },
+        {
+          "type": "image",
+          "src": "/brands/hasty-movers/packing-scene-dec31.png",
+          "alt": "Uniformed mover sealing a Hasty box with branded tape"
+        }
+      ],
+      "closingArtwork": "/brands/hasty-movers/booking-app-dec31.png",
+      "mediaToAttach": [],
+      "layoutToPreserve": "Six distinct original landscape artworks; booking color study fills the closing seam. Existing featured card choreography remains unchanged.",
+      "source": "Six user-supplied Hasty Movers PNG artworks",
+      "assetState": "Original supplied PNGs preserved at 1376 × 768; no cropping"
     }
   ],
   "upcoming": []
