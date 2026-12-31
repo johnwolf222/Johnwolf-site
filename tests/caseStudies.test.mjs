@@ -28,8 +28,9 @@ test('no source images in the live reader point at missing repository assets',()
 test('brand-specific approved layouts and effects remain captured',()=>{
  assert.equal(byId['chit-chat'].highlight.toUpperCase(),'#F7B00B');
  assert.equal(byId.nurush.highlight.toUpperCase(),'#126311');
- assert.equal(byId.nurush.cover,'/brands/nurush/stories-cover.webp');
- assert.ok(byId.nurush.sections.some(s=>s.src==='/brands/nurush/green-identity.webp'));
+ assert.equal(byId.nurush.tileCover,'/brands/nurush/stories-cover.webp');
+ assert.equal(byId.nurush.cover,'/brands/nurush/nurush-produce-wordmark-dec31.jpg');
+ assert.ok(byId.nurush.sections.some(s=>s.src==='/brands/nurush/nurush-wordmark-study-dec31.png'));
  assert.equal(byId['inkzilla'].highlight.toUpperCase(),'#DC342E');
  assert.equal(byId['chick-muy-caliente'].highlight.toUpperCase(),'#F0BB28');
  assert.equal(byId.riches.sections.filter(s=>s.type==='image').length,6);
@@ -605,4 +606,48 @@ test('only Riches fills the credits-to-opening seam with the exact supplied clos
  assert.ok(data.studies.filter(s=>s.closingArtwork).length===1);
  const reader=readFileSync(resolve(root,'src/CaseStudyReader.jsx'),'utf8');
  assert.match(reader,/jw-case-end[^\n]+\n\s+\{study\.closingArtwork&&<figure className="jw-case-image jw-case-seam-art"/);
+});
+
+test('NURUSH case-study artwork matches the five supplied originals in editorial order', async()=>{
+ const {createHash}=await import('node:crypto');
+ const {artworkSize}=await import('../src/caseArtwork.js');
+ const expected=[
+  [
+    "/brands/nurush/nurush-produce-wordmark-dec31.jpg",
+    "24f91e0c9f0990ca33fd2351ece1e22607e7abed67b450a158f3ed02bc00d4e4",
+    1739,
+    1024
+  ],
+  [
+    "/brands/nurush/nurush-wordmark-study-dec31.png",
+    "01ea3ec1874714acd489463fdb75b7f72da689a7c8e8ef2d0d3a71d1402cbf6d",
+    1376,
+    768
+  ],
+  [
+    "/brands/nurush/nurush-market-palette-dec31.png",
+    "365a7b54552e266357f10e951464dc5f77c5be24969c943d2e44a39004e44508",
+    1376,
+    768
+  ],
+  [
+    "/brands/nurush/nurush-grocery-bag-dec31.png",
+    "6bbb44a5f9c124f57f902217f8e417bc3181c90fbf31ffdf54825bc540acacd5",
+    1376,
+    768
+  ],
+  [
+    "/brands/nurush/nurush-primary-logo-dec31.png",
+    "69e3bd9ac894c27f60d99a10309eacd707602c5e8b65adc364250accefd03134",
+    2048,
+    768
+  ]
+];
+ const study=byId.nurush;
+ assert.deepEqual([study.cover,...study.sections.filter(s=>s.type==='image').map(s=>s.src)],expected.map(x=>x[0]));
+ for(const [path,hash,width,height] of expected){
+  assert.equal(createHash('sha256').update(readFileSync(resolve(root,'public'+path))).digest('hex'),hash);
+  assert.deepEqual(artworkSize(path),{width,height});
+ }
+ assert.equal(study.tileCover,'/brands/nurush/stories-cover.webp');
 });
