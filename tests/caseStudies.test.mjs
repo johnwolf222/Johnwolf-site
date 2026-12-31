@@ -13,9 +13,10 @@ const reader=read('src/CaseStudyReader.jsx');
 const gallery=read('src/ProjectsSequence.jsx');
 const stylesheet=read('src/ProjectsSequence.css');
 const viewerStyles=read('src/CaseStudyReader.css');
-test('the original seven approved case studies remain intact and Suggested Solutions is eighth',()=>{
+test('the original eight approved case studies remain intact and Trovay is ninth',()=>{
  assert.deepEqual(data.studies.slice(0,7).map(s=>s.id),expected);
- assert.equal(data.studies.length,8);
+ assert.equal(data.studies.length,9);
+ assert.equal(data.studies[8].id,'trovay');
  assert.equal(data.studies[7].id,'suggested-solutions');
  data.studies.forEach(s=>{assert.ok(s.intro.includes('I '),s.id+' first person');assert.ok(s.highlight.startsWith('#'),s.id+' marker color');});
 });
@@ -375,7 +376,7 @@ test('reader artwork preloads for high-speed scrolling while the gallery index s
   'finger gestures must not be converted into scripted drag');
 });
 
-test('all eight stories follow the NURUSH editorial rhythm using approved information only',async()=>{
+test('all nine stories follow the NURUSH editorial rhythm using approved information only',async()=>{
  const {caseStudyStory}=await import('../src/caseStudyStory.mjs');
  for(const study of data.studies){
   const story=caseStudyStory(study);
@@ -488,7 +489,7 @@ test('every published study has a unique canonical URL that survives a reload',(
   assert.equal(caseStudyId({name:study.name},data.studies),study.id);
   hashes.add(url.hash);
  }
- assert.equal(hashes.size,8);
+ assert.equal(hashes.size,9);
 });
 test('legacy Riches link, library, close and invalid paths have safe outcomes',()=>{
  const old='https://johnwolfvision.com/?case-study=riches&utm_source=dm';
@@ -662,4 +663,27 @@ test('NURUSH case-study artwork matches the five supplied originals in editorial
   assert.deepEqual(artworkSize(path),{width,height});
  }
  assert.equal(study.tileCover,'/brands/nurush/stories-cover.webp');
+});
+
+
+test('Trovay replaces Better Mate in the same featured artwork slot and opens its own case study',async()=>{
+ const match=gallery.match(/image: 5, id: '([^']+)', name: '([^']+)'/);
+ assert.ok(match);
+ assert.equal(match[1],'trovay');
+ assert.equal(match[2],'Trovay');
+ assert.ok(!gallery.includes('Better Mate'));
+ assert.deepEqual([...gallery.matchAll(/\{ image: (\d+),/g)].slice(0,7).map(m=>Number(m[1])),[9,7,5,11,2,1,10]);
+ assert.ok(gallery.includes('const ENTRY_ORDER = [4, 5, 6, 0, 1, 2, 3]'));
+ const study=byId.trovay;
+ const url=caseRouteUrl('https://johnwolfvision.com/#work',{id:match[1],name:match[2]},data.studies);
+ assert.equal(url.hash,'#work/trovay');
+ assert.equal(readCaseRoute(url.href,data.studies).id,'trovay');
+ assert.notEqual(study.closingArtwork,study.cover);
+ assert.ok(!study.sections.some(s=>s.src===study.closingArtwork));
+ assert.equal(new Set([study.cover,...study.sections.map(s=>s.src),study.closingArtwork]).size,7);
+ const {artworkSize}=await import('../src/caseArtwork.js');
+ for(const path of [study.cover,...study.sections.map(s=>s.src),study.closingArtwork]){
+  assert.ok(existsSync(resolve(root,'public'+path)));
+  assert.ok(artworkSize(path)?.width>0);
+ }
 });
