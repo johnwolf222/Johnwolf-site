@@ -444,6 +444,59 @@
       "closingArtwork": "/brands/suggested-solutions/cover.webp",
       "tileCover": "/brands/suggested-solutions/cover.webp",
       "layoutToPreserve": "Exact user-approved designs, original aspect ratios, no crop; three proposals shown sequentially as complete images with the supplied built-in text and comparisons."
+    },
+    {
+      "id": "trovay",
+      "name": "Trovay",
+      "eyebrow": "BOUTIQUE TRAVEL · BRAND IDENTITY",
+      "highlight": "#7CC4C0",
+      "intro": "I wanted to create a travel identity that centered on the experience of getting away together. Trovay brings a boutique travel concept to life for two people, with a visual language that captures the anticipation, intimacy, and discovery of a shared escape.",
+      "beats": [
+        "Travel. Love. Away. These three ideas shaped the name and the promise behind it: Two tickets. One escape.",
+        "The palette draws on the warmth of sand and sunset, balanced by seafoam and deep ocean tones. I carried those colors into boarding passes and passport covers so the identity feels consistent from planning to departure.",
+        "I extended the experience into a mobile booking concept, keeping the same visual voice as the physical travel touchpoints.",
+        "From luggage tags to the airport campaign, the goal was to make every touchpoint feel like the beginning of a shared adventure."
+      ],
+      "highlights": [
+        "getting away together",
+        "Travel. Love. Away.",
+        "Two tickets. One escape.",
+        "shared adventure"
+      ],
+      "cover": "/brands/trovay/cover.webp",
+      "tileCover": "/brands/trovay/cover.webp",
+      "closingArtwork": "/brands/trovay/airport-gate.webp",
+      "sections": [
+        {
+          "type": "image",
+          "src": "/brands/trovay/the-name.webp",
+          "alt": "The name: travel, love, away"
+        },
+        {
+          "type": "image",
+          "src": "/brands/trovay/boarding-passes.webp",
+          "alt": "Six coastal palette colors applied to boarding passes"
+        },
+        {
+          "type": "image",
+          "src": "/brands/trovay/passport-covers.webp",
+          "alt": "Passport covers in the Trovay color collection"
+        },
+        {
+          "type": "image",
+          "src": "/brands/trovay/mobile-booking.webp",
+          "alt": "The Trovay booking experience on a mobile phone"
+        },
+        {
+          "type": "image",
+          "src": "/brands/trovay/luggage-tags.webp",
+          "alt": "Branded luggage tags on two travelers’ bags"
+        }
+      ],
+      "mediaToAttach": [],
+      "layoutToPreserve": "Full-frame original artwork in editorial order; distinct closing artwork fills the reading-cycle seam.",
+      "source": "Trovay supplied design artwork and user-approved cover",
+      "assetState": "Original design artwork encoded in WebP for web display"
     }
   ],
   "upcoming": []
