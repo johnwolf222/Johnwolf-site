@@ -697,7 +697,7 @@ test('Trovay replaces Better Mate in the same featured artwork slot and opens it
  assert.deepEqual(paths,["/brands/hasty-movers/identity-dec31.png", "/brands/hasty-movers/customer-boxes-dec31.png", "/brands/hasty-movers/fleet-wrap-dec31.png", "/brands/hasty-movers/packing-tape-dec31.png", "/brands/hasty-movers/packing-scene-dec31.png", "/brands/hasty-movers/booking-app-dec31.png"]);
  const {artworkSize}=await import('../src/caseArtwork.js');
  const {createHash}=await import('node:crypto');
- const hashes=["a2b527632b4f4fd12f8bb0ad2845d294b3844dba0f89c3e2525a7215b1c57f9e", "756a043896637f6c6171bdae4327015fae567776da2feb37e427b76f93958349", "f175dd2bf02e1e789496b771ef4e0eb2a15e0cc60480c8e649d326f7574970f6", "7cd17e52a798dce4a0086bc19b86dcf56e16dbc888f96a637e585bd5bbd8e42a", "55c5c3f635f3a6b838bc3077270a35b2499ed20bb6214f200a067d55753fa3b0", "8f03c883a020cc455603104f076e0b015edc90e6af87781c588fa72826ade23a"];
+ const hashes=["a2b527632b4f4fd12f8bb0ad2845d294b3844dba0f89c3e2525a7215b1c57f9e", "756a043896637f6c6171bdae4327015fae567776da2feb37e427b76f93958349", "6057f4ee3a3665a062f6483010cde0215c4e899f89a31a86963b464508a9193b", "7cd17e52a798dce4a0086bc19b86dcf56e16dbc888f96a637e585bd5bbd8e42a", "55c5c3f635f3a6b838bc3077270a35b2499ed20bb6214f200a067d55753fa3b0", "8f03c883a020cc455603104f076e0b015edc90e6af87781c588fa72826ade23a"];
  for(const [i,path] of paths.entries()){assert.deepEqual(artworkSize(path),{width:1376,height:768});assert.equal(createHash('sha256').update(readFileSync(resolve(root,'public'+path))).digest('hex'),hashes[i]);}
  assert.equal(new Set(paths).size,6);
  assert.equal(readCaseRoute('https://johnwolfvision.com/#work/hasty-movers',data.studies).id,'hasty-movers');
